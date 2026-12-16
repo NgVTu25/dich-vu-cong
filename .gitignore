@@ -17,3 +17,8 @@ test-results/
 .env.local
 # OS
 .DS_Store
+# Gradle
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+.graph-indexer/

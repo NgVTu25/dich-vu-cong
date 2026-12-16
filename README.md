@@ -1,0 +1,40 @@
+# Hệ thống thủ tục hành chính
+
+Dự án học tập: cổng dịch vụ công gồm 2 phân hệ (người dân, cán bộ) cho 3 thủ tục: đăng ký tạm trú, đăng ký thường trú, cấp giấy phép lái xe.
+
+## Cấu trúc
+
+```
+backend/
+  citizen-api/     Spring Boot (Gradle) - API phân hệ người dân      :8081
+  officer-api/     Spring Boot (Gradle) - API phân hệ cán bộ         :8082
+frontend/
+  citizen-web/     Next.js - giao diện người dân                     :3000
+  officer-web/     Next.js - giao diện cán bộ                        :3001
+database/
+  migrations/      Lược đồ CSDL dùng chung (Flyway, chạy bằng docker compose)
+infra/             Cấu hình SeaweedFS (S3)
+docker-compose.yml PostgreSQL :5432, Flyway, SeaweedFS S3 :8333
+```
+
+Nguyên tắc:
+- Hai backend là **2 project Gradle độc lập**: build, chạy, scale riêng; không dùng chung code.
+- Hai backend **dùng chung 1 PostgreSQL**, mỗi bên một pool kết nối riêng (`spring.datasource.hikari`).
+- Lược đồ CSDL chỉ do `database/migrations` quản lý; backend để `ddl-auto: validate`.
+- File đính kèm lưu trên SeaweedFS qua S3 API. Form tờ khai cấu hình bằng form.io (JSON schema lưu trong CSDL).
+
+## Chạy local
+
+Yêu cầu: Docker, JDK 21, Node.js 22+.
+
+```bash
+docker compose up -d                                   # Postgres + migration + SeaweedFS
+
+cd backend/citizen-api && ./gradlew bootRun            # http://localhost:8081/actuator/health
+cd backend/officer-api && ./gradlew bootRun            # http://localhost:8082/actuator/health
+
+cd frontend/citizen-web && npm install && npm run dev  # http://localhost:3000
+cd frontend/officer-web && npm install && npm run dev  # http://localhost:3001
+```
+
+Kiểm thử backend: `./gradlew test` trong từng thư mục backend (cần Docker cho Testcontainers).

@@ -1,0 +1,47 @@
+# Hạ tầng local dùng chung cho 2 phân hệ.
+# Chạy: docker compose up -d
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: tthc-postgres
+    environment:
+      POSTGRES_DB: tthc
+      POSTGRES_USER: tthc
+      POSTGRES_PASSWORD: tthc
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tthc -d tthc"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Chạy migration CSDL một lần rồi thoát. Lược đồ thuộc về CSDL chung,
+  # không thuộc riêng backend nào, nên 2 backend chỉ kiểm tra (validate) chứ không tự tạo bảng.
+  flyway:
+    image: flyway/flyway:latest
+    container_name: tthc-flyway
+    command: -url=jdbc:postgresql://postgres:5432/tthc -user=tthc -password=tthc -connectRetries=10 migrate
+    volumes:
+      - ./database/migrations:/flyway/sql:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:latest
+    container_name: tthc-seaweedfs
+    command: "server -dir=/data -ip.bind=0.0.0.0 -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json"
+    ports:
+      - "8333:8333" # S3 API
+      - "8888:8888" # Filer UI
+      - "9333:9333" # Master UI
+    volumes:
+      - seaweed:/data
+      - ./infra/s3.json:/etc/seaweedfs/s3.json:ro
+
+volumes:
+  pgdata:
+  seaweed:

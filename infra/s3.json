@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "tthc",
+      "credentials": [{ "accessKey": "tthc-access", "secretKey": "tthc-secret-local-only" }],
+      "actions": ["Admin", "Read", "List", "Tagging", "Write"]
+    }
+  ]
+}
