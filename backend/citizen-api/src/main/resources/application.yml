@@ -23,3 +23,12 @@ management:
     web:
       exposure:
         include: health
+
+tthc:
+  # Kết nối SeaweedFS qua S3 API (docker-compose.yml, infra/s3.json)
+  storage:
+    endpoint: ${S3_ENDPOINT:http://localhost:8333}
+    region: us-east-1
+    access-key: ${S3_ACCESS_KEY:tthc-access}
+    secret-key: ${S3_SECRET_KEY:tthc-secret-local-only}
+    bucket: ${S3_BUCKET:tthc-documents}
