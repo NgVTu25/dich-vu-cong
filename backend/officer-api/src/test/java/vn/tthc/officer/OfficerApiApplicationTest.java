@@ -2,25 +2,15 @@ package vn.tthc.officer;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.springframework.test.context.ActiveProfiles;
+import vn.tthc.officer.test.PostgresTestcontainer;
 
-/** Kiểm tra ứng dụng khởi động được với PostgreSQL thật (Testcontainers, cần Docker). */
+/** Ứng dụng khởi động được với PostgreSQL thật và lược đồ từ database/migrations. */
 @SpringBootTest
-@Import(OfficerApiApplicationTest.Postgres.class)
+@Import(PostgresTestcontainer.class)
+@ActiveProfiles("test")
 class OfficerApiApplicationTest {
-
-    @TestConfiguration(proxyBeanMethods = false)
-    static class Postgres {
-        @Bean
-        @ServiceConnection
-        PostgreSQLContainer postgres() {
-            return new PostgreSQLContainer("postgres:16-alpine");
-        }
-    }
 
     @Test
     void contextLoads() {
