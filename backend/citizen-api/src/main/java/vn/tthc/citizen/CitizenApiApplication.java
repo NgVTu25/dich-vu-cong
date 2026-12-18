@@ -1,3 +1,4 @@
+/* Điểm khởi động của citizen-api, phân hệ người dân (cổng 8081). */
 package vn.tthc.citizen;
 
 import org.springframework.boot.SpringApplication;

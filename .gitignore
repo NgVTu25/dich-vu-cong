@@ -22,3 +22,6 @@ test-results/
 build/
 !gradle/wrapper/gradle-wrapper.jar
 .graph-indexer/
+
+# Obsidian
+.obsidian/

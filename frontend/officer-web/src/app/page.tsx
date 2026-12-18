@@ -1,8 +1,6 @@
+/* Trang chủ phân hệ cán bộ: chuyển tới danh sách hồ sơ (DD-SCR-OFF-001 "Được gọi bởi"). */
+import { redirect } from "next/navigation";
+
 export default function HomePage() {
-  return (
-    <div className="rounded-lg border bg-white p-6">
-      <h1 className="text-xl font-bold">Phân hệ cán bộ</h1>
-      <p className="mt-2 text-sm text-gray-600">Khung dự án. Chức năng sẽ được bổ sung theo kế hoạch.</p>
-    </div>
-  );
+  redirect("/ho-so");
 }
