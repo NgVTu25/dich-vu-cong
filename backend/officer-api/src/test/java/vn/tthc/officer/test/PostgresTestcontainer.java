@@ -1,3 +1,7 @@
+/*
+ * Khởi chạy PostgreSQL thật trong Docker cho integration test: @ServiceConnection trỏ datasource vào container,
+ * Flyway chạy migration như môi trường thật.
+ */
 package vn.tthc.officer.test;
 
 import org.springframework.boot.test.context.TestConfiguration;
@@ -5,13 +9,6 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.context.annotation.Bean;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-/**
- * Khởi chạy PostgreSQL thật trong Docker cho integration test.
- *
- * <p>{@code @ServiceConnection} tự trỏ datasource của Spring vào container này, nên Flyway
- * chạy migration và test chạy trên đúng loại CSDL như môi trường thật (có JSONB).
- * Dùng: {@code @Import(PostgresTestcontainer.class)} trên lớp test.
- */
 @TestConfiguration(proxyBeanMethods = false)
 public class PostgresTestcontainer {
 

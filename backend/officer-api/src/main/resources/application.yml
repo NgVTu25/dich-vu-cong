@@ -13,10 +13,6 @@ spring:
     hikari:
       pool-name: officer-pool
       maximum-pool-size: ${DB_POOL_SIZE:10}
-  jpa:
-    open-in-view: false
-    hibernate:
-      ddl-auto: validate # lược đồ do database/migrations (Flyway) quản lý
 
 management:
   endpoints:
@@ -25,10 +21,22 @@ management:
         include: health
 
 tthc:
-  # Kết nối SeaweedFS qua S3 API (docker-compose.yml, infra/s3.json)
+  jwt:
+    secret: ${JWT_SECRET:dev-only-secret-change-me-0123456789abcdef}
+    issuer: officer-api
+    ttl-minutes: 480
+  security:
+    allowed-roles: [OFFICER, ADMIN]
+    public-paths: [/api/auth/login, /actuator/health]
+  cors:
+    allowed-origins: ${WEB_ORIGINS:http://localhost:3001}
   storage:
     endpoint: ${S3_ENDPOINT:http://localhost:8333}
     region: us-east-1
     access-key: ${S3_ACCESS_KEY:tthc-access}
     secret-key: ${S3_SECRET_KEY:tthc-secret-local-only}
     bucket: ${S3_BUCKET:tthc-documents}
+  batch:
+    het-han-ho: # BAT-CM-001 (QA-47)
+      cron: ${BATCH_HET_HAN_HO_CRON:0 5 0 * * *} # giờ VN
+      nguoi-sua: ${BATCH_NGUOI_SUA:251443e3-c1c9-439a-9581-b21f6bfdaf10} # tài khoản admin mẫu

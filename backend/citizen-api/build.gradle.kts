@@ -20,14 +20,16 @@ repositories {
 dependencies {
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
-    implementation("org.springframework.boot:spring-boot-starter-validation")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
-    // Kết nối SeaweedFS qua S3 API
+    implementation("org.springframework.boot:spring-boot-starter-security")
+    implementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server")
+    // DD-API-CIT-004: lưu tệp lên SeaweedFS qua S3 API
     implementation(platform("software.amazon.awssdk:bom:2.61.2"))
     implementation("software.amazon.awssdk:s3")
     runtimeOnly("org.postgresql:postgresql")
 
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
+    testImplementation("org.springframework.boot:spring-boot-starter-security-test")
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
     // Test tự chạy migration trong ../../database/migrations lên PostgreSQL của Testcontainers
     testImplementation("org.springframework.boot:spring-boot-starter-flyway")
