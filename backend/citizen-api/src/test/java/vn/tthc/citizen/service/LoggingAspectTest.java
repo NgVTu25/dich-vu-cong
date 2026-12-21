@@ -39,6 +39,6 @@ class LoggingAspectTest {
     @Test
     void ghiLogLoiKhongLoThamSoVaNemLaiLoi(CapturedOutput out) {
         assertThatThrownBy(() -> taoProxy().boom("so-cccd-001")).isInstanceOf(IllegalStateException.class);
-        assertThat(out.getAll()).contains("boom LOI", "IllegalStateException: hỏng").doesNotContain("so-cccd-001");
+        assertThat(out.getAll()).contains("boom failed", "IllegalStateException: hỏng").doesNotContain("so-cccd-001");
     }
 }

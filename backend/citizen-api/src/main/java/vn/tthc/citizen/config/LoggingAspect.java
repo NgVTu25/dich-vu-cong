@@ -20,10 +20,10 @@ public class LoggingAspect {
         long start = System.nanoTime();
         try {
             Object result = pjp.proceed();
-            log.debug("{} THANH CONG thoi gian chay Ms={}", method, (System.nanoTime() - start) / 1_000_000);
+            log.debug("{} ok tookMs={}", method, (System.nanoTime() - start) / 1_000_000);
             return result;
         } catch (Throwable e) {
-            log.warn("{} LOI thoi gian chay Ms={} error={}: {}", method, (System.nanoTime() - start) / 1_000_000,
+            log.warn("{} failed tookMs={} error={}: {}", method, (System.nanoTime() - start) / 1_000_000,
                     e.getClass().getSimpleName(), e.getMessage());
             throw e;
         }
