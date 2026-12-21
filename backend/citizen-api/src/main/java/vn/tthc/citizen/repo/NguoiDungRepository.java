@@ -12,9 +12,24 @@ public interface NguoiDungRepository extends JpaRepository<NguoiDung, UUID> {
 
     Optional<NguoiDung> findByTenDangNhap(String tenDangNhap);
 
-    boolean existsBySoCanCuocCongDanOrTenDangNhapOrEmailIgnoreCase(
+    /**
+     * Có tài khoản nào trùng CCCD, tên đăng nhập hoặc email (không phân biệt hoa thường) không.
+     * Tham số null được bỏ qua: truy vấn sinh tự động sẽ đổi null thành "IS NULL"
+     * và khớp nhầm mọi tài khoản không có email/CCCD.
+     */
+    default boolean existsBySoCanCuocCongDanOrTenDangNhapOrEmailIgnoreCase(
             String soCanCuocCongDan,
             String tenDangNhap,
             String email
-    );
+    ) {
+        return (soCanCuocCongDan != null && existsBySoCanCuocCongDan(soCanCuocCongDan))
+                || (tenDangNhap != null && existsByTenDangNhap(tenDangNhap))
+                || (email != null && existsByEmailIgnoreCase(email));
+    }
+
+    boolean existsBySoCanCuocCongDan(String soCanCuocCongDan);
+
+    boolean existsByTenDangNhap(String tenDangNhap);
+
+    boolean existsByEmailIgnoreCase(String email);
 }
