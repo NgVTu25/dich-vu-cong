@@ -1,3 +1,4 @@
+/* Kiểm thử LuuTruS3Service (citizen-api) với SeaweedFS thật trong Docker. */
 package vn.tthc.citizen.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -13,16 +14,10 @@ import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.utility.MountableFile;
 import vn.tthc.citizen.config.TthcProperties;
 
-/**
- * DD-API-CIT-004 › StorageService – kiểm thử với SeaweedFS thật trong Docker (UT-059).
- *
- * <p>Dùng chính tệp danh tính {@code infra/s3.json} của môi trường dev, nên nếu test này xanh thì
- * cấu hình client (endpoint, path-style, checksum) cũng chạy được với docker compose.
- */
-class StorageServiceIT {
+class LuuTruS3ServiceIT {
 
     static GenericContainer<?> seaweed;
-    static StorageService storage;
+    static LuuTruS3Service storage;
 
     @BeforeAll
     static void start() {
@@ -35,7 +30,7 @@ class StorageServiceIT {
         String endpoint = "http://" + seaweed.getHost() + ":" + seaweed.getMappedPort(8333);
         TthcProperties props = new TthcProperties(new TthcProperties.Storage(
                 endpoint, "us-east-1", "tthc-access", "tthc-secret-local-only", "test-bucket-" + System.nanoTime()));
-        storage = new StorageService(props);
+        storage = new LuuTruS3Service(props);
     }
 
     @AfterAll
@@ -50,14 +45,13 @@ class StorageServiceIT {
         byte[] content = "%PDF-1.4 noi dung mau".getBytes();
         String key = "applications/x/y.pdf";
 
-        // SeaweedFS có thể nhận kết nối trước khi S3 sẵn sàng hẳn: thử lại vài lần ở lần ghi đầu
-        StorageException last = null;
+        LuuTruS3Exception last = null;
         for (int i = 0; i < 20; i++) {
             try {
                 storage.put(key, content, "application/pdf");
                 last = null;
                 break;
-            } catch (StorageException e) {
+            } catch (LuuTruS3Exception e) {
                 last = e;
                 Thread.sleep(1000);
             }
@@ -66,7 +60,7 @@ class StorageServiceIT {
 
         assertThat(storage.get(key)).isEqualTo(content);
         storage.delete(key);
-        assertThatThrownBy(() -> storage.get(key)).isInstanceOf(StorageException.class);
-        storage.delete(key); // xóa lần 2 không lỗi
+        assertThatThrownBy(() -> storage.get(key)).isInstanceOf(LuuTruS3Exception.class);
+        storage.delete(key);
     }
 }
