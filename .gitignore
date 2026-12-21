@@ -28,3 +28,4 @@ build/
 .archify/
 .obsidian/
 docs/
+frontend/*/AGENTS.md
