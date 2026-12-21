@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
 import org.junit.jupiter.api.AfterAll;
@@ -25,19 +26,20 @@ import vn.tthc.officer.config.TthcProperties;
 class LuuTruS3ServiceIT {
 
     static GenericContainer<?> seaweed;
+    static String endpoint;
     static S3Client seedClient;
     static String bucket;
     static LuuTruS3Service storage;
 
     @BeforeAll
-    static void start() {
+    static void start() throws Exception {
         seaweed = new GenericContainer<>("chrislusf/seaweedfs:latest")
                 .withCopyFileToContainer(MountableFile.forHostPath(Path.of("../../infra/s3.json")), "/etc/seaweedfs/s3.json")
                 .withCommand("server", "-s3", "-s3.config=/etc/seaweedfs/s3.json", "-s3.port=8333")
                 .withExposedPorts(8333)
                 .waitingFor(Wait.forListeningPorts(8333).withStartupTimeout(Duration.ofMinutes(2)));
         seaweed.start();
-        String endpoint = "http://" + seaweed.getHost() + ":" + seaweed.getMappedPort(8333);
+        endpoint = "http://" + seaweed.getHost() + ":" + seaweed.getMappedPort(8333);
         bucket = "test-officer-bucket-" + System.nanoTime();
         seedClient = S3Client.builder()
                 .endpointOverride(URI.create(endpoint))
@@ -48,8 +50,8 @@ class LuuTruS3ServiceIT {
                 .requestChecksumCalculation(RequestChecksumCalculation.WHEN_REQUIRED)
                 .responseChecksumValidation(ResponseChecksumValidation.WHEN_REQUIRED)
                 .build();
-        storage = new LuuTruS3Service(new TthcProperties(new TthcProperties.Storage(
-                endpoint, "us-east-1", "tthc-access", "tthc-secret-local-only", bucket)));
+        storage = newService("tthc-secret-local-only", bucket);
+        ensureSeedBucket();
     }
 
     @AfterAll
@@ -62,26 +64,67 @@ class LuuTruS3ServiceIT {
         }
     }
 
-    @Test
-    void get_existing_object_and_throw_when_missing() throws Exception {
-        byte[] content = "%PDF-1.4 du lieu can bo doc".getBytes();
-        String key = "applications/off/sample.pdf";
+    private static LuuTruS3Service newService(String secretKey, String targetBucket) {
+        return new LuuTruS3Service(new TthcProperties(new TthcProperties.Storage(
+                endpoint, "us-east-1", "tthc-access", secretKey, targetBucket)));
+    }
+
+    private static void ensureSeedBucket() throws Exception {
         RuntimeException last = null;
         for (int i = 0; i < 20; i++) {
             try {
                 seedClient.createBucket(b -> b.bucket(bucket));
-                seedClient.putObject(b -> b.bucket(bucket).key(key).contentType("application/pdf"),
-                        RequestBody.fromBytes(content));
-                last = null;
-                break;
+                return;
             } catch (RuntimeException e) {
                 last = e;
                 Thread.sleep(1000);
             }
         }
-        assertThat(last).isNull();
+        throw last != null ? last : new IllegalStateException("SeaweedFS S3 chưa sẵn sàng");
+    }
+
+    private static void seed(String key, byte[] content, String contentType) {
+        seedClient.putObject(b -> b.bucket(bucket).key(key).contentType(contentType),
+                RequestBody.fromBytes(content));
+    }
+
+    @Test
+    void get_existing_object_and_throw_when_missing() {
+        byte[] content = "%PDF-1.4 du lieu can bo doc".getBytes(StandardCharsets.UTF_8);
+        String key = "applications/off/sample.pdf";
+        seed(key, content, "application/pdf");
 
         assertThat(storage.get(key)).isEqualTo(content);
         assertThatThrownBy(() -> storage.get("khong-ton-tai.pdf")).isInstanceOf(LuuTruS3Exception.class);
+    }
+
+    @Test
+    void get_empty_object_returns_empty_bytes() {
+        String key = "applications/off/empty.bin";
+        seed(key, new byte[0], "application/octet-stream");
+        assertThat(storage.get(key)).isEmpty();
+    }
+
+    @Test
+    void get_overwritten_and_nested_key_returns_latest_content() {
+        String key = "applications/2026/off/to khai cap nhat.pdf";
+        byte[] first = "noi dung cu".getBytes(StandardCharsets.UTF_8);
+        byte[] latest = "noi dung moi da ghi de".getBytes(StandardCharsets.UTF_8);
+
+        seed(key, first, "application/pdf");
+        seed(key, latest, "application/pdf");
+        assertThat(storage.get(key)).isEqualTo(latest);
+    }
+
+    @Test
+    void nonexistent_bucket_or_wrong_credentials_throws_LuuTruS3Exception() {
+        String key = "applications/off/auth-check.pdf";
+        seed(key, "secure".getBytes(StandardCharsets.UTF_8), "application/pdf");
+
+        LuuTruS3Service missingBucket = newService("tthc-secret-local-only", "khong-ton-tai-" + System.nanoTime());
+        assertThatThrownBy(() -> missingBucket.get(key)).isInstanceOf(LuuTruS3Exception.class);
+
+        LuuTruS3Service badCreds = newService("wrong-secret", bucket);
+        assertThatThrownBy(() -> badCreds.get(key)).isInstanceOf(LuuTruS3Exception.class);
     }
 }
