@@ -22,3 +22,9 @@ test-results/
 build/
 !gradle/wrapper/gradle-wrapper.jar
 .graph-indexer/
+# AI / tooling (local only)
+.agents/
+.claude/
+.archify/
+.obsidian/
+docs/
