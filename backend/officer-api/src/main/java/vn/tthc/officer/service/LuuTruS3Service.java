@@ -1,3 +1,4 @@
+/* Đọc tệp đính kèm từ SeaweedFS qua S3 API. */
 package vn.tthc.officer.service;
 
 import java.net.URI;
@@ -12,17 +13,13 @@ import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import vn.tthc.officer.config.TthcProperties;
 
-/**
- * Đọc tệp đính kèm từ SeaweedFS qua S3 API (DD-API-OFF-004). Chép từ citizen-api, phía cán bộ chỉ cần đọc.
- * Trình duyệt không gọi thẳng SeaweedFS: tệp luôn đi qua officer-api để kiểm tra quyền.
- */
 @Service
-public class StorageService {
+public class LuuTruS3Service {
 
     private final S3Client s3;
     private final String bucket;
 
-    public StorageService(TthcProperties props) {
+    public LuuTruS3Service(TthcProperties props) {
         TthcProperties.Storage cfg = props.storage();
         this.bucket = cfg.bucket();
         this.s3 = S3Client.builder()
@@ -37,12 +34,11 @@ public class StorageService {
                 .build();
     }
 
-    /** Đọc toàn bộ nội dung đối tượng (tệp tối đa 10 MB). */
     public byte[] get(String key) {
         try {
             return s3.getObjectAsBytes(b -> b.bucket(bucket).key(key)).asByteArray();
         } catch (SdkException e) {
-            throw new StorageException("Không đọc được đối tượng " + key, e);
+            throw new LuuTruS3Exception("Không đọc được đối tượng " + key, e);
         }
     }
 }
