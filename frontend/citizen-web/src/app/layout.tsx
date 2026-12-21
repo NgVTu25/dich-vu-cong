@@ -1,21 +1,25 @@
+/* Khung chung tĩnh của mọi trang: Header, nội dung chính và chân trang. */
 import type { Metadata } from "next";
 import "./globals.css";
+import { Header } from "@/components/Header";
 
 export const metadata: Metadata = {
-  title: "Dịch vụ công - Phân hệ người dân",
+  title: "Cổng Dịch vụ công - Phân hệ người dân",
+  description: "Hệ thống Giải quyết Thủ tục Hành chính Trực tuyến",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="vi" className="h-full antialiased">
-      <body className="flex min-h-full flex-col bg-gray-50 text-gray-900">
-        <header className="bg-red-800 text-white">
-          <div className="mx-auto max-w-5xl px-4 py-3">
-            <div className="text-lg font-bold">CỔNG DỊCH VỤ CÔNG</div>
-            <div className="text-xs opacity-80">Phân hệ người dân</div>
+      <body className="flex min-h-full flex-col bg-[#F7F5F0] text-[#1C1917]">
+        <Header />
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">{children}</main>
+        <footer className="border-t-[3px] border-[#D4A017] bg-[#7A1111] py-4 text-xs text-[#F5EDE4]">
+          <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-1 px-4 sm:flex-row">
+            <span className="font-semibold">CỔNG DỊCH VỤ CÔNG TRỰC TUYẾN · PHÂN HỆ CÔNG DÂN</span>
+            <span className="text-[#F6E7B8]/90">Hệ thống giải quyết thủ tục hành chính</span>
           </div>
-        </header>
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">{children}</main>
+        </footer>
       </body>
     </html>
   );
