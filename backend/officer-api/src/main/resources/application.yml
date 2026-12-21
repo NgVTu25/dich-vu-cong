@@ -25,7 +25,15 @@ management:
         include: health
 
 tthc:
-  # Kết nối SeaweedFS qua S3 API (docker-compose.yml, infra/s3.json)
+  jwt:
+    secret: ${JWT_SECRET:dev-only-officer-secret-change-me-0123456789abcdef}
+    issuer: officer-api
+    ttl-minutes: 480
+  security:
+    allowed-roles: [OFFICER, ADMIN]
+    public-paths: [/api/auth/login, /actuator/health]
+  cors:
+    allowed-origins: ${WEB_ORIGINS:http://localhost:3001}
   storage:
     endpoint: ${S3_ENDPOINT:http://localhost:8333}
     region: us-east-1

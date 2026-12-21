@@ -65,7 +65,7 @@ class LuuTruS3ServiceIT {
     }
 
     private static LuuTruS3Service newService(String secretKey, String targetBucket) {
-        return new LuuTruS3Service(new TthcProperties(new TthcProperties.Storage(
+        return new LuuTruS3Service(new TthcProperties(null, null, null, new TthcProperties.Storage(
                 endpoint, "us-east-1", "tthc-access", secretKey, targetBucket)));
     }
 
