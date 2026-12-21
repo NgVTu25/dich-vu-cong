@@ -1,4 +1,4 @@
-/* Trang chủ hiển thị trạng thái đăng nhập và liên kết tới trang đăng nhập. */
+/* Trang chủ tối giản hiển thị trạng thái đăng nhập và liên kết tới đăng nhập / đăng ký. */
 "use client";
 
 import Link from "next/link";
@@ -18,11 +18,16 @@ export default function HomePage() {
       ) : (
         <div className="mt-4 space-y-4">
           <p className="text-sm text-[#57534E]">
-            Đăng nhập bằng số CCCD đã được phê duyệt để sử dụng dịch vụ công trực tuyến.
+            Đăng nhập bằng số CCCD đã được phê duyệt hoặc đăng ký tài khoản công dân mới để sử dụng dịch vụ công trực tuyến.
           </p>
-          <Link href="/dang-nhap" className="inline-block rounded border border-[#8B1515] bg-[#A61C1C] px-4 py-2 text-sm font-semibold text-white hover:bg-[#851414]">
-            Đăng nhập
-          </Link>
+          <div className="flex flex-wrap gap-3">
+            <Link href="/dang-nhap" className="rounded border border-[#8B1515] bg-[#A61C1C] px-4 py-2 text-sm font-semibold text-white hover:bg-[#851414]">
+              Đăng nhập
+            </Link>
+            <Link href="/dang-ky" className="rounded border border-[#D6CFC2] bg-white px-4 py-2 text-sm font-semibold text-[#1C1917] hover:bg-[#FAF7F2]">
+              Đăng ký tài khoản
+            </Link>
+          </div>
         </div>
       )}
     </div>

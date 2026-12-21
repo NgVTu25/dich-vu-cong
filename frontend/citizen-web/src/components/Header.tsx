@@ -1,4 +1,4 @@
-/* Thanh tiêu đề dùng chung cho phân hệ công dân: Trang chủ, Đăng nhập, Đăng xuất. */
+/* Thanh tiêu đề dùng chung cho phân hệ công dân: Trang chủ, Đăng nhập, Đăng ký, Đăng xuất. */
 "use client";
 
 import Link from "next/link";
@@ -30,9 +30,12 @@ export function Header() {
               </button>
             </>
           ) : (
-            <Link href="/dang-nhap" className="rounded bg-[#D4A017] px-3 py-1.5 font-semibold text-[#1C1917] hover:bg-[#e0b030]">
-              Đăng nhập
-            </Link>
+            <>
+              <Link href="/dang-nhap" className="rounded px-2.5 py-1.5 hover:bg-[#851414]">Đăng nhập</Link>
+              <Link href="/dang-ky" className="rounded bg-[#D4A017] px-3 py-1.5 font-semibold text-[#1C1917] hover:bg-[#e0b030]">
+                Đăng ký
+              </Link>
+            </>
           ))}
         </nav>
       </div>

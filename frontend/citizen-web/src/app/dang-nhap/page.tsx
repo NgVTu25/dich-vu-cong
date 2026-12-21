@@ -1,10 +1,17 @@
 /* Trang đăng nhập công dân (POST /api/auth/login qua AuthProvider). */
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
-import { Alert, Button, Field } from "@/components/ui";
+import { Alert, Button, Field, Notice } from "@/components/ui";
+import { msg } from "@/lib/messages";
+
+function RegisteredNotice() {
+  const sp = useSearchParams();
+  return sp.get("registered") === "1" ? <Notice>{msg("MSG-I005")}</Notice> : null;
+}
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -35,6 +42,9 @@ export default function LoginPage() {
         <p className="mt-1 text-xs text-[#57534E]">Sử dụng số CCCD hoặc tên tài khoản đã được phê duyệt</p>
       </div>
       <form onSubmit={onSubmit} className="space-y-4">
+        <Suspense fallback={null}>
+          <RegisteredNotice />
+        </Suspense>
         {error && <Alert>{error}</Alert>}
         <Field label="Tên đăng nhập" name="username" required autoComplete="username" />
         <Field label="Mật khẩu" name="password" type="password" required autoComplete="current-password" />
@@ -42,7 +52,11 @@ export default function LoginPage() {
           {submitting ? "Đang đăng nhập..." : "Đăng nhập"}
         </Button>
       </form>
-      <p className="mt-4 rounded border border-[#E2DCD0] bg-[#FAF7F2] px-3 py-2 text-center text-xs text-[#57534E]">
+      <p className="mt-5 border-t border-[#EFECE6] pt-4 text-center text-sm text-[#57534E]">
+        Chưa có tài khoản?{" "}
+        <Link href="/dang-ky" className="font-semibold text-[#A61C1C] hover:underline">Đăng ký tài khoản</Link>
+      </p>
+      <p className="mt-3 rounded border border-[#E2DCD0] bg-[#FAF7F2] px-3 py-2 text-center text-xs text-[#57534E]">
         Tài khoản demo: <span className="font-semibold text-[#1C1917]">001090000001</span> / Congdan@123
       </p>
     </div>
