@@ -94,6 +94,8 @@ public class NguoiDung {
         this.matKhauBam = matKhauBam;
         this.hoTen = hoTen;
         this.vaiTro = vaiTro;
+        // Mặc định người dùng tự tạo tài khoản; cán bộ tạo hộ thì gọi setNguoiTao để ghi đè.
+        setNguoiTao(maNguoiDung);
     }
 
     // Getter

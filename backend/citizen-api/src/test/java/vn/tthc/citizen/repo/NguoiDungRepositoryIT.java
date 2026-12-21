@@ -106,6 +106,32 @@ class NguoiDungRepositoryIT {
     }
 
     @Test
+    void kiemTraTrung_emailNull_khongKhopTaiKhoanKhongCoEmail() {
+        // Dữ liệu mẫu có tài khoản không email (cán bộ, admin): null không được coi là trùng.
+        String cccd = sinhCccd();
+        assertThat(nguoiDungRepository.existsBySoCanCuocCongDanOrTenDangNhapOrEmailIgnoreCase(
+                cccd, cccd, null)).isFalse();
+        assertThat(nguoiDungRepository.existsBySoCanCuocCongDanOrTenDangNhapOrEmailIgnoreCase(
+                null, cccd, null)).isFalse();
+        // Vẫn phát hiện trùng CCCD khi email null.
+        assertThat(nguoiDungRepository.existsBySoCanCuocCongDanOrTenDangNhapOrEmailIgnoreCase(
+                "001090000001", cccd, null)).isTrue();
+    }
+
+    @Test
+    void taoMoiKhongGoiSetNguoiTao_luuDuocVaNguoiTaoLaChinhNo() {
+        String cccd = sinhCccd();
+        NguoiDung nguoiDung = new NguoiDung(cccd, "$2a$10$hashMauChoKiemThu1234567890", "Nguyễn Văn Test", VaiTro.CITIZEN);
+        nguoiDung.setSoCanCuocCongDan(cccd);
+
+        nguoiDungRepository.saveAndFlush(nguoiDung);
+
+        NguoiDung daLuu = nguoiDungRepository.findByTenDangNhap(cccd).orElseThrow();
+        assertThat(daLuu.getNguoiTao()).isEqualTo(daLuu.getMaNguoiDung());
+        assertThat(daLuu.getNguoiSua()).isEqualTo(daLuu.getMaNguoiDung());
+    }
+
+    @Test
     void tuChoiKhongCoGhiChu_viPhamCheckConstraint() {
         String cccd = sinhCccd();
         NguoiDung biTuChoi = taoNguoiDungMau(cccd, "reject-" + cccd + "@example.com");
