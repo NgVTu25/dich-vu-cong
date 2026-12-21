@@ -1,4 +1,4 @@
-/* Ghi log thời gian chạy và lỗi của mọi service/controller ở một chỗ, thay vì rải log trong từng lớp. */
+/* Đo thời gian chạy của mọi service/controller ở một chỗ, thay vì rải log trong từng lớp. */
 package vn.tthc.citizen.config;
 
 import org.aspectj.lang.ProceedingJoinPoint;
@@ -12,19 +12,19 @@ import org.springframework.stereotype.Component;
 @Component
 public class LoggingAspect {
 
-    // Chỉ log tên hàm, không log tham số/kết quả: chúng có thể chứa dữ liệu công dân hoặc nội dung tệp.
+    // Chỉ ghi DEBUG: mức log của lỗi (400 DEBUG, 409 INFO, 5xx ERROR) do ApiExceptionHandler quyết định theo DD.
+    // Không ghi tham số, kết quả hay e.getMessage(): có thể chứa CCCD đầy đủ (vd. lỗi trùng unique của PostgreSQL).
     @Around("within(vn.tthc.citizen.service..*) || within(@org.springframework.web.bind.annotation.RestController *)")
     public Object ghiLog(ProceedingJoinPoint pjp) throws Throwable {
         Logger log = LoggerFactory.getLogger(pjp.getSignature().getDeclaringType());
-        String method = pjp.getSignature().getName();
         long start = System.nanoTime();
         try {
             Object result = pjp.proceed();
-            log.debug("{} ok tookMs={}", method, (System.nanoTime() - start) / 1_000_000);
+            log.debug("call.ok method={} tookMs={}", pjp.getSignature().toShortString(), (System.nanoTime() - start) / 1_000_000);
             return result;
         } catch (Throwable e) {
-            log.warn("{} failed tookMs={} error={}: {}", method, (System.nanoTime() - start) / 1_000_000,
-                    e.getClass().getSimpleName(), e.getMessage());
+            log.debug("call.failed method={} tookMs={} error={}", pjp.getSignature().toShortString(),
+                    (System.nanoTime() - start) / 1_000_000, e.getClass().getSimpleName());
             throw e;
         }
     }
