@@ -1,9 +1,14 @@
 package vn.tthc.citizen;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import org.junit.jupiter.api.Test;
+import org.springframework.aop.support.AopUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
+import vn.tthc.citizen.service.LuuTruS3Service;
 import vn.tthc.citizen.test.PostgresTestcontainer;
 
 /** Ứng dụng khởi động được với PostgreSQL thật và lược đồ từ database/migrations. */
@@ -12,7 +17,12 @@ import vn.tthc.citizen.test.PostgresTestcontainer;
 @ActiveProfiles("test")
 class CitizenApiApplicationTest {
 
+    @Autowired
+    LuuTruS3Service luuTruS3Service;
+
     @Test
     void contextLoads() {
+        // LoggingAspect phải thực sự bọc bean service; thiếu starter aspectj hoặc sai pointcut thì hỏng ở đây.
+        assertThat(AopUtils.isAopProxy(luuTruS3Service)).isTrue();
     }
 }
