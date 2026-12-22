@@ -12,7 +12,6 @@ import { Alert, Button, Field, SelectField } from "@/components/ui";
 
 type Errors = Partial<Record<string, string>>;
 
-// Thứ tự khóa = thứ tự ô trên form (focus ô lỗi đầu tiên).
 const LABELS = {
   fullName: "Họ và tên",
   citizenId: "Số CCCD",
@@ -31,7 +30,6 @@ const limited = (label: string, max: number) => required(label).max(max, msg("MS
 const formatted = (label: string, pattern: RegExp) => required(label).regex(pattern, msg("MSG-E002", label));
 const chosen = (label: string) => z.string().min(1, msg("MSG-E008", label));
 
-// Quy tắc theo CHK của DD_API-CIT-001. Thứ tự check trong mỗi ô là thứ tự ưu tiên báo lỗi.
 const SCHEMA = z.object({
   fullName: limited(LABELS.fullName, 150),
   citizenId: formatted(LABELS.citizenId, /^[0-9]{12}$/),

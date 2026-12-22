@@ -1,6 +1,4 @@
-/*
- * DD-SCR-OFF-006 – đăng nhập cán bộ (UT-S33, UT-S34) và phiên làm việc. API xác thực (officer-api) được giả lập.
- */
+/* DD-SCR-OFF-006 – Test đăng nhập cán bộ (UT-S33, UT-S34). */
 import { expect, test, type Page, type Route } from "@playwright/test";
 
 const API = "/api/auth";
@@ -23,7 +21,6 @@ async function login(page: Page, respond: (route: Route) => Promise<void> = ok) 
   await fillLogin(page, USER.username, "mat-khau-gia-lap");
 }
 
-/** Trang chủ hiện đủ họ tên, vai trò và cơ quan. */
 async function expectHome(page: Page) {
   await expect(page).toHaveURL("/");
   await expect(page.getByRole("main")).toContainText(`Xin chào ${USER.fullName} (${USER.role} · ${USER.agency}).`);

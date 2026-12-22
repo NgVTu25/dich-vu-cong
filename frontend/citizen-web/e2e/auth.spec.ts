@@ -1,6 +1,4 @@
-/*
- * Đăng nhập, giữ phiên sau khi tải lại trang và đăng xuất của người dân. API xác thực (citizen-api) được giả lập.
- */
+/* Test đăng nhập và phiên làm việc của người dân. */
 import { expect, test, type Page, type Route } from "@playwright/test";
 
 const API = "/api/auth";

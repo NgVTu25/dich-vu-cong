@@ -1,6 +1,4 @@
-/*
- * Máy chủ Next.js chuyển tiếp API (Route Handler) tới một backend giả chạy tại E2E_API_URL.
- */
+/* Test chuyển tiếp API qua máy chủ Next.js. */
 import { createServer, type Server } from "node:http";
 import { expect, test } from "@playwright/test";
 

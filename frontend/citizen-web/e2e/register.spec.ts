@@ -1,7 +1,4 @@
-/*
- * DD-SCR-CIT-001 – Màn hình Đăng ký (UT-S01..UT-S10) và các giá trị biên. API-CM-001/002
- * (provinces.open-api.vn) và API-CIT-001 đều được giả lập.
- */
+/* DD-SCR-CIT-001 – Test màn hình Đăng ký (UT-S01..UT-S10). */
 import { expect, test, type Page, type Route } from "@playwright/test";
 
 const REGISTER = "/api/auth/register";
@@ -18,7 +15,6 @@ const SUCCESS = "Đăng ký thành công. Tài khoản sẽ được cán bộ d
 
 type Mock = { provincesFail?: boolean; wardsFail?: boolean; holdWardsOf1?: Promise<void> };
 
-/** Giả lập danh mục và API đăng ký; trả về danh sách body đã POST. */
 async function setup(page: Page, mock: Mock = {}, respond = (route: Route) => route.fulfill({ status: 201, json: {} })) {
   const posted: Record<string, unknown>[] = [];
   await page.route("/provinces/**", async (route) => {
@@ -102,7 +98,6 @@ test.describe("SCR-CIT-001 Đăng ký tài khoản", () => {
     const late = page.waitForResponse((r) => r.url().includes("/p/1?"));
     release();
     await (await late).finished();
-    // Chờ trang xử lý xong phản hồi muộn (json + render) trước khi kiểm tra.
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     await expect(ward.locator("option", { hasText: "Phường Thục Phán" })).toHaveCount(1);
     await expect(ward.locator("option", { hasText: "Phường Ba Đình" })).toHaveCount(0);
