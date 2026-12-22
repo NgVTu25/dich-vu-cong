@@ -126,7 +126,7 @@ class TaiKhoanCongDanApiTest {
                 Instant.parse("2026-12-16T01:00:00Z"));
         UUID taiKhoanB = taoTaiKhoanCongDan("079199200002", "Người B", "PENDING",
                 Instant.parse("2026-12-16T02:00:00Z"));
-        JsonNode danhSach = layJson("/api/citizen-accounts").get("items");
+        JsonNode danhSach = layJson("/api/tai-khoan-cong-dan").get("items");
         assertThat(danhSach).hasSize(2);
         assertThat(danhSach.get(0).get("id").asString()).isEqualTo(taiKhoanA.toString());
         assertThat(danhSach.get(1).get("id").asString()).isEqualTo(taiKhoanB.toString());
@@ -136,7 +136,7 @@ class TaiKhoanCongDanApiTest {
 
     @Test
     void UT_097_locTaiKhoanDaDuyet() throws Exception {
-        JsonNode ketQua = json.readTree(mvc.perform(get("/api/citizen-accounts").header("Authorization", tokenCanBo)
+        JsonNode ketQua = json.readTree(mvc.perform(get("/api/tai-khoan-cong-dan").header("Authorization", tokenCanBo)
                 .param("status", "ACTIVE")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(layHoTen(ketQua.get("items"))).contains("Nguyễn Văn An", "Trần Thị Bình")
                 .doesNotContain("Lê Văn Cường");
@@ -144,20 +144,20 @@ class TaiKhoanCongDanApiTest {
 
     @Test
     void UT_098_thamSoSai_traVe400_khongToken_traVe401() throws Exception {
-        mvc.perform(get("/api/citizen-accounts").header("Authorization", tokenCanBo)
+        mvc.perform(get("/api/tai-khoan-cong-dan").header("Authorization", tokenCanBo)
                         .param("status", "X").param("size", "0"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("MSG-E006"))
                 .andExpect(jsonPath("$.fields.status").exists())
                 .andExpect(jsonPath("$.fields.size").exists());
-        mvc.perform(get("/api/citizen-accounts")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/tai-khoan-cong-dan")).andExpect(status().isUnauthorized());
     }
 
     @Test
     void tokenCongDan_traVe403() throws Exception {
         String tokenCongDan = layTokenCongDan();
 
-        mvc.perform(get("/api/citizen-accounts").header("Authorization", tokenCongDan))
+        mvc.perform(get("/api/tai-khoan-cong-dan").header("Authorization", tokenCongDan))
                 .andExpect(status().isForbidden());
     }
 }

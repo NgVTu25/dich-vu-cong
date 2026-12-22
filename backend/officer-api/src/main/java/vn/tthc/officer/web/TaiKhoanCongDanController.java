@@ -13,7 +13,7 @@ import vn.tthc.officer.service.TaiKhoanCongDanService;
 import vn.tthc.officer.web.TaiKhoanCongDanDtos.AccountRow;
 
 @RestController
-@RequestMapping("/api/citizen-accounts")
+@RequestMapping("/api/tai-khoan-cong-dan")
 public class TaiKhoanCongDanController {
 
     private final TaiKhoanCongDanService taiKhoanCongDanService;
