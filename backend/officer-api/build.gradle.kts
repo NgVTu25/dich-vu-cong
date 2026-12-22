@@ -22,6 +22,8 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.boot:spring-boot-starter-validation")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
+    implementation("org.springframework.boot:spring-boot-starter-security")
+    implementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server")
     implementation("org.springframework.boot:spring-boot-starter-aspectj")
     // Kết nối SeaweedFS qua S3 API
     implementation(platform("software.amazon.awssdk:bom:2.61.2"))
@@ -29,6 +31,7 @@ dependencies {
     runtimeOnly("org.postgresql:postgresql")
 
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
+    testImplementation("org.springframework.boot:spring-boot-starter-security-test")
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
     // Test tự chạy migration trong ../../database/migrations lên PostgreSQL của Testcontainers
     testImplementation("org.springframework.boot:spring-boot-starter-flyway")
@@ -36,6 +39,11 @@ dependencies {
     testImplementation("org.testcontainers:testcontainers-postgresql")
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+// Khóa JWT chỉ dùng khi chạy local; bản đóng gói thiếu JWT_SECRET thì không khởi động.
+tasks.bootRun {
+    environment("JWT_SECRET", System.getenv("JWT_SECRET") ?: "dev-only-officer-secret-0123456789abcdef")
 }
 
 tasks.withType<Test> {

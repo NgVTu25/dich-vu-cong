@@ -8,7 +8,9 @@ testcontainers:
   seaweedfs-image: chrislusf/seaweedfs:latest
 
 tthc:
-  # Khóa phải khớp infra/s3.json; cổng của endpoint là cổng S3 bên trong container, test tự đổi sang cổng thật.
+  jwt:
+    secret: test-only-officer-secret-0123456789abcdef
+  # Khóa của SeaweedFS trong Testcontainers, phải khớp infra/s3.json; endpoint do test lấy từ container.
   storage:
     endpoint: http://localhost:8333
     access-key: tthc-access
