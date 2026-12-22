@@ -18,6 +18,10 @@ spring:
     hibernate:
       ddl-auto: validate # lược đồ do database/migrations (Flyway) quản lý
 
+logging:
+  pattern:
+    correlation: "[%X{traceId:-}] "
+
 management:
   endpoints:
     web:
@@ -25,6 +29,15 @@ management:
         include: health
 
 tthc:
+  jwt:
+    secret: ${JWT_SECRET} # bắt buộc, ít nhất 32 byte; bootRun tự đặt khóa dev
+    issuer: citizen-api
+    ttl-minutes: 480
+  security:
+    allowed-roles: [CITIZEN]
+    public-paths: [/api/auth/login, /actuator/health]
+  cors:
+    allowed-origins: ${WEB_ORIGINS:http://localhost:3000}
   # Kết nối SeaweedFS qua S3 API (docker-compose.yml, infra/s3.json)
   storage:
     endpoint: ${S3_ENDPOINT:http://localhost:8333}

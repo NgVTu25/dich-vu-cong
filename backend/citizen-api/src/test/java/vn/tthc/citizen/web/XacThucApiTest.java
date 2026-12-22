@@ -1,0 +1,222 @@
+/* Đăng nhập và /me của người dân trên PostgreSQL thật (UT-092..UT-095); đăng ký nằm ở DangKyApiTest. */
+package vn.tthc.citizen.web;
+
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.notNullValue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
+import javax.crypto.spec.SecretKeySpec;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import tools.jackson.databind.ObjectMapper;
+import vn.tthc.citizen.config.TthcProperties;
+import vn.tthc.citizen.domain.NguoiDung;
+import vn.tthc.citizen.domain.NguoiDungStatus;
+import vn.tthc.citizen.domain.VaiTro;
+import vn.tthc.citizen.repo.NguoiDungRepository;
+import vn.tthc.citizen.security.JwtService;
+import vn.tthc.citizen.test.PostgresTestcontainer;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(PostgresTestcontainer.class)
+@ActiveProfiles("test")
+class XacThucApiTest {
+
+    private static final AtomicLong SEQ = new AtomicLong(System.nanoTime() % 1_000_000_000L);
+
+    @Autowired MockMvc mvc;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired ObjectMapper json;
+    @Autowired TthcProperties props;
+    @Autowired NguoiDungRepository users;
+    @Autowired PasswordEncoder passwordEncoder;
+
+    ResultActions postJson(String path, Object body) throws Exception {
+        String content = body instanceof String raw ? raw : json.writeValueAsString(body);
+        return mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(content));
+    }
+
+    ResultActions login(String username, String password) throws Exception {
+        return postJson("/api/auth/login", Map.of("username", username, "password", password));
+    }
+
+    String pendingAccount() {
+        String cccd = String.format("%012d", 800_000_000_000L + SEQ.incrementAndGet());
+        NguoiDung user = new NguoiDung(cccd, passwordEncoder.encode("Matkhau1"), "Người Chờ Duyệt", VaiTro.CITIZEN);
+        user.setSoCanCuocCongDan(cccd);
+        user.setTrangThai(NguoiDungStatus.PENDING);
+        users.saveAndFlush(user);
+        return cccd;
+    }
+
+    @Test
+    void UT_095_activeAccount_logsIn_andGetsMe() throws Exception {
+        String resp = login("001090000001", "Congdan@123")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken", notNullValue()))
+                .andExpect(jsonPath("$.user.role").value("CITIZEN"))
+                .andExpect(jsonPath("$.user.fullName").value("Nguyễn Văn An"))
+                .andReturn().getResponse().getContentAsString();
+        String token = json.readTree(resp).get("accessToken").asString();
+        mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("001090000001"));
+    }
+
+    @Test
+    void loginWrongPassword_returns401() throws Exception {
+        login("001090000001", "sai-mat-khau")
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Sai tên đăng nhập hoặc mật khẩu"));
+    }
+
+    @Test
+    void loginBlankFields_returns400() throws Exception {
+        postJson("/api/auth/login", "{\"username\":\" \"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MSG-E006"))
+                .andExpect(jsonPath("$.fields.username").value("Vui lòng nhập Tên đăng nhập."))
+                .andExpect(jsonPath("$.fields.password").value("Vui lòng nhập Mật khẩu."));
+    }
+
+    @Test
+    void officerCannotLoginToCitizenPortal() throws Exception {
+        login("canbo1", "Canbo@123").andExpect(status().isForbidden());
+    }
+
+    @Test
+    void meRequiresToken() throws Exception {
+        mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void UT_092_pendingAccount_cannotLogin() throws Exception {
+        login(pendingAccount(), "Matkhau1")
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("MSG-E017"))
+                .andExpect(jsonPath("$.message").value("Tài khoản đang chờ cán bộ duyệt. Vui lòng thử lại sau."))
+                .andExpect(jsonPath("$.accessToken").doesNotExist());
+    }
+
+    @Test
+    void UT_093_rejectedAccount_seesReason() throws Exception {
+        String cccd = pendingAccount();
+        jdbc.update("UPDATE NGUOI_DUNG SET TRANG_THAI = 'REJECTED', GHI_CHU_DUYET = 'Sai số CCCD' WHERE SO_CCCD = ?", cccd);
+        login(cccd, "Matkhau1")
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("MSG-E018"))
+                .andExpect(jsonPath("$.message").value("Tài khoản đã bị từ chối. Lý do: Sai số CCCD"));
+    }
+
+    @Test
+    void UT_094_pendingAccount_wrongPassword_doesNotRevealStatus() throws Exception {
+        login(pendingAccount(), "Sai@12345")
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Sai tên đăng nhập hoặc mật khẩu"))
+                .andExpect(jsonPath("$.code").doesNotExist());
+    }
+
+    @Test
+    void corsPreflight_allowedOrigin_returnsAllowOrigin() throws Exception {
+        String origin = props.cors().allowedOrigins().get(0);
+        preflight(origin)
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", origin));
+    }
+
+    @Test
+    void corsPreflight_unknownOrigin_isRejected() throws Exception {
+        preflight("http://evil.example")
+                .andExpect(status().isForbidden())
+                .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
+    }
+
+    @Test
+    void me_handSignedValidToken_returns200() throws Exception {
+        me(token(props.jwt().secret(), Instant.now().plus(1, ChronoUnit.HOURS))).andExpect(status().isOk());
+    }
+
+    @Test
+    void me_expiredToken_returns401() throws Exception {
+        me(token(props.jwt().secret(), Instant.now().minus(1, ChronoUnit.HOURS))).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void me_tokenSignedWithOtherSecret_returns401() throws Exception {
+        me(token("another-secret-0123456789-abcdefghij", Instant.now().plus(1, ChronoUnit.HOURS)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void me_tokenOfOtherPortal_sameSecret_returns401() throws Exception {
+        var officer = new TthcProperties.Jwt(props.jwt().secret(), "officer-api", 60);
+        String token = new JwtService(new TthcProperties(officer, null, null, null))
+                .issue(users.findByTenDangNhap("001090000001").orElseThrow()).value();
+        me(token).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void me_malformedToken_returns401() throws Exception {
+        me("khong-phai-jwt").andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void jwtService_requiresSecretOfAtLeast32Bytes() {
+        assertThatThrownBy(() -> jwtService("x".repeat(31))).isInstanceOf(IllegalStateException.class);
+        assertThatCode(() -> jwtService("x".repeat(32))).doesNotThrowAnyException();
+    }
+
+    private ResultActions preflight(String origin) throws Exception {
+        return mvc.perform(options("/api/auth/me")
+                .header("Origin", origin)
+                .header("Access-Control-Request-Method", "GET")
+                .header("Access-Control-Request-Headers", "Authorization"));
+    }
+
+    private ResultActions me(String token) throws Exception {
+        return mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token));
+    }
+
+    private String token(String secret, Instant expiresAt) {
+        String id = jdbc.queryForObject(
+                "SELECT ID FROM NGUOI_DUNG WHERE TEN_DANG_NHAP = '001090000001'", String.class);
+        JwtClaimsSet claims = JwtClaimsSet.builder()
+                .issuer(props.jwt().issuer()).subject(id).claim(JwtService.CLAIM_ROLE, "CITIZEN")
+                .issuedAt(expiresAt.minus(2, ChronoUnit.HOURS)).expiresAt(expiresAt)
+                .build();
+        var key = new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
+        return NimbusJwtEncoder.withSecretKey(key).build()
+                .encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
+                .getTokenValue();
+    }
+
+    private static JwtService jwtService(String secret) {
+        return new JwtService(new TthcProperties(new TthcProperties.Jwt(secret, "test", 1), null, null, null));
+    }
+}
