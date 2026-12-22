@@ -10,5 +10,5 @@ export const ACCOUNT_STATUS_LABEL: Record<AccountStatus, string> = {
 
 export function listAccounts(status: AccountStatus, page: number) {
   const params = new URLSearchParams({ status, page: String(page) });
-  return api<PageResult<AccountRow>>(`/api/citizen-accounts?${params}`);
+  return api<PageResult<AccountRow>>(`/api/tai-khoan-cong-dan?${params}`);
 }
