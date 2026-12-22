@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { Alert, Button, Field, Notice } from "@/components/ui";
+import { ApiError } from "@/lib/api";
 import { msg } from "@/lib/messages";
 
 function RegisteredNotice() {
@@ -28,7 +29,7 @@ export default function LoginPage() {
       await login(String(form.get("username") ?? ""), String(form.get("password") ?? ""));
       router.push("/");
     } catch (err) {
-      setError((err as Error).message);
+      setError(err instanceof ApiError ? err.message : msg("MSG-E999"));
     } finally {
       setSubmitting(false);
     }
