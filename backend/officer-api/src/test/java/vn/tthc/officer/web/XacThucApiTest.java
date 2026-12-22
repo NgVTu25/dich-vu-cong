@@ -1,0 +1,85 @@
+/** Kiểm thử tích hợp API đăng nhập và /api/auth/me trên officer-api (PostgreSQL thật). */
+package vn.tthc.officer.web;
+
+import static org.hamcrest.Matchers.notNullValue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import tools.jackson.databind.ObjectMapper;
+import vn.tthc.officer.test.PostgresTestcontainer;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(PostgresTestcontainer.class)
+@ActiveProfiles("test")
+class XacThucApiTest {
+
+    @Autowired MockMvc mvc;
+    @Autowired ObjectMapper json;
+
+    private ResultActions dangNhap(String username, String password) throws Exception {
+        return mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("username", username, "password", password))));
+    }
+
+    @Test
+    void canBoDangNhapThanhCong_vaLayThongTinCaNhan() throws Exception {
+        String resp = dangNhap("canbo1", "Canbo@123")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken", notNullValue()))
+                .andExpect(jsonPath("$.user.role").value("OFFICER"))
+                .andExpect(jsonPath("$.user.fullName").value("Lê Văn Cường"))
+                .andExpect(jsonPath("$.user.agency").value("Công an phường Ba Đình"))
+                .andReturn().getResponse().getContentAsString();
+        String token = json.readTree(resp).get("accessToken").asString();
+        mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("canbo1"));
+    }
+
+    @Test
+    void adminDangNhapThanhCong() throws Exception {
+        dangNhap("admin", "Admin@123")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken", notNullValue()))
+                .andExpect(jsonPath("$.user.role").value("ADMIN"));
+    }
+
+    @Test
+    void dangNhapSaiMatKhau_traVe401() throws Exception {
+        dangNhap("canbo1", "sai-mat-khau")
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Sai tên đăng nhập hoặc mật khẩu"));
+    }
+
+    @Test
+    void dangNhapBoTrongTruong_traVe400() throws Exception {
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content("{\"username\":\" \"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MSG-E006"))
+                .andExpect(jsonPath("$.fields.username").value("Vui lòng nhập Tên đăng nhập."))
+                .andExpect(jsonPath("$.fields.password").value("Vui lòng nhập Mật khẩu."));
+    }
+
+    @Test
+    void congDanKhongDangNhapDuocVaoCongCanBo() throws Exception {
+        dangNhap("001090000001", "Congdan@123").andExpect(status().isForbidden());
+    }
+
+    @Test
+    void goiThongTinCaNhanKhongCoToken_traVe401() throws Exception {
+        mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
+    }
+}
