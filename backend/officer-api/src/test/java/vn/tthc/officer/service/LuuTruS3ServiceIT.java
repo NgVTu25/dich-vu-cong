@@ -141,7 +141,7 @@ class LuuTruS3ServiceIT {
     @Test
     void unreachable_endpoint_throws_LuuTruS3Exception() {
         LuuTruS3Service unreachable = new LuuTruS3Service(new TthcProperties(null, null, null, new TthcProperties.Storage(
-                "http://localhost:1", cfg.region(), cfg.accessKey(), cfg.secretKey(), bucket)));
+                "http://localhost:1", cfg.region(), cfg.accessKey(), cfg.secretKey(), cfg.bucket())));
         assertThatThrownBy(() -> unreachable.get("applications/off/a.pdf")).isInstanceOf(LuuTruS3Exception.class);
     }
 }
