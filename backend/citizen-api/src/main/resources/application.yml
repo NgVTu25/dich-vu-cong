@@ -35,7 +35,7 @@ tthc:
     ttl-minutes: 480
   security:
     allowed-roles: [CITIZEN]
-    public-paths: [/api/auth/login, /actuator/health]
+    public-paths: [/api/auth/login, /api/auth/register, /actuator/health]
   cors:
     allowed-origins: ${WEB_ORIGINS:http://localhost:3000}
   # Kết nối SeaweedFS qua S3 API (docker-compose.yml, infra/s3.json)
