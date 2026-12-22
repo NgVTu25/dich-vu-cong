@@ -1,6 +1,7 @@
 /* Lưu trạng thái đăng nhập cán bộ (React Context) qua JWT trong localStorage. */
 "use client";
 
+import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { AUTH_EXPIRED_EVENT, ApiError, api, tokenStore } from "@/lib/api";
 import type { LoginResponse, UserInfo } from "@/lib/types";
@@ -68,4 +69,13 @@ export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error("useAuth phải dùng bên trong <AuthProvider>");
   return ctx;
+}
+
+export function useRequireAuth(): UserInfo | null {
+  const { user, loading } = useAuth();
+  const router = useRouter();
+  useEffect(() => {
+    if (!loading && !user) router.replace("/dang-nhap");
+  }, [loading, user, router]);
+  return user;
 }
