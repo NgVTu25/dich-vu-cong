@@ -4,29 +4,52 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { z } from "zod";
 import { api, ApiError } from "@/lib/api";
 import { msg } from "@/lib/messages";
 import { fetchProvinces, fetchWards, type Place } from "@/lib/provinces";
 import { Alert, Button, Field, SelectField } from "@/components/ui";
 
 type Errors = Partial<Record<string, string>>;
-const FIELD_ORDER = ["fullName", "citizenId", "phone", "email", "password", "confirmPassword", "provinceCode", "wardCode", "addressDetail"];
 
-function validate(v: Record<string, string>, province: Place | null, ward: Place | null): Errors {
+// Thứ tự khóa = thứ tự ô trên form (focus ô lỗi đầu tiên).
+const LABELS = {
+  fullName: "Họ và tên",
+  citizenId: "Số CCCD",
+  phone: "Số điện thoại",
+  email: "Email",
+  password: "Mật khẩu",
+  confirmPassword: "Xác nhận mật khẩu",
+  provinceCode: "Tỉnh/Thành phố",
+  wardCode: "Phường/Xã",
+  addressDetail: "Địa chỉ chi tiết",
+};
+const FIELD_ORDER = Object.keys(LABELS);
+
+const required = (label: string) => z.string().min(1, msg("MSG-E001", label));
+const limited = (label: string, max: number) => required(label).max(max, msg("MSG-E007", label, max));
+const formatted = (label: string, pattern: RegExp) => required(label).regex(pattern, msg("MSG-E002", label));
+const chosen = (label: string) => z.string().min(1, msg("MSG-E008", label));
+
+// Quy tắc theo CHK của DD_API-CIT-001. Thứ tự check trong mỗi ô là thứ tự ưu tiên báo lỗi.
+const SCHEMA = z.object({
+  fullName: limited(LABELS.fullName, 150),
+  citizenId: formatted(LABELS.citizenId, /^[0-9]{12}$/),
+  phone: formatted(LABELS.phone, /^0[0-9]{9}$/),
+  email: limited(LABELS.email, 150).regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, msg("MSG-E002", LABELS.email)),
+  password: required(LABELS.password).regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9]).{8,72}$/, msg("MSG-E003")),
+  confirmPassword: required(LABELS.confirmPassword),
+  provinceCode: chosen(LABELS.provinceCode),
+  wardCode: chosen(LABELS.wardCode),
+  addressDetail: limited(LABELS.addressDetail, 255),
+}).refine((v) => !v.confirmPassword || v.confirmPassword === v.password, {
+  path: ["confirmPassword"],
+  error: msg("MSG-E004"),
+});
+
+function validate(v: Record<string, string>): Errors {
   const e: Errors = {};
-  const req = (k: string, label: string) => !v[k] && (e[k] = msg("MSG-E001", label));
-  if (!req("fullName", "Họ và tên") && v.fullName.length > 150) e.fullName = msg("MSG-E007", "Họ và tên", 150);
-  if (!req("citizenId", "Số CCCD") && !/^[0-9]{12}$/.test(v.citizenId)) e.citizenId = msg("MSG-E002", "Số CCCD");
-  if (!req("phone", "Số điện thoại") && !/^0[0-9]{9}$/.test(v.phone)) e.phone = msg("MSG-E002", "Số điện thoại");
-  if (!req("email", "Email")) {
-    if (v.email.length > 150) e.email = msg("MSG-E007", "Email", 150);
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) e.email = msg("MSG-E002", "Email");
-  }
-  if (!req("password", "Mật khẩu") && !/^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9]).{8,72}$/.test(v.password)) e.password = msg("MSG-E003");
-  if (!req("confirmPassword", "Xác nhận mật khẩu") && v.confirmPassword !== v.password) e.confirmPassword = msg("MSG-E004");
-  if (!province) e.provinceCode = msg("MSG-E008", "Tỉnh/Thành phố");
-  if (!ward) e.wardCode = msg("MSG-E008", "Phường/Xã");
-  if (!req("addressDetail", "Địa chỉ chi tiết") && v.addressDetail.length > 255) e.addressDetail = msg("MSG-E007", "Địa chỉ chi tiết", 255);
+  for (const { path, message } of SCHEMA.safeParse(v).error?.issues ?? []) e[String(path[0])] ??= message;
   return e;
 }
 
@@ -77,7 +100,7 @@ export default function RegisterPage() {
       const s = String(fd.get(k) ?? "");
       return [k, k === "password" || k === "confirmPassword" ? s : s.trim()];
     }));
-    const clientErrors = validate(v, province, ward);
+    const clientErrors = validate(v);
     if (Object.keys(clientErrors).length > 0) {
       setErrors(clientErrors); setFormError(null);
       const first = FIELD_ORDER.find((k) => clientErrors[k]);
@@ -115,36 +138,36 @@ export default function RegisterPage() {
         {formError && <Alert>{formError}</Alert>}
         <div className="space-y-3 rounded border border-[#E2DCD0] bg-[#FAF7F2] p-4">
           <h2 className="border-b border-[#E2DCD0] pb-1.5 text-xs font-bold uppercase tracking-wide text-[#7A1111]">1. Thông tin định danh & liên hệ</h2>
-          <Field label="Họ và tên" name="fullName" autoComplete="name" error={errors.fullName} />
-          <Field label="Số CCCD" name="citizenId" inputMode="numeric" error={errors.citizenId} />
+          <Field label={LABELS.fullName} name="fullName" autoComplete="name" error={errors.fullName} />
+          <Field label={LABELS.citizenId} name="citizenId" inputMode="numeric" error={errors.citizenId} />
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Số điện thoại" name="phone" type="tel" autoComplete="tel" error={errors.phone} />
-            <Field label="Email" name="email" type="email" autoComplete="email" error={errors.email} />
+            <Field label={LABELS.phone} name="phone" type="tel" autoComplete="tel" error={errors.phone} />
+            <Field label={LABELS.email} name="email" type="email" autoComplete="email" error={errors.email} />
           </div>
         </div>
         <div className="space-y-3 rounded border border-[#E2DCD0] bg-[#FAF7F2] p-4">
           <h2 className="border-b border-[#E2DCD0] pb-1.5 text-xs font-bold uppercase tracking-wide text-[#7A1111]">2. Địa chỉ cư trú hiện tại</h2>
           <div className="grid gap-3 sm:grid-cols-2">
-            <SelectField label="Tỉnh/Thành phố" name="provinceCode" value={province?.code ?? ""}
+            <SelectField label={LABELS.provinceCode} name="provinceCode" value={province?.code ?? ""}
                          onChange={(e) => onProvinceChange(e.target.value)} error={errors.provinceCode}>
               <option value="">-- Chọn Tỉnh/Thành phố --</option>
               {provinces.map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}
             </SelectField>
-            <SelectField label="Phường/Xã" name="wardCode" value={ward?.code ?? ""} disabled={!wardsLoaded}
+            <SelectField label={LABELS.wardCode} name="wardCode" value={ward?.code ?? ""} disabled={!wardsLoaded}
                          onChange={(e) => setWard(wards.find((w) => String(w.code) === e.target.value) ?? null)} error={errors.wardCode}>
               <option value="">-- Chọn Phường/Xã --</option>
               {wards.map((w) => <option key={w.code} value={w.code}>{w.name}</option>)}
             </SelectField>
           </div>
-          {provincesError && <LoadError message={msg("MSG-E009", "Tỉnh/Thành phố")} onRetry={loadProvinces} />}
-          {wardsError && province && <LoadError message={msg("MSG-E009", "Phường/Xã")} onRetry={() => loadWards(province.code)} />}
-          <Field label="Địa chỉ chi tiết" name="addressDetail" placeholder="Số nhà, đường, thôn/tổ" autoComplete="street-address" error={errors.addressDetail} />
+          {provincesError && <LoadError message={msg("MSG-E009", LABELS.provinceCode)} onRetry={loadProvinces} />}
+          {wardsError && province && <LoadError message={msg("MSG-E009", LABELS.wardCode)} onRetry={() => loadWards(province.code)} />}
+          <Field label={LABELS.addressDetail} name="addressDetail" placeholder="Số nhà, đường, thôn/tổ" autoComplete="street-address" error={errors.addressDetail} />
         </div>
         <div className="space-y-3 rounded border border-[#E2DCD0] bg-[#FAF7F2] p-4">
           <h2 className="border-b border-[#E2DCD0] pb-1.5 text-xs font-bold uppercase tracking-wide text-[#7A1111]">3. Bảo mật tài khoản</h2>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Mật khẩu" name="password" type="password" autoComplete="new-password" error={errors.password} />
-            <Field label="Xác nhận mật khẩu" name="confirmPassword" type="password" autoComplete="new-password" error={errors.confirmPassword} />
+            <Field label={LABELS.password} name="password" type="password" autoComplete="new-password" error={errors.password} />
+            <Field label={LABELS.confirmPassword} name="confirmPassword" type="password" autoComplete="new-password" error={errors.confirmPassword} />
           </div>
         </div>
         <Button type="submit" disabled={submitting} className="w-full">{submitting ? "Đang xử lý..." : "Đăng ký"}</Button>
