@@ -4,36 +4,52 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { z } from "zod";
 import { api, ApiError } from "@/lib/api";
-import { msg, type MessageId } from "@/lib/messages";
+import { msg } from "@/lib/messages";
 import { fetchProvinces, fetchWards, type Place } from "@/lib/provinces";
 import { Alert, Button, Field, SelectField } from "@/components/ui";
 
 type Errors = Partial<Record<string, string>>;
-type Rule = { label: string; max?: number; pattern?: RegExp; error?: MessageId; select?: true };
 
-// Thứ tự khóa = thứ tự ô trên form (focus ô lỗi đầu tiên). Quy tắc theo CHK của DD_API-CIT-001.
-const RULES: Record<string, Rule> = {
-  fullName: { label: "Họ và tên", max: 150 },
-  citizenId: { label: "Số CCCD", pattern: /^[0-9]{12}$/ },
-  phone: { label: "Số điện thoại", pattern: /^0[0-9]{9}$/ },
-  email: { label: "Email", max: 150, pattern: /^[^\s@]+@[^\s@]+\.[^\s@]+$/ },
-  password: { label: "Mật khẩu", pattern: /^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9]).{8,72}$/, error: "MSG-E003" },
-  confirmPassword: { label: "Xác nhận mật khẩu" },
-  provinceCode: { label: "Tỉnh/Thành phố", select: true },
-  wardCode: { label: "Phường/Xã", select: true },
-  addressDetail: { label: "Địa chỉ chi tiết", max: 255 },
+// Thứ tự khóa = thứ tự ô trên form (focus ô lỗi đầu tiên).
+const LABELS = {
+  fullName: "Họ và tên",
+  citizenId: "Số CCCD",
+  phone: "Số điện thoại",
+  email: "Email",
+  password: "Mật khẩu",
+  confirmPassword: "Xác nhận mật khẩu",
+  provinceCode: "Tỉnh/Thành phố",
+  wardCode: "Phường/Xã",
+  addressDetail: "Địa chỉ chi tiết",
 };
-const FIELD_ORDER = Object.keys(RULES);
+const FIELD_ORDER = Object.keys(LABELS);
+
+const required = (label: string) => z.string().min(1, msg("MSG-E001", label));
+const limited = (label: string, max: number) => required(label).max(max, msg("MSG-E007", label, max));
+const formatted = (label: string, pattern: RegExp) => required(label).regex(pattern, msg("MSG-E002", label));
+const chosen = (label: string) => z.string().min(1, msg("MSG-E008", label));
+
+// Quy tắc theo CHK của DD_API-CIT-001. Thứ tự check trong mỗi ô là thứ tự ưu tiên báo lỗi.
+const SCHEMA = z.object({
+  fullName: limited(LABELS.fullName, 150),
+  citizenId: formatted(LABELS.citizenId, /^[0-9]{12}$/),
+  phone: formatted(LABELS.phone, /^0[0-9]{9}$/),
+  email: limited(LABELS.email, 150).regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, msg("MSG-E002", LABELS.email)),
+  password: required(LABELS.password).regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9]).{8,72}$/, msg("MSG-E003")),
+  confirmPassword: required(LABELS.confirmPassword),
+  provinceCode: chosen(LABELS.provinceCode),
+  wardCode: chosen(LABELS.wardCode),
+  addressDetail: limited(LABELS.addressDetail, 255),
+}).refine((v) => !v.confirmPassword || v.confirmPassword === v.password, {
+  path: ["confirmPassword"],
+  error: msg("MSG-E004"),
+});
 
 function validate(v: Record<string, string>): Errors {
   const e: Errors = {};
-  for (const [k, r] of Object.entries(RULES)) {
-    if (!v[k]) e[k] = msg(r.select ? "MSG-E008" : "MSG-E001", r.label);
-    else if (r.max && v[k].length > r.max) e[k] = msg("MSG-E007", r.label, r.max);
-    else if (r.pattern && !r.pattern.test(v[k])) e[k] = msg(r.error ?? "MSG-E002", r.label);
-  }
-  if (v.confirmPassword && v.confirmPassword !== v.password) e.confirmPassword = msg("MSG-E004");
+  for (const { path, message } of SCHEMA.safeParse(v).error?.issues ?? []) e[String(path[0])] ??= message;
   return e;
 }
 
@@ -122,36 +138,36 @@ export default function RegisterPage() {
         {formError && <Alert>{formError}</Alert>}
         <div className="space-y-3 rounded border border-[#E2DCD0] bg-[#FAF7F2] p-4">
           <h2 className="border-b border-[#E2DCD0] pb-1.5 text-xs font-bold uppercase tracking-wide text-[#7A1111]">1. Thông tin định danh & liên hệ</h2>
-          <Field label={RULES.fullName.label} name="fullName" autoComplete="name" error={errors.fullName} />
-          <Field label={RULES.citizenId.label} name="citizenId" inputMode="numeric" error={errors.citizenId} />
+          <Field label={LABELS.fullName} name="fullName" autoComplete="name" error={errors.fullName} />
+          <Field label={LABELS.citizenId} name="citizenId" inputMode="numeric" error={errors.citizenId} />
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label={RULES.phone.label} name="phone" type="tel" autoComplete="tel" error={errors.phone} />
-            <Field label={RULES.email.label} name="email" type="email" autoComplete="email" error={errors.email} />
+            <Field label={LABELS.phone} name="phone" type="tel" autoComplete="tel" error={errors.phone} />
+            <Field label={LABELS.email} name="email" type="email" autoComplete="email" error={errors.email} />
           </div>
         </div>
         <div className="space-y-3 rounded border border-[#E2DCD0] bg-[#FAF7F2] p-4">
           <h2 className="border-b border-[#E2DCD0] pb-1.5 text-xs font-bold uppercase tracking-wide text-[#7A1111]">2. Địa chỉ cư trú hiện tại</h2>
           <div className="grid gap-3 sm:grid-cols-2">
-            <SelectField label={RULES.provinceCode.label} name="provinceCode" value={province?.code ?? ""}
+            <SelectField label={LABELS.provinceCode} name="provinceCode" value={province?.code ?? ""}
                          onChange={(e) => onProvinceChange(e.target.value)} error={errors.provinceCode}>
               <option value="">-- Chọn Tỉnh/Thành phố --</option>
               {provinces.map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}
             </SelectField>
-            <SelectField label={RULES.wardCode.label} name="wardCode" value={ward?.code ?? ""} disabled={!wardsLoaded}
+            <SelectField label={LABELS.wardCode} name="wardCode" value={ward?.code ?? ""} disabled={!wardsLoaded}
                          onChange={(e) => setWard(wards.find((w) => String(w.code) === e.target.value) ?? null)} error={errors.wardCode}>
               <option value="">-- Chọn Phường/Xã --</option>
               {wards.map((w) => <option key={w.code} value={w.code}>{w.name}</option>)}
             </SelectField>
           </div>
-          {provincesError && <LoadError message={msg("MSG-E009", RULES.provinceCode.label)} onRetry={loadProvinces} />}
-          {wardsError && province && <LoadError message={msg("MSG-E009", RULES.wardCode.label)} onRetry={() => loadWards(province.code)} />}
-          <Field label={RULES.addressDetail.label} name="addressDetail" placeholder="Số nhà, đường, thôn/tổ" autoComplete="street-address" error={errors.addressDetail} />
+          {provincesError && <LoadError message={msg("MSG-E009", LABELS.provinceCode)} onRetry={loadProvinces} />}
+          {wardsError && province && <LoadError message={msg("MSG-E009", LABELS.wardCode)} onRetry={() => loadWards(province.code)} />}
+          <Field label={LABELS.addressDetail} name="addressDetail" placeholder="Số nhà, đường, thôn/tổ" autoComplete="street-address" error={errors.addressDetail} />
         </div>
         <div className="space-y-3 rounded border border-[#E2DCD0] bg-[#FAF7F2] p-4">
           <h2 className="border-b border-[#E2DCD0] pb-1.5 text-xs font-bold uppercase tracking-wide text-[#7A1111]">3. Bảo mật tài khoản</h2>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label={RULES.password.label} name="password" type="password" autoComplete="new-password" error={errors.password} />
-            <Field label={RULES.confirmPassword.label} name="confirmPassword" type="password" autoComplete="new-password" error={errors.confirmPassword} />
+            <Field label={LABELS.password} name="password" type="password" autoComplete="new-password" error={errors.password} />
+            <Field label={LABELS.confirmPassword} name="confirmPassword" type="password" autoComplete="new-password" error={errors.confirmPassword} />
           </div>
         </div>
         <Button type="submit" disabled={submitting} className="w-full">{submitting ? "Đang xử lý..." : "Đăng ký"}</Button>
