@@ -1,0 +1,159 @@
+/** Kiểm thử tích hợp API duyệt tài khoản người dân trên officer-api (API-OFF-005). */
+package vn.tthc.officer.web;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import vn.tthc.officer.repo.NguoiDungRepository;
+import vn.tthc.officer.security.JwtService;
+import vn.tthc.officer.test.PostgresTestcontainer;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(PostgresTestcontainer.class)
+@ActiveProfiles("test")
+class TaiKhoanCongDanApiTest {
+
+    static final String REG_ID = "079199200001";
+    static final String SYSTEM_USER = "251443e3-c1c9-439a-9581-b21f6bfdaf10";
+    static final String HK_002 = "22222222-2222-4222-8222-000000000002";
+
+    @Autowired MockMvc mvc;
+    @Autowired ObjectMapper json;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired JwtService jwt;
+    @Autowired NguoiDungRepository users;
+
+    String officer;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        clean();
+        officer = officerToken();
+    }
+
+    @AfterEach
+    void tearDown() {
+        clean();
+    }
+
+    void clean() {
+        jdbc.update("DELETE FROM NGUOI_DUNG WHERE VAI_TRO = 'CITIZEN' "
+                + "AND TEN_DANG_NHAP NOT IN ('001090000001', '001090000002')");
+        jdbc.update("DELETE FROM THANH_VIEN_HO WHERE SO_CCCD LIKE '0791992%'");
+        jdbc.update("DELETE FROM CONG_DAN WHERE SO_CCCD LIKE '0791992%'");
+    }
+
+    String officerToken() throws Exception {
+        String body = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"canbo1\",\"password\":\"Canbo@123\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return "Bearer " + json.readTree(body).get("accessToken").asString();
+    }
+
+    String citizenToken() {
+        return "Bearer " + jwt.issue(users.findByTenDangNhap("001090000001").orElseThrow()).value();
+    }
+
+    UUID citizenAccount(String citizenId, String fullName, String status, Instant createdAt) {
+        return citizenAccount(citizenId, citizenId, fullName, status, createdAt);
+    }
+
+    UUID citizenAccount(String username, String citizenId, String fullName, String status, Instant createdAt) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO NGUOI_DUNG (ID, TEN_DANG_NHAP, MAT_KHAU_BAM, HO_TEN, VAI_TRO, SO_CCCD, EMAIL, SO_DIEN_THOAI,
+                                        MA_TINH, TEN_TINH, MA_XA, TEN_XA, DIA_CHI_CHI_TIET,
+                                        NGAY_TAO, NGUOI_TAO, NGAY_SUA, NGUOI_SUA, TRANG_THAI)
+                VALUES (?, ?, '$2a$10$Z0PsTisNQNcm5q8aqauMve8i3W1xeYiwGzYLzuCBHbOwgMBVOvGbu', ?, 'CITIZEN', ?, ?,
+                        '0912345678', 1, 'Thành phố Hà Nội', 8, 'Phường Ngọc Hà', 'Số 7 phố Đội Cấn', ?, ?, ?, ?, ?)""",
+                id, username, fullName, citizenId, username + "@example.com",
+                Timestamp.from(createdAt), id, Timestamp.from(createdAt), id, status);
+        return id;
+    }
+
+    void insertRegistry() {
+        jdbc.update("""
+                INSERT INTO CONG_DAN (SO_CCCD, HO_TEN, NGAY_SINH, GIOI_TINH, SO_DIEN_THOAI, MA_TINH_HIEN_TAI,
+                    TEN_TINH_HIEN_TAI, MA_XA_HIEN_TAI, TEN_XA_HIEN_TAI, DIA_CHI_HIEN_TAI,
+                    EMAIL, NGUOI_TAO, NGUOI_SUA)
+                VALUES (?, 'Trần Thị Bình', '1994-11-02', 'NU', '0999999999', 1, 'Thành phố Hà Nội', 8, 'Phường Ngọc Hà',
+                        'Số 7 phố Đội Cấn', 'khac@example.com', ?, ?)""",
+                REG_ID, UUID.fromString(SYSTEM_USER), UUID.fromString(SYSTEM_USER));
+        jdbc.update("""
+                INSERT INTO THANH_VIEN_HO (ID, ID_HO_GIA_DINH, SO_CCCD, QUAN_HE_VOI_CHU_HO, NGAY_VAO_HO,
+                    DANG_CU_TRU, NGUOI_TAO, NGUOI_SUA)
+                VALUES (gen_random_uuid(), ?, ?, 'CON', '2020-01-01', TRUE, ?, ?)""",
+                UUID.fromString(HK_002), REG_ID, UUID.fromString(SYSTEM_USER), UUID.fromString(SYSTEM_USER));
+    }
+
+    JsonNode getJson(String url, Object... vars) throws Exception {
+        return json.readTree(mvc.perform(get(url, vars).header("Authorization", officer))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+    }
+
+    static List<String> names(JsonNode items) {
+        List<String> out = new ArrayList<>();
+        items.forEach(i -> out.add(i.get("fullName").asString()));
+        return out;
+    }
+
+    @Test
+    void UT_096_pending_accounts_oldest_first() throws Exception {
+        insertRegistry();
+        UUID a = citizenAccount(REG_ID, "Người A", "PENDING", Instant.parse("2026-12-16T01:00:00Z"));
+        UUID b = citizenAccount("079199200002", "Người B", "PENDING", Instant.parse("2026-12-16T02:00:00Z"));
+        JsonNode items = getJson("/api/citizen-accounts").get("items");
+        assertThat(items).hasSize(2);
+        assertThat(items.get(0).get("id").asString()).isEqualTo(a.toString());
+        assertThat(items.get(1).get("id").asString()).isEqualTo(b.toString());
+        assertThat(items.get(0).get("inRegistry").asBoolean()).isTrue();
+        assertThat(items.get(1).get("inRegistry").asBoolean()).isFalse();
+    }
+
+    @Test
+    void UT_097_filter_active() throws Exception {
+        JsonNode res = json.readTree(mvc.perform(get("/api/citizen-accounts").header("Authorization", officer)
+                .param("status", "ACTIVE")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(names(res.get("items"))).contains("Nguyễn Văn An", "Trần Thị Bình").doesNotContain("Lê Văn Cường");
+    }
+
+    @Test
+    void UT_098_invalid_params_and_auth() throws Exception {
+        mvc.perform(get("/api/citizen-accounts").header("Authorization", officer).param("status", "X").param("size", "0"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MSG-E006"))
+                .andExpect(jsonPath("$.fields.status").exists())
+                .andExpect(jsonPath("$.fields.size").exists());
+        mvc.perform(get("/api/citizen-accounts")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void citizen_token_forbidden_on_all_endpoints() throws Exception {
+        String citizen = citizenToken();
+
+        mvc.perform(get("/api/citizen-accounts").header("Authorization", citizen))
+                .andExpect(status().isForbidden());
+    }
+}
