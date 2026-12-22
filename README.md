@@ -37,8 +37,10 @@ docker compose up -d                                   # Postgres + migration + 
 cd backend/citizen-api && ./gradlew bootRun            # http://localhost:8081/actuator/health
 cd backend/officer-api && ./gradlew bootRun            # http://localhost:8082/actuator/health
 
-cd frontend/citizen-web && npm install && npm run dev  # http://localhost:3000
-cd frontend/officer-web && npm install && npm run dev  # http://localhost:3001
+cd frontend/citizen-web && cp .env.example .env && npm install && npm run dev  # http://localhost:3000
+cd frontend/officer-web && cp .env.example .env && npm install && npm run dev  # http://localhost:3001
 ```
 
 Kiểm thử backend: `./gradlew test` trong từng thư mục backend (cần Docker cho Testcontainers).
+
+Kiểm thử giao diện: `npm run test:e2e` trong từng thư mục frontend (cần Google Chrome; API được giả lập). Địa chỉ API và web lấy từ `.env`, thiếu thì lấy từ `.env.example`.

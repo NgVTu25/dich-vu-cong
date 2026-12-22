@@ -3,7 +3,7 @@
  */
 import { expect, test, type Page, type Route } from "@playwright/test";
 
-const API = "http://localhost:8082/api/auth";
+const API = "/api/auth";
 const TOKEN_KEY = "tthc.officer.token";
 const USER = { id: "1", username: "canbo1", fullName: "Lê Văn Cường", role: "OFFICER", agency: "Công an phường Ba Đình" };
 const ok = (route: Route) => route.fulfill({ json: { accessToken: "token-e2e", expiresAt: "2099-01-01T00:00:00Z", user: USER } });
@@ -20,12 +20,12 @@ async function fillLogin(page: Page, username: string, password: string) {
 async function login(page: Page, respond: (route: Route) => Promise<void> = ok) {
   await page.route(`${API}/login`, respond);
   await page.goto("/dang-nhap");
-  await fillLogin(page, USER.username, "Canbo@123");
+  await fillLogin(page, USER.username, "mat-khau-gia-lap");
 }
 
 /** Trang chủ hiện đủ họ tên, vai trò và cơ quan. */
 async function expectHome(page: Page) {
-  await expect(page).toHaveURL(/:3001\/$/);
+  await expect(page).toHaveURL("/");
   await expect(page.getByRole("main")).toContainText(`Xin chào ${USER.fullName} (${USER.role} · ${USER.agency}).`);
 }
 
@@ -56,7 +56,7 @@ test.describe("SCR-OFF-006 Đăng nhập cán bộ", () => {
     await page.goto("/dang-nhap");
     await fillLogin(page, USER.username, "sai-mat-khau");
     await expect(page.getByTestId("form-error")).toHaveText(wrong);
-    await fillLogin(page, "001090000001", "Congdan@123");
+    await fillLogin(page, "001090000001", "mat-khau-gia-lap");
     await expect(page.getByTestId("form-error")).toHaveText(forbidden);
     await expect(page).toHaveURL(/\/dang-nhap$/);
     expect(await token(page)).toBeNull();

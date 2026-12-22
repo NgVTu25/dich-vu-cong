@@ -3,7 +3,7 @@
  */
 import { expect, test, type Page, type Route } from "@playwright/test";
 
-const API = "http://localhost:8081/api/auth";
+const API = "/api/auth";
 const TOKEN_KEY = "tthc.citizen.token";
 const USER = { id: "1", username: "001090000001", fullName: "Nguyễn Văn An", role: "CITIZEN" };
 const ok = (route: Route) => route.fulfill({ json: { accessToken: "token-e2e", expiresAt: "2099-01-01T00:00:00Z", user: USER } });
@@ -15,7 +15,7 @@ async function login(page: Page, respond: (route: Route) => Promise<void> = ok) 
   await page.route(`${API}/login`, respond);
   await page.goto("/dang-nhap");
   await page.getByLabel("Tên đăng nhập").fill(USER.username);
-  await page.getByLabel("Mật khẩu").fill("Congdan@123");
+  await page.getByLabel("Mật khẩu").fill("mat-khau-gia-lap");
   await page.getByRole("button", { name: "Đăng nhập" }).click();
 }
 
@@ -28,7 +28,7 @@ test.describe("Phân hệ người dân - đăng nhập và phiên làm việc",
 
   test("Đăng nhập thành công về trang chủ, hiện họ tên và lưu token", async ({ page }) => {
     await login(page);
-    await expect(page).toHaveURL(/:3000\/$/);
+    await expect(page).toHaveURL("/");
     await expect(header(page)).toContainText(USER.fullName);
     expect(await token(page)).toBe("token-e2e");
   });

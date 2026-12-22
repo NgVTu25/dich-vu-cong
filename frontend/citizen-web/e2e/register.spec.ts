@@ -4,7 +4,7 @@
  */
 import { expect, test, type Page, type Route } from "@playwright/test";
 
-const REGISTER = "http://localhost:8081/api/auth/register";
+const REGISTER = "/api/auth/register";
 const PROVINCES = [
   { code: 1, name: "Thành phố Hà Nội" },
   { code: 4, name: "Tỉnh Cao Bằng" },
@@ -21,8 +21,8 @@ type Mock = { provincesFail?: boolean; wardsFail?: boolean; holdWardsOf1?: Promi
 /** Giả lập danh mục và API đăng ký; trả về danh sách body đã POST. */
 async function setup(page: Page, mock: Mock = {}, respond = (route: Route) => route.fulfill({ status: 201, json: {} })) {
   const posted: Record<string, unknown>[] = [];
-  await page.route("https://provinces.open-api.vn/**", async (route) => {
-    const code = new URL(route.request().url()).pathname.match(/\/api\/v2\/p\/(\d+)$/)?.[1];
+  await page.route("/provinces/**", async (route) => {
+    const code = new URL(route.request().url()).pathname.match(/\/p\/(\d+)$/)?.[1];
     if (code ? mock.wardsFail : mock.provincesFail) return route.fulfill({ status: 500, body: "" });
     if (code === "1") await mock.holdWardsOf1;
     return route.fulfill({ json: code ? { wards: WARDS[code] } : PROVINCES });

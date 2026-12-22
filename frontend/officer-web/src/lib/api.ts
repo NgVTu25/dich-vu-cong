@@ -1,5 +1,4 @@
-/* Gọi REST API của officer-api, tự gắn Bearer token và đổi lỗi thành ApiError. */
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8082";
+/* Gọi REST API của officer-api qua máy chủ Next.js (src/app/api), tự gắn Bearer token và đổi lỗi thành ApiError. */
 const TOKEN_KEY = "tthc.officer.token";
 
 export class ApiError extends Error {
@@ -24,7 +23,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = tokenStore.get();
   if (token) headers.set("Authorization", `Bearer ${token}`);
   if (init.body && !(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
-  const res = await fetch(`${API_URL}${path}`, { ...init, headers });
+  const res = await fetch(path, { ...init, headers });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     throw new ApiError(res.status, body.message ?? `Lỗi ${res.status}`, body.fields, body.code);
