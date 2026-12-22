@@ -18,10 +18,10 @@ export default defineConfig({
     screenshot: "on",
   },
   webServer: {
-    command: "npm run build && npm run start",
+    command: `npm run build && npx next start -p ${new URL(process.env.E2E_BASE_URL!).port}`,
     url: process.env.E2E_BASE_URL,
     env: { API_URL: process.env.E2E_API_URL! },
-    reuseExistingServer: true,
+    reuseExistingServer: false,
     timeout: 180_000,
   },
 });
