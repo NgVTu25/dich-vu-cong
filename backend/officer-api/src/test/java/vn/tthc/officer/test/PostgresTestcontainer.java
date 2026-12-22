@@ -1,5 +1,6 @@
 package vn.tthc.officer.test;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
@@ -17,7 +18,7 @@ public class PostgresTestcontainer {
 
     @Bean
     @ServiceConnection
-    PostgreSQLContainer postgres() {
-        return new PostgreSQLContainer("postgres:16-alpine");
+    PostgreSQLContainer postgres(@Value("${testcontainers.postgres-image}") String image) {
+        return new PostgreSQLContainer(image);
     }
 }
