@@ -28,7 +28,6 @@ import software.amazon.awssdk.services.s3.S3Client;
 import vn.tthc.officer.config.AppConfig;
 import vn.tthc.officer.config.TthcProperties;
 
-// Chỉ nạp cấu hình (application.yml + application-test.yml), không khởi động cả ứng dụng.
 @SpringJUnitConfig(classes = AppConfig.class, initializers = ConfigDataApplicationContextInitializer.class)
 @ActiveProfiles("test")
 class LuuTruS3ServiceIT {

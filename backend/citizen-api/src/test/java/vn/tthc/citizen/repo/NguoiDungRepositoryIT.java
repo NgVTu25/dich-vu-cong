@@ -107,13 +107,11 @@ class NguoiDungRepositoryIT {
 
     @Test
     void kiemTraTrung_emailNull_khongKhopTaiKhoanKhongCoEmail() {
-        // Dữ liệu mẫu có tài khoản không email (cán bộ, admin): null không được coi là trùng.
         String cccd = sinhCccd();
         assertThat(nguoiDungRepository.existsBySoCanCuocCongDanOrTenDangNhapOrEmailIgnoreCase(
                 cccd, cccd, null)).isFalse();
         assertThat(nguoiDungRepository.existsBySoCanCuocCongDanOrTenDangNhapOrEmailIgnoreCase(
                 null, cccd, null)).isFalse();
-        // Vẫn phát hiện trùng CCCD khi email null.
         assertThat(nguoiDungRepository.existsBySoCanCuocCongDanOrTenDangNhapOrEmailIgnoreCase(
                 "001090000001", cccd, null)).isTrue();
     }
