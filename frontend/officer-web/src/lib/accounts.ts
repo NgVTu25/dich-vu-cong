@@ -16,3 +16,10 @@ export function listAccounts(status: AccountStatus, page: number) {
 export function getAccount(id: string) {
   return api<AccountDetail>(`/api/citizen-accounts/${encodeURIComponent(id)}`);
 }
+
+export function reviewAccount(id: string, decision: "APPROVE" | "REJECT", note?: string) {
+  return api<AccountDetail>(`/api/citizen-accounts/${encodeURIComponent(id)}/review`, {
+    method: "POST",
+    body: JSON.stringify({ decision, note }),
+  });
+}
