@@ -17,20 +17,30 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.utility.MountableFile;
+import vn.tthc.citizen.config.AppConfig;
 import vn.tthc.citizen.config.TthcProperties;
 
+// Chỉ nạp cấu hình (application.yml + application-test.yml), không khởi động cả ứng dụng.
+@SpringJUnitConfig(classes = AppConfig.class, initializers = ConfigDataApplicationContextInitializer.class)
+@ActiveProfiles("test")
 class LuuTruS3ServiceIT {
 
     static GenericContainer<?> seaweed;
+    static TthcProperties.Storage cfg;
     static String endpoint;
     static String bucket;
     static LuuTruS3Service storage;
 
     @BeforeAll
-    static void start() throws Exception {
+    static void start(@Autowired TthcProperties props) throws Exception {
+        cfg = props.storage();
         seaweed = new GenericContainer<>("chrislusf/seaweedfs:latest")
                 .withCopyFileToContainer(MountableFile.forHostPath(Path.of("../../infra/s3.json")), "/etc/seaweedfs/s3.json")
                 .withCommand("server", "-s3", "-s3.config=/etc/seaweedfs/s3.json", "-s3.port=8333")
@@ -39,7 +49,7 @@ class LuuTruS3ServiceIT {
         seaweed.start();
         endpoint = "http://" + seaweed.getHost() + ":" + seaweed.getMappedPort(8333);
         bucket = "test-bucket-" + System.nanoTime();
-        storage = newService(endpoint, "tthc-secret-local-only", bucket);
+        storage = newService(endpoint, cfg.secretKey(), bucket);
         waitReady();
     }
 
@@ -52,7 +62,7 @@ class LuuTruS3ServiceIT {
 
     private static LuuTruS3Service newService(String targetEndpoint, String secretKey, String targetBucket) {
         return new LuuTruS3Service(new TthcProperties(new TthcProperties.Storage(
-                targetEndpoint, "us-east-1", "tthc-access", secretKey, targetBucket)));
+                targetEndpoint, cfg.region(), cfg.accessKey(), secretKey, targetBucket)));
     }
 
     private static void waitReady() throws Exception {
@@ -114,7 +124,7 @@ class LuuTruS3ServiceIT {
 
     @Test
     void ensureBucket_is_idempotent_and_thread_safe() throws Exception {
-        LuuTruS3Service fresh = newService(endpoint, "tthc-secret-local-only", bucket);
+        LuuTruS3Service fresh = newService(endpoint, cfg.secretKey(), bucket);
         int threads = 4;
         ExecutorService pool = Executors.newFixedThreadPool(threads);
         CountDownLatch startGate = new CountDownLatch(1);
@@ -149,7 +159,7 @@ class LuuTruS3ServiceIT {
         assertThatThrownBy(() -> badCreds.delete("applications/err/a.pdf"))
                 .isInstanceOf(LuuTruS3Exception.class);
 
-        LuuTruS3Service unreachable = newService("http://localhost:1", "tthc-secret-local-only", bucket);
+        LuuTruS3Service unreachable = newService("http://localhost:1", cfg.secretKey(), bucket);
         assertThatThrownBy(() -> unreachable.put("applications/err/a.pdf", payload, "application/pdf"))
                 .isInstanceOf(LuuTruS3Exception.class);
         assertThatThrownBy(() -> unreachable.get("applications/err/a.pdf"))
