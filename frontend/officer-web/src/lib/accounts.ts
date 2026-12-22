@@ -1,6 +1,6 @@
 /* Gọi REST API duyệt tài khoản người dân và nhãn trạng thái tài khoản. */
 import { api } from "./api";
-import type { AccountRow, AccountStatus, PageResult } from "./types";
+import type { AccountDetail, AccountRow, AccountStatus, PageResult } from "./types";
 
 export const ACCOUNT_STATUS_LABEL: Record<AccountStatus, string> = {
   PENDING: "Chờ duyệt",
@@ -11,4 +11,8 @@ export const ACCOUNT_STATUS_LABEL: Record<AccountStatus, string> = {
 export function listAccounts(status: AccountStatus, page: number) {
   const params = new URLSearchParams({ status, page: String(page) });
   return api<PageResult<AccountRow>>(`/api/citizen-accounts?${params}`);
+}
+
+export function getAccount(id: string) {
+  return api<AccountDetail>(`/api/citizen-accounts/${encodeURIComponent(id)}`);
 }

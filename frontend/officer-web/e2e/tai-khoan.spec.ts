@@ -37,3 +37,27 @@ test("Phiên hết hạn giữa chừng (401) thì xóa token và về trang đ�
   await expect(page).toHaveURL("/dang-nhap");
   expect(await page.evaluate(() => localStorage.getItem("tthc.officer.token"))).toBeNull();
 });
+
+const detailOf = (over: object = {}, account: object = {}) => ({
+  account: {
+    ...ROW, provinceCode: 1, provinceName: "Thành phố Hà Nội", wardCode: 8, wardName: "Phường Ngọc Hà",
+    addressDetail: "Số 7", reviewedByName: null, reviewedAt: null, reviewNote: null, ...account,
+  },
+  registry: null,
+  summary: { match: 1, mismatch: 0, empty: 0, notFound: 0 },
+  items: [{ subject: "TAI_KHOAN", key: "fullName", label: "Họ và tên", type: "TEXT", submitted: "Nguyễn Thị Hòa", registry: "Nguyễn Thị Hoà", result: "MATCH" }],
+  basicInfoMatched: true,
+  basicInfoMismatches: [],
+  ...over,
+});
+
+test("Mở chi tiết từ danh sách, hiện đối chiếu và báo không có dữ liệu dân cư", async ({ page }) => {
+  await signIn(page);
+  await page.route("**/api/citizen-accounts?*", (r) => r.fulfill({ json: listOf(ROW) }));
+  await page.route("**/api/citizen-accounts/a1", (r) => r.fulfill({ json: detailOf() }));
+  await page.goto("/tai-khoan");
+  await page.getByRole("link", { name: ROW.fullName }).click();
+  await expect(page.getByTestId("account-status")).toHaveText("Chờ duyệt");
+  await expect(page.getByTestId("verification-row")).toContainText("Khớp");
+  await expect(page.getByTestId("registry-info")).toContainText("Không có dữ liệu dân cư của số CCCD này.");
+});
