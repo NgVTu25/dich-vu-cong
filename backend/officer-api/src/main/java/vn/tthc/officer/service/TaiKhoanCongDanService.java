@@ -25,31 +25,32 @@ public class TaiKhoanCongDanService {
     }
 
     @Transactional(readOnly = true, timeout = 5)
-    public PageResult<AccountRow> list(NguoiDungStatus status, int page, int size) {
-        Map<String, Object> p = Map.of("status", status.name(), "size", size, "offset", (long) page * size);
-        List<AccountRow> items = jdbc.query("""
+    public PageResult<AccountRow> layDanhSach(NguoiDungStatus trangThai, int trang, int kichThuoc) {
+        Map<String, Object> thamSo = Map.of("trangThai", trangThai.name(), "kichThuoc", kichThuoc,
+                "viTriBatDau", (long) trang * kichThuoc);
+        List<AccountRow> danhSach = jdbc.query("""
                 SELECT u.ID, u.HO_TEN, u.SO_CCCD, u.SO_DIEN_THOAI, u.EMAIL, u.NGAY_TAO, u.TRANG_THAI,
-                       (r.SO_CCCD IS NOT NULL) AS in_registry
+                       (r.SO_CCCD IS NOT NULL) AS co_du_lieu_dan_cu
                   FROM NGUOI_DUNG u
                   LEFT JOIN CONG_DAN r ON r.SO_CCCD = u.SO_CCCD
-                 WHERE u.VAI_TRO = 'CITIZEN' AND u.TRANG_THAI = :status
+                 WHERE u.VAI_TRO = 'CITIZEN' AND u.TRANG_THAI = :trangThai
                  ORDER BY u.NGAY_TAO ASC, u.ID
-                 LIMIT :size OFFSET :offset""", p, (rs, i) -> new AccountRow(
-                uuid(rs, "id"), rs.getString("ho_ten"), rs.getString("so_cccd"), rs.getString("so_dien_thoai"),
-                rs.getString("email"), instant(rs, "ngay_tao"), rs.getString("trang_thai"),
-                rs.getBoolean("in_registry")));
-        Long total = jdbc.queryForObject(
-                "SELECT count(*) FROM NGUOI_DUNG WHERE VAI_TRO = 'CITIZEN' AND TRANG_THAI = :status",
-                p, Long.class);
-        return PageResult.of(items, page, size, total == null ? 0 : total);
+                 LIMIT :kichThuoc OFFSET :viTriBatDau""", thamSo, (rs, i) -> new AccountRow(
+                layUuid(rs, "id"), rs.getString("ho_ten"), rs.getString("so_cccd"), rs.getString("so_dien_thoai"),
+                rs.getString("email"), layThoiDiem(rs, "ngay_tao"), rs.getString("trang_thai"),
+                rs.getBoolean("co_du_lieu_dan_cu")));
+        Long tongSo = jdbc.queryForObject(
+                "SELECT count(*) FROM NGUOI_DUNG WHERE VAI_TRO = 'CITIZEN' AND TRANG_THAI = :trangThai",
+                thamSo, Long.class);
+        return PageResult.tao(danhSach, trang, kichThuoc, tongSo == null ? 0 : tongSo);
     }
 
-    private static Instant instant(ResultSet rs, String col) throws SQLException {
-        Timestamp t = rs.getTimestamp(col);
-        return t == null ? null : t.toInstant();
+    private static Instant layThoiDiem(ResultSet rs, String tenCot) throws SQLException {
+        Timestamp thoiDiem = rs.getTimestamp(tenCot);
+        return thoiDiem == null ? null : thoiDiem.toInstant();
     }
 
-    private static UUID uuid(ResultSet rs, String col) throws SQLException {
-        return rs.getObject(col, UUID.class);
+    private static UUID layUuid(ResultSet rs, String tenCot) throws SQLException {
+        return rs.getObject(tenCot, UUID.class);
     }
 }
