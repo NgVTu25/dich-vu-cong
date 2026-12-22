@@ -7,6 +7,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.MessageSource;
@@ -27,10 +28,15 @@ public class XacThucService {
 
     private static final Logger log = LoggerFactory.getLogger(XacThucService.class);
     private static final Locale VI = Locale.forLanguageTag("vi");
-    private static final Pattern CITIZEN_ID = Pattern.compile("^[0-9]{12}$");
-    private static final Pattern PHONE = Pattern.compile("^0[0-9]{9}$");
-    private static final Pattern EMAIL = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
-    private static final Pattern PASSWORD = Pattern.compile("^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9]).{8,72}$");
+    private static final Pattern DINH_DANG_CCCD = Pattern.compile("^[0-9]{12}$");
+    private static final Pattern DINH_DANG_SO_DIEN_THOAI = Pattern.compile("^0[0-9]{9}$");
+    private static final Pattern DINH_DANG_EMAIL = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
+    private static final Pattern DINH_DANG_MAT_KHAU = Pattern.compile("^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9]).{8,}$");
+    private static final int HO_TEN_TOI_DA = 150;
+    private static final int EMAIL_TOI_DA = 150;
+    private static final int TEN_TINH_XA_TOI_DA = 100;
+    private static final int DIA_CHI_TOI_DA = 255;
+    private static final int MAT_KHAU_TOI_DA_BYTE = 72; // giới hạn của BCrypt
 
     private final NguoiDungRepository users;
     private final PasswordEncoder passwordEncoder;
@@ -48,8 +54,8 @@ public class XacThucService {
     @Transactional(readOnly = true)
     public LoginResult login(String username, String password, Set<VaiTro> allowedRoles) {
         Map<String, String> fields = new LinkedHashMap<>();
-        if (username == null || username.isBlank()) put(fields, "username", "MSG-E001", "Tên đăng nhập");
-        if (password == null || password.isBlank()) put(fields, "password", "MSG-E001", "Mật khẩu");
+        if (username == null || username.isBlank()) put(fields, "username", "MSG-E001");
+        if (password == null || password.isBlank()) put(fields, "password", "MSG-E001");
         if (!fields.isEmpty()) throw ApiException.invalidFields(fields);
 
         NguoiDung user = users.findByTenDangNhap(username.trim().toLowerCase(Locale.ROOT))
@@ -109,33 +115,50 @@ public class XacThucService {
 
     private Map<String, String> validate(RegisterRequest r) {
         Map<String, String> f = new LinkedHashMap<>();
-        if (isBlank(r.fullName())) put(f, "fullName", "MSG-E001", "Họ và tên");
-        else if (r.fullName().length() > 150) put(f, "fullName", "MSG-E007", "Họ và tên", 150);
-        if (isBlank(r.citizenId())) put(f, "citizenId", "MSG-E001", "Số CCCD");
-        else if (!CITIZEN_ID.matcher(r.citizenId()).matches()) put(f, "citizenId", "MSG-E002", "Số CCCD");
-        if (isBlank(r.phone())) put(f, "phone", "MSG-E001", "Số điện thoại");
-        else if (!PHONE.matcher(r.phone()).matches()) put(f, "phone", "MSG-E002", "Số điện thoại");
-        if (isBlank(r.email())) put(f, "email", "MSG-E001", "Email");
-        else if (r.email().length() > 150) put(f, "email", "MSG-E007", "Email", 150);
-        else if (!EMAIL.matcher(r.email()).matches()) put(f, "email", "MSG-E002", "Email");
-        if (isBlank(r.password())) put(f, "password", "MSG-E001", "Mật khẩu");
-        else if (!PASSWORD.matcher(r.password()).matches()
-                || r.password().getBytes(StandardCharsets.UTF_8).length > 72) put(f, "password", "MSG-E003");
-        checkPlace(f, "provinceCode", r.provinceCode(), r.provinceName(), "Tỉnh/Thành phố");
-        checkPlace(f, "wardCode", r.wardCode(), r.wardName(), "Phường/Xã");
-        if (isBlank(r.addressDetail())) put(f, "addressDetail", "MSG-E001", "Địa chỉ chi tiết");
-        else if (r.addressDetail().length() > 255) put(f, "addressDetail", "MSG-E007", "Địa chỉ chi tiết", 255);
+        if (kiemTraBatBuoc(f, "fullName", r.fullName())) kiemTraDoDai(f, "fullName", r.fullName(), HO_TEN_TOI_DA);
+        if (kiemTraBatBuoc(f, "citizenId", r.citizenId())) {
+            kiemTraDinhDang(f, "citizenId", r.citizenId(), DINH_DANG_CCCD);
+        }
+        if (kiemTraBatBuoc(f, "phone", r.phone())) kiemTraDinhDang(f, "phone", r.phone(), DINH_DANG_SO_DIEN_THOAI);
+        if (kiemTraBatBuoc(f, "email", r.email()) && kiemTraDoDai(f, "email", r.email(), EMAIL_TOI_DA)) {
+            kiemTraDinhDang(f, "email", r.email(), DINH_DANG_EMAIL);
+        }
+        if (kiemTraBatBuoc(f, "password", r.password()) && (!DINH_DANG_MAT_KHAU.matcher(r.password()).matches()
+                || r.password().getBytes(StandardCharsets.UTF_8).length > MAT_KHAU_TOI_DA_BYTE)) {
+            put(f, "password", "MSG-E003");
+        }
+        checkPlace(f, "provinceCode", r.provinceCode(), r.provinceName());
+        checkPlace(f, "wardCode", r.wardCode(), r.wardName());
+        if (kiemTraBatBuoc(f, "addressDetail", r.addressDetail())) {
+            kiemTraDoDai(f, "addressDetail", r.addressDetail(), DIA_CHI_TOI_DA);
+        }
         return f;
     }
 
-    private void checkPlace(Map<String, String> f, String key, Integer code, String name, String label) {
-        if (code == null || isBlank(name)) put(f, key, "MSG-E008", label);
-        else if (code <= 0) put(f, key, "MSG-E002", label);
-        else if (name.length() > 100) put(f, key, "MSG-E007", label, 100);
+    private boolean kiemTraBatBuoc(Map<String, String> f, String field, String value) {
+        if (isBlank(value)) put(f, field, "MSG-E001");
+        return !f.containsKey(field);
     }
 
+    private boolean kiemTraDoDai(Map<String, String> f, String field, String value, int max) {
+        if (value.length() > max) put(f, field, "MSG-E007", max);
+        return !f.containsKey(field);
+    }
+
+    private void kiemTraDinhDang(Map<String, String> f, String field, String value, Pattern pattern) {
+        if (!pattern.matcher(value).matches()) put(f, field, "MSG-E002");
+    }
+
+    private void checkPlace(Map<String, String> f, String field, Integer code, String name) {
+        if (code == null || isBlank(name)) put(f, field, "MSG-E008");
+        else if (code <= 0) put(f, field, "MSG-E002");
+        else kiemTraDoDai(f, field, name, TEN_TINH_XA_TOI_DA);
+    }
+
+    // {0} luôn là tên trường, lấy từ khóa field.* trong messages.properties.
     private void put(Map<String, String> f, String field, String code, Object... args) {
-        f.put(field, messages.getMessage(code, args, VI));
+        String label = messages.getMessage("field." + field, null, VI);
+        f.put(field, messages.getMessage(code, Stream.concat(Stream.of(label), Stream.of(args)).toArray(), VI));
     }
 
     private static boolean isBlank(String s) { return s == null || s.isEmpty(); }
