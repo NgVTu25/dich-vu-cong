@@ -56,3 +56,12 @@ test("Tải lại trang giữ phiên bằng Bearer token; /me trả 401 thì xó
   await expect(header(page).getByRole("link", { name: "Đăng nhập" })).toBeVisible();
   expect(await token(page)).toBeNull();
 });
+
+test("Lỗi mạng khi tải lại trang không làm mất token", async ({ page }) => {
+  await login(page);
+  await expect(page).toHaveURL("/");
+  await page.route("**/api/auth/me", (r) => r.abort());
+  await page.reload();
+  await expect(header(page).getByRole("link", { name: "Đăng nhập" })).toBeVisible();
+  expect(await token(page)).toBe("token-e2e");
+});

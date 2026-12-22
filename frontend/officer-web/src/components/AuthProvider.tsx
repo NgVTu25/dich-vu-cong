@@ -2,7 +2,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { api, tokenStore } from "@/lib/api";
+import { AUTH_EXPIRED_EVENT, ApiError, api, tokenStore } from "@/lib/api";
 import type { LoginResponse, UserInfo } from "@/lib/types";
 
 type AuthState = {
@@ -19,14 +19,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const onExpired = () => setUser(null);
+    window.addEventListener(AUTH_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(AUTH_EXPIRED_EVENT, onExpired);
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
     async function restoreSession() {
       let current: UserInfo | null = null;
       if (tokenStore.get()) {
         try {
           current = await api<UserInfo>("/api/auth/me");
-        } catch {
-          tokenStore.clear();
+        } catch (err) {
+          if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+            tokenStore.clear();
+          }
         }
       }
       if (!cancelled) {
@@ -42,6 +50,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const res = await api<LoginResponse>("/api/auth/login", {
       method: "POST",
       body: JSON.stringify({ username, password }),
+      auth: false,
     });
     tokenStore.set(res.accessToken);
     setUser(res.user);
