@@ -21,7 +21,7 @@ class CitizenApiApplicationTest {
     LuuTruS3Service luuTruS3Service;
 
     @Test
-    void contextLoads() {
+    void UT_154_contextLoads_serviceIsAopProxy() {
         // LoggingAspect phải thực sự bọc bean service; thiếu starter aspectj hoặc sai pointcut thì hỏng ở đây.
         assertThat(AopUtils.isAopProxy(luuTruS3Service)).isTrue();
     }

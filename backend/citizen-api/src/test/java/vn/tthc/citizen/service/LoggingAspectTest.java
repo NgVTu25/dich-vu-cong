@@ -50,13 +50,13 @@ class LoggingAspectTest {
     }
 
     @Test
-    void thanhCong_traKetQuaVaGhiCallOk(CapturedOutput out) {
+    void UT_150_serviceOk_returnsResultAndLogsCallOk(CapturedOutput out) {
         assertThat(taoProxy().ok("001099012345")).isEqualTo("done");
         assertThat(out.getAll()).contains("call.ok method=MauService.ok(..) tookMs=").doesNotContain("001099012345");
     }
 
     @Test
-    void loi_nemLaiLoiVaKhongLoCccdTrongThamSoHayThongDiep(CapturedOutput out) {
+    void UT_151_serviceThrows_rethrowsAndLogsCallFailedWithoutCccd(CapturedOutput out) {
         assertThatThrownBy(() -> taoProxy().boom("001099012345")).isInstanceOf(IllegalStateException.class);
         assertThat(out.getAll())
                 .contains("call.failed method=MauService.boom(..)", "error=IllegalStateException")
