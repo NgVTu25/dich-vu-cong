@@ -107,15 +107,34 @@ class NguoiDungRepositoryIT {
 
     @Test
     void kiemTraTrung_emailNull_khongKhopTaiKhoanKhongCoEmail() {
-        // Dữ liệu mẫu có tài khoản không email (cán bộ, admin): null không được coi là trùng.
         String cccd = sinhCccd();
         assertThat(nguoiDungRepository.existsBySoCanCuocCongDanOrTenDangNhapOrEmailIgnoreCase(
                 cccd, cccd, null)).isFalse();
         assertThat(nguoiDungRepository.existsBySoCanCuocCongDanOrTenDangNhapOrEmailIgnoreCase(
                 null, cccd, null)).isFalse();
-        // Vẫn phát hiện trùng CCCD khi email null.
         assertThat(nguoiDungRepository.existsBySoCanCuocCongDanOrTenDangNhapOrEmailIgnoreCase(
                 "001090000001", cccd, null)).isTrue();
+    }
+
+    @Test
+    void trungChiTenDangNhap_nemDataIntegrityViolationException() {
+        String cccd = sinhCccd();
+        nguoiDungRepository.saveAndFlush(taoNguoiDungMau(cccd, "user-" + cccd + "@example.com"));
+
+        String cccdKhac = sinhCccd();
+        NguoiDung trungTenDangNhap = taoNguoiDungMau(cccd, "user-" + cccdKhac + "@example.com");
+        trungTenDangNhap.setSoCanCuocCongDan(cccdKhac);
+        assertThatThrownBy(() -> nguoiDungRepository.saveAndFlush(trungTenDangNhap))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void tenDangNhap_khongTonTaiTraRong_vaKiemTraTrungChiTheoTenDangNhap() {
+        assertThat(nguoiDungRepository.findByTenDangNhap("khong-ton-tai")).isEmpty();
+        assertThat(nguoiDungRepository.existsBySoCanCuocCongDanOrTenDangNhapOrEmailIgnoreCase(
+                null, "canbo1", null)).isTrue();
+        assertThat(nguoiDungRepository.existsBySoCanCuocCongDanOrTenDangNhapOrEmailIgnoreCase(
+                null, null, null)).isFalse();
     }
 
     @Test
