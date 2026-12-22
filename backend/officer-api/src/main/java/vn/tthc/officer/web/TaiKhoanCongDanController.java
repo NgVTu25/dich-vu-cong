@@ -1,4 +1,4 @@
-/** API duyệt tài khoản người dân: API-OFF-005, 006 (F-OFF-014). */
+/** API duyệt tài khoản người dân: API-OFF-005, 006, 007 (F-OFF-014). */
 package vn.tthc.officer.web;
 
 import java.util.LinkedHashMap;
@@ -6,6 +6,8 @@ import java.util.Map;
 import org.springframework.context.MessageSource;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -13,6 +15,7 @@ import vn.tthc.officer.domain.NguoiDungStatus;
 import vn.tthc.officer.service.TaiKhoanCongDanService;
 import vn.tthc.officer.web.TaiKhoanCongDanDtos.AccountDetail;
 import vn.tthc.officer.web.TaiKhoanCongDanDtos.AccountRow;
+import vn.tthc.officer.web.TaiKhoanCongDanDtos.ReviewRequest;
 
 @RestController
 @RequestMapping("/api/citizen-accounts")
@@ -44,5 +47,26 @@ public class TaiKhoanCongDanController {
     @GetMapping("/{id}")
     public AccountDetail get(@PathVariable String id) {
         return accounts.get(Params.uuid(id, "tài khoản"));
+    }
+
+    @PostMapping("/{id}/review")
+    public AccountDetail review(@PathVariable String id, @RequestBody(required = false) ReviewRequest body) {
+        var uuid = Params.uuid(id, "tài khoản");
+        String decision = body == null ? null : body.decision();
+        String note = body == null ? null : body.note();
+        Map<String, String> fields = new LinkedHashMap<>();
+        if (!"APPROVE".equals(decision) && !"REJECT".equals(decision)) {
+            fields.put("decision", messages.getMessage("MSG-E008", new Object[] {"quyết định"}, Params.VI));
+        }
+        String trimmed = note == null ? "" : note.trim();
+        if ("REJECT".equals(decision) && trimmed.isEmpty()) {
+            fields.put("note", messages.getMessage("MSG-E001", new Object[] {"Lý do từ chối"}, Params.VI));
+        } else if (trimmed.length() > 500) {
+            fields.put("note", messages.getMessage("MSG-E007", new Object[] {"Lý do", 500}, Params.VI));
+        }
+        if (!fields.isEmpty()) {
+            throw ApiException.duLieuKhongHopLe(fields);
+        }
+        return accounts.review(uuid, decision, note);
     }
 }

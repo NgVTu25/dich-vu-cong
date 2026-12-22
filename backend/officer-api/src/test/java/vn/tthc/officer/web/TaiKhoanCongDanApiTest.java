@@ -1,4 +1,4 @@
-/** Kiểm thử tích hợp API duyệt tài khoản người dân trên officer-api (API-OFF-005, 006). */
+/** Kiểm thử tích hợp API duyệt tài khoản người dân trên officer-api (API-OFF-005, 006, 007). */
 package vn.tthc.officer.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -23,6 +23,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import vn.tthc.officer.repo.NguoiDungRepository;
@@ -122,6 +123,11 @@ class TaiKhoanCongDanApiTest {
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
     }
 
+    ResultActions review(Object id, String body) throws Exception {
+        return mvc.perform(post("/api/citizen-accounts/{id}/review", id).header("Authorization", officer)
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
     static List<String> names(JsonNode items) {
         List<String> out = new ArrayList<>();
         items.forEach(i -> out.add(i.get("fullName").asString()));
@@ -199,6 +205,80 @@ class TaiKhoanCongDanApiTest {
     }
 
     @Test
+    void UT_102_approve() throws Exception {
+        insertFullMatchingRegistry("079199200004", "Người D", "0912345678");
+        UUID id = citizenAccount("079199200004", "Người D", "PENDING", Instant.now());
+        review(id, "{\"decision\":\"APPROVE\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.account.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.account.reviewedByName").value("Lê Văn Cường"))
+                .andExpect(jsonPath("$.account.reviewedAt").isNotEmpty());
+    }
+
+    @Test
+    void UT_103_reject_with_trimmed_note() throws Exception {
+        UUID id = citizenAccount("079199200005", "Người E", "PENDING", Instant.now());
+        review(id, "{\"decision\":\"REJECT\",\"note\":\" Sai số CCCD \"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.account.status").value("REJECTED"))
+                .andExpect(jsonPath("$.account.reviewNote").value("Sai số CCCD"));
+    }
+
+    @Test
+    void UT_104_invalid_body() throws Exception {
+        UUID id = citizenAccount("079199200006", "Người F", "PENDING", Instant.now());
+        review(id, "{}").andExpect(status().isBadRequest()).andExpect(jsonPath("$.fields.decision").exists());
+        review(id, "{\"decision\":\"X\"}").andExpect(status().isBadRequest()).andExpect(jsonPath("$.fields.decision").exists());
+        review(id, "{\"decision\":\"REJECT\"}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MSG-E006"))
+                .andExpect(jsonPath("$.fields.note").value("Vui lòng nhập Lý do từ chối."));
+        review(id, "{\"decision\":\"REJECT\",\"note\":\"" + "a".repeat(501) + "\"}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.note").value("Lý do không được vượt quá 500 ký tự."));
+        review(id, "{malformed").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MSG-E006"));
+        mvc.perform(post("/api/citizen-accounts/{id}/review", id).header("Authorization", officer)
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MSG-E006"));
+        String st = jdbc.queryForObject("SELECT TRANG_THAI FROM NGUOI_DUNG WHERE ID = ?", String.class, id);
+        assertThat(st).isEqualTo("PENDING");
+    }
+
+    @Test
+    void UT_105_conflict_and_not_found() throws Exception {
+        UUID id = citizenAccount("079199200007", "Người G", "ACTIVE", Instant.now());
+        review(id, "{\"decision\":\"APPROVE\"}").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("MSG-E019"))
+                .andExpect(jsonPath("$.message").value("Tài khoản không ở trạng thái chờ duyệt."));
+        review(id, "{\"decision\":\"REJECT\",\"note\":\"Trễ\"}").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("MSG-E019"));
+        assertThat(jdbc.queryForObject("SELECT TRANG_THAI FROM NGUOI_DUNG WHERE ID = ?", String.class, id))
+                .isEqualTo("ACTIVE");
+        String canbo = jdbc.queryForObject("SELECT ID::text FROM NGUOI_DUNG WHERE TEN_DANG_NHAP = 'canbo1'", String.class);
+        review(canbo, "{\"decision\":\"APPROVE\"}").andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("MSG-E010"));
+        review(UUID.randomUUID(), "{\"decision\":\"APPROVE\"}").andExpect(status().isNotFound());
+    }
+
+    @Test
+    void UT_141_approve_blocks_when_missing_registry_or_mismatch() throws Exception {
+        UUID noReg = citizenAccount("079199200008", "Không Tồn Tại", "PENDING", Instant.now());
+        review(noReg, "{\"decision\":\"APPROVE\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MSG-E021"));
+
+        insertRegistry();
+        UUID mismatch = citizenAccount(REG_ID, "Trần Thị Sai", "PENDING", Instant.now());
+        review(mismatch, "{\"decision\":\"APPROVE\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MSG-E021"))
+                .andExpect(jsonPath("$.message").value(
+                        "Không thể phê duyệt do thông tin cơ bản không khớp dữ liệu dân cư: Họ và tên, Số điện thoại."));
+
+        assertThat(jdbc.queryForObject("SELECT TRANG_THAI FROM NGUOI_DUNG WHERE ID = ?", String.class, mismatch))
+                .isEqualTo("PENDING");
+    }
+
+    @Test
     void UT_143_account_detail_reports_basic_info_match() throws Exception {
         insertFullMatchingRegistry("079199200004", "Người D", "0912345678");
         UUID okId = citizenAccount("079199200004", "Người D", "PENDING", Instant.now());
@@ -261,6 +341,9 @@ class TaiKhoanCongDanApiTest {
         mvc.perform(get("/api/citizen-accounts").header("Authorization", citizen))
                 .andExpect(status().isForbidden());
         mvc.perform(get("/api/citizen-accounts/{id}", id).header("Authorization", citizen))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/citizen-accounts/{id}/review", id).header("Authorization", citizen)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"decision\":\"APPROVE\"}"))
                 .andExpect(status().isForbidden());
     }
 }

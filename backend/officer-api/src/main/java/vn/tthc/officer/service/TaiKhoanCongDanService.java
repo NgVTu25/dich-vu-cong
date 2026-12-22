@@ -1,4 +1,4 @@
-/** Nghiệp vụ duyệt tài khoản người dân (F-OFF-014): API-OFF-005, 006. */
+/** Nghiệp vụ duyệt tài khoản người dân (F-OFF-014): API-OFF-005, 006, 007. */
 package vn.tthc.officer.service;
 
 import java.sql.ResultSet;
@@ -6,14 +6,18 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.tthc.officer.domain.NguoiDungStatus;
+import vn.tthc.officer.security.CurrentUser;
 import vn.tthc.officer.web.ApiException;
 import vn.tthc.officer.web.DoiChieuDtos.Item;
 import vn.tthc.officer.web.DoiChieuDtos.Summary;
@@ -26,6 +30,7 @@ import vn.tthc.officer.web.TaiKhoanCongDanDtos.Registry;
 @Service
 public class TaiKhoanCongDanService {
 
+    private static final Logger log = LoggerFactory.getLogger(TaiKhoanCongDanService.class);
     private static final String SUBJECT = "TAI_KHOAN";
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -101,6 +106,36 @@ public class TaiKhoanCongDanService {
                 rec == null ? null : (String) rec.get("so_dien_thoai"));
         return new AccountDetail(a, rec == null ? null : registry(rec), Summary.of(items), items,
                 basicCheck.matched(), basicCheck.mismatches());
+    }
+
+    @Transactional(timeout = 5)
+    public AccountDetail review(UUID id, String decision, String note) {
+        AccountDetail detail = get(id);
+        if (!NguoiDungStatus.PENDING.name().equals(detail.account().status())) {
+            throw ApiException.tao(HttpStatus.CONFLICT, "MSG-E019");
+        }
+        boolean approve = "APPROVE".equals(decision);
+        if (approve && !detail.basicInfoMatched()) {
+            throw ApiException.tao(HttpStatus.BAD_REQUEST, "MSG-E021", String.join(", ", detail.basicInfoMismatches()));
+        }
+        UUID by = CurrentUser.layMaNguoiDung();
+        Map<String, Object> p = new HashMap<>();
+        p.put("newStatus", (approve ? NguoiDungStatus.ACTIVE : NguoiDungStatus.REJECTED).name());
+        p.put("userId", by);
+        p.put("now", Timestamp.from(Instant.now()));
+        p.put("note", note == null || note.isBlank() ? null : note.trim());
+        p.put("id", id);
+        // Điều kiện PENDING chặn hai cán bộ xử lý cùng lúc.
+        int updated = jdbc.update("""
+                UPDATE NGUOI_DUNG
+                   SET TRANG_THAI = :newStatus, ID_NGUOI_DUYET = :userId, NGAY_DUYET = :now, GHI_CHU_DUYET = :note,
+                       NGAY_SUA = :now, NGUOI_SUA = :userId
+                 WHERE ID = :id AND VAI_TRO = 'CITIZEN' AND TRANG_THAI = 'PENDING'""", p);
+        if (updated == 0) {
+            throw ApiException.tao(HttpStatus.CONFLICT, "MSG-E019");
+        }
+        log.info("account.reviewed id={} decision={} by={}", id, decision, by);
+        return get(id);
     }
 
     private static List<Item> items(Account a, Map<String, Object> rec) {

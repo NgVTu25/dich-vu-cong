@@ -1,4 +1,4 @@
-/** DTO duyệt tài khoản người dân (API-OFF-005, 006). */
+/** DTO duyệt tài khoản người dân (API-OFF-005, 006, 007). */
 package vn.tthc.officer.web;
 
 import java.time.Instant;
@@ -26,4 +26,6 @@ public final class TaiKhoanCongDanDtos {
 
     public record AccountDetail(Account account, Registry registry, Summary summary, List<Item> items,
                                 boolean basicInfoMatched, List<String> basicInfoMismatches) {}
+
+    public record ReviewRequest(String decision, String note) {}
 }
