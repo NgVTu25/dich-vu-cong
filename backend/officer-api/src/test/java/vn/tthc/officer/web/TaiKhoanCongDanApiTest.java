@@ -1,4 +1,4 @@
-/** Kiểm thử tích hợp API duyệt tài khoản người dân trên officer-api (API-OFF-005). */
+/** Kiểm thử tích hợp API duyệt tài khoản người dân trên officer-api (API-OFF-005, 006). */
 package vn.tthc.officer.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -38,6 +38,7 @@ class TaiKhoanCongDanApiTest {
     static final String REG_ID = "079199200001";
     static final String SYSTEM_USER = "251443e3-c1c9-439a-9581-b21f6bfdaf10";
     static final String HK_002 = "22222222-2222-4222-8222-000000000002";
+    static final String TT_001 = "22222222-2222-4222-8222-000000000003";
 
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
@@ -108,6 +109,14 @@ class TaiKhoanCongDanApiTest {
                 UUID.fromString(HK_002), REG_ID, UUID.fromString(SYSTEM_USER), UUID.fromString(SYSTEM_USER));
     }
 
+    void insertFullMatchingRegistry(String citizenId, String fullName, String phone) {
+        jdbc.update("""
+                INSERT INTO CONG_DAN (SO_CCCD, HO_TEN, NGAY_SINH, GIOI_TINH, SO_DIEN_THOAI,
+                    NGUOI_TAO, NGUOI_SUA)
+                VALUES (?, ?, '1994-11-02', 'NU', ?, ?, ?)""",
+                citizenId, fullName, phone, UUID.fromString(SYSTEM_USER), UUID.fromString(SYSTEM_USER));
+    }
+
     JsonNode getJson(String url, Object... vars) throws Exception {
         return json.readTree(mvc.perform(get(url, vars).header("Authorization", officer))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
@@ -150,10 +159,108 @@ class TaiKhoanCongDanApiTest {
     }
 
     @Test
+    void UT_099_detail_with_registry_and_comparison() throws Exception {
+        insertRegistry();
+        UUID id = citizenAccount(REG_ID, "Trần Thị Bình", "PENDING", Instant.now());
+        JsonNode res = getJson("/api/citizen-accounts/{id}", id);
+        assertThat(res.get("account").get("status").asString()).isEqualTo("PENDING");
+        JsonNode reg = res.get("registry");
+        assertThat(reg.get("fullName").asString()).isEqualTo("Trần Thị Bình");
+        assertThat(reg.get("householdHeadName").asString()).isEqualTo("Trần Văn Bảo");
+        assertThat(reg.get("relationToHead").asString()).isEqualTo("CON");
+        List<String> keys = new ArrayList<>();
+        List<String> results = new ArrayList<>();
+        res.get("items").forEach(i -> {
+            keys.add(i.get("key").asString());
+            results.add(i.get("result").asString());
+        });
+        assertThat(keys).containsExactly("fullName", "phone", "email", "provinceCode", "wardCode", "addressDetail");
+        assertThat(results).containsExactly("MATCH", "MISMATCH", "MISMATCH", "MATCH", "MATCH", "MATCH");
+        assertThat(res.get("items").get(4).get("registry").asString()).isEqualTo("8 – Phường Ngọc Hà");
+    }
+
+    @Test
+    void UT_100_detail_without_registry() throws Exception {
+        UUID id = citizenAccount("079199200003", "Người C", "PENDING", Instant.now());
+        JsonNode res = getJson("/api/citizen-accounts/{id}", id);
+        assertThat(res.get("registry").isNull()).isTrue();
+        res.get("items").forEach(i -> assertThat(i.get("result").asString()).isEqualTo("NOT_FOUND"));
+    }
+
+    @Test
+    void UT_101_detail_not_found() throws Exception {
+        String canbo = jdbc.queryForObject("SELECT ID::text FROM NGUOI_DUNG WHERE TEN_DANG_NHAP = 'canbo1'", String.class);
+        for (String id : new String[] {"abc", canbo, UUID.randomUUID().toString()}) {
+            mvc.perform(get("/api/citizen-accounts/{id}", id).header("Authorization", officer))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("MSG-E010"))
+                    .andExpect(jsonPath("$.message").value("Không tìm thấy tài khoản."));
+        }
+    }
+
+    @Test
+    void UT_143_account_detail_reports_basic_info_match() throws Exception {
+        insertFullMatchingRegistry("079199200004", "Người D", "0912345678");
+        UUID okId = citizenAccount("079199200004", "Người D", "PENDING", Instant.now());
+        JsonNode okRes = getJson("/api/citizen-accounts/{id}", okId);
+        assertThat(okRes.get("basicInfoMatched").asBoolean()).isTrue();
+        assertThat(okRes.get("basicInfoMismatches")).isEmpty();
+
+        insertRegistry();
+        UUID badId = citizenAccount(REG_ID, "Trần Thị Bình", "PENDING", Instant.now());
+        JsonNode badRes = getJson("/api/citizen-accounts/{id}", badId);
+        assertThat(badRes.get("basicInfoMatched").asBoolean()).isFalse();
+        assertThat(badRes.get("basicInfoMismatches").get(0).asString()).isEqualTo("Số điện thoại");
+    }
+
+    @Test
+    void detail_matches_both_vietnamese_tone_placements() throws Exception {
+        insertFullMatchingRegistry("079199200013", "Nguyễn Thị Hòa", "0912345678");
+        UUID id = citizenAccount("079199200013", "NGUYỄN THỊ HOÀ", "PENDING", Instant.now());
+        assertThat(getJson("/api/citizen-accounts/{id}", id).get("basicInfoMatched").asBoolean()).isTrue();
+
+        insertFullMatchingRegistry("079199200014", "Nguyễn Thị Hoa", "0912345678");
+        UUID other = citizenAccount("079199200014", "Nguyễn Thị Hoà", "PENDING", Instant.now());
+        assertThat(getJson("/api/citizen-accounts/{id}", other).get("basicInfoMatched").asBoolean()).isFalse();
+    }
+
+    @Test
+    void detail_with_null_citizen_id_returns_null_registry_and_not_matched() throws Exception {
+        UUID id = citizenAccount("no-cccd-user", null, "Không Có CCCD", "PENDING", Instant.now());
+        JsonNode res = getJson("/api/citizen-accounts/{id}", id);
+        assertThat(res.get("registry").isNull()).isTrue();
+        assertThat(res.get("basicInfoMatched").asBoolean()).isFalse();
+        res.get("items").forEach(i -> assertThat(i.get("result").asString()).isEqualTo("NOT_FOUND"));
+    }
+
+    @Test
+    void detail_with_only_tam_tru_household_returns_null_household_fields() throws Exception {
+        String tamTruCccd = "079199200011";
+        insertFullMatchingRegistry(tamTruCccd, "Người Tạm Trú", "0912345678");
+        jdbc.update("""
+                INSERT INTO THANH_VIEN_HO (ID, ID_HO_GIA_DINH, SO_CCCD, QUAN_HE_VOI_CHU_HO, NGAY_VAO_HO,
+                    DANG_CU_TRU, NGUOI_TAO, NGUOI_SUA)
+                VALUES (gen_random_uuid(), ?, ?, 'CON', '2024-01-01', TRUE, ?, ?)""",
+                UUID.fromString(TT_001), tamTruCccd, UUID.fromString(SYSTEM_USER), UUID.fromString(SYSTEM_USER));
+        UUID id = citizenAccount(tamTruCccd, "Người Tạm Trú", "PENDING", Instant.now());
+
+        JsonNode res = getJson("/api/citizen-accounts/{id}", id);
+        JsonNode reg = res.get("registry");
+        assertThat(reg.isNull()).isFalse();
+        assertThat(reg.get("citizenId").asString()).isEqualTo(tamTruCccd);
+        assertThat(reg.get("householdHeadCitizenId").isNull()).isTrue();
+        assertThat(reg.get("householdHeadName").isNull()).isTrue();
+        assertThat(reg.get("relationToHead").isNull()).isTrue();
+    }
+
+    @Test
     void citizen_token_forbidden_on_all_endpoints() throws Exception {
         String citizen = citizenToken();
+        UUID id = citizenAccount("079199200012", "Người H", "PENDING", Instant.now());
 
         mvc.perform(get("/api/citizen-accounts").header("Authorization", citizen))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/citizen-accounts/{id}", id).header("Authorization", citizen))
                 .andExpect(status().isForbidden());
     }
 }

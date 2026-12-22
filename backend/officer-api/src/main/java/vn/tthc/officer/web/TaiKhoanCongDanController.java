@@ -1,15 +1,17 @@
-/** API duyệt tài khoản người dân: API-OFF-005 (F-OFF-014). */
+/** API duyệt tài khoản người dân: API-OFF-005, 006 (F-OFF-014). */
 package vn.tthc.officer.web;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.context.MessageSource;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.tthc.officer.domain.NguoiDungStatus;
 import vn.tthc.officer.service.TaiKhoanCongDanService;
+import vn.tthc.officer.web.TaiKhoanCongDanDtos.AccountDetail;
 import vn.tthc.officer.web.TaiKhoanCongDanDtos.AccountRow;
 
 @RestController
@@ -37,5 +39,10 @@ public class TaiKhoanCongDanController {
             throw ApiException.duLieuKhongHopLe(fields);
         }
         return accounts.list(st, p, s);
+    }
+
+    @GetMapping("/{id}")
+    public AccountDetail get(@PathVariable String id) {
+        return accounts.get(Params.uuid(id, "tài khoản"));
     }
 }
