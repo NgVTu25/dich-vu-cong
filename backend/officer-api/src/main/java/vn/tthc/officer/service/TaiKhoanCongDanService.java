@@ -1,4 +1,4 @@
-/** Nghiệp vụ duyệt tài khoản người dân (F-OFF-014): API-OFF-005, 006, 007. */
+/** Nghiệp vụ duyệt tài khoản người dân (F-OFF-014): API-OFF-005, 006, 007, 011. */
 package vn.tthc.officer.service;
 
 import java.sql.ResultSet;
@@ -13,7 +13,9 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.namedparam.SqlParameterSource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.tthc.officer.domain.NguoiDungStatus;
@@ -25,6 +27,7 @@ import vn.tthc.officer.web.PageResult;
 import vn.tthc.officer.web.TaiKhoanCongDanDtos.Account;
 import vn.tthc.officer.web.TaiKhoanCongDanDtos.AccountDetail;
 import vn.tthc.officer.web.TaiKhoanCongDanDtos.AccountRow;
+import vn.tthc.officer.web.TaiKhoanCongDanDtos.AutoRejectAccountsResponse;
 import vn.tthc.officer.web.TaiKhoanCongDanDtos.Registry;
 
 @Service
@@ -136,6 +139,49 @@ public class TaiKhoanCongDanService {
         }
         log.info("account.reviewed id={} decision={} by={}", id, decision, by);
         return get(id);
+    }
+
+    @Transactional(timeout = 10)
+    public AutoRejectAccountsResponse autoRejectMismatch() {
+        // Khóa dòng để không ghi đè quyết định của cán bộ khác đang duyệt.
+        List<Map<String, Object>> candidates = jdbc.queryForList("""
+                SELECT u.ID, u.SO_CCCD, u.HO_TEN, u.SO_DIEN_THOAI,
+                       r.SO_CCCD AS REG_CCCD, r.HO_TEN AS REG_HO_TEN, r.SO_DIEN_THOAI AS REG_SDT
+                  FROM NGUOI_DUNG u
+                  LEFT JOIN CONG_DAN r ON r.SO_CCCD = u.SO_CCCD
+                 WHERE u.VAI_TRO = 'CITIZEN'
+                   AND u.TRANG_THAI = 'PENDING'
+                 ORDER BY u.NGAY_TAO ASC, u.ID ASC
+                   FOR UPDATE OF u""", Map.of());
+
+        UUID officerId = CurrentUser.layMaNguoiDung();
+        Timestamp now = Timestamp.from(Instant.now());
+        List<String> rejectedCitizenIds = new ArrayList<>();
+        List<SqlParameterSource> updates = new ArrayList<>();
+        for (Map<String, Object> row : candidates) {
+            String citizenId = (String) row.get("so_cccd");
+            var check = basicInfoCheck.kiemTraTaiKhoan(
+                    citizenId, (String) row.get("ho_ten"), (String) row.get("so_dien_thoai"),
+                    (String) row.get("reg_cccd"), (String) row.get("reg_ho_ten"), (String) row.get("reg_sdt"));
+            if (check.matched()) {
+                continue;
+            }
+            UUID accountId = (UUID) row.get("id");
+            rejectedCitizenIds.add(citizenId != null ? citizenId : accountId.toString());
+            updates.add(new MapSqlParameterSource(Map.of("officerId", officerId, "now", now, "id", accountId, "reason",
+                    "Tự động từ chối do không khớp thông tin cơ bản: " + String.join(", ", check.mismatches()))));
+        }
+        jdbc.batchUpdate("""
+                UPDATE NGUOI_DUNG
+                   SET TRANG_THAI = 'REJECTED', ID_NGUOI_DUYET = :officerId, NGAY_DUYET = :now, GHI_CHU_DUYET = :reason,
+                       NGAY_SUA = :now, NGUOI_SUA = :officerId
+                 WHERE ID = :id""",
+                updates.toArray(SqlParameterSource[]::new));
+
+        log.info("account.auto_reject checked={} rejected={} by={}",
+                candidates.size(), rejectedCitizenIds.size(), officerId);
+        return new AutoRejectAccountsResponse(
+                candidates.size(), rejectedCitizenIds.size(), rejectedCitizenIds);
     }
 
     private static List<Item> items(Account a, Map<String, Object> rec) {

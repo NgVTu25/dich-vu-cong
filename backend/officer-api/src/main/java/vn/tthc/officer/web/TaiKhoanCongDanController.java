@@ -1,4 +1,4 @@
-/** API duyệt tài khoản người dân: API-OFF-005, 006, 007 (F-OFF-014). */
+/** API duyệt tài khoản người dân: API-OFF-005, 006, 007, 011 (F-OFF-014). */
 package vn.tthc.officer.web;
 
 import java.util.LinkedHashMap;
@@ -15,6 +15,7 @@ import vn.tthc.officer.domain.NguoiDungStatus;
 import vn.tthc.officer.service.TaiKhoanCongDanService;
 import vn.tthc.officer.web.TaiKhoanCongDanDtos.AccountDetail;
 import vn.tthc.officer.web.TaiKhoanCongDanDtos.AccountRow;
+import vn.tthc.officer.web.TaiKhoanCongDanDtos.AutoRejectAccountsResponse;
 import vn.tthc.officer.web.TaiKhoanCongDanDtos.ReviewRequest;
 
 @RestController
@@ -47,6 +48,11 @@ public class TaiKhoanCongDanController {
     @GetMapping("/{id}")
     public AccountDetail get(@PathVariable String id) {
         return accounts.get(Params.uuid(id, "tài khoản"));
+    }
+
+    @PostMapping("/auto-reject-mismatch")
+    public AutoRejectAccountsResponse autoRejectMismatch() {
+        return accounts.autoRejectMismatch();
     }
 
     @PostMapping("/{id}/review")

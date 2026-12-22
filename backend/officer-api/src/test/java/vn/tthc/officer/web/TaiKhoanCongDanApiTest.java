@@ -1,4 +1,4 @@
-/** Kiểm thử tích hợp API duyệt tài khoản người dân trên officer-api (API-OFF-005, 006, 007). */
+/** Kiểm thử tích hợp API duyệt tài khoản người dân trên officer-api (API-OFF-005, 006, 007, 011). */
 package vn.tthc.officer.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -279,6 +279,36 @@ class TaiKhoanCongDanApiTest {
     }
 
     @Test
+    void UT_142_auto_reject_mismatch_accounts() throws Exception {
+        insertFullMatchingRegistry("079199200004", "Người Khớp", "0912345678");
+        insertRegistry();
+        UUID good = citizenAccount("079199200004", "Người Khớp", "PENDING", Instant.now());
+        UUID badPhone = citizenAccount(REG_ID, "Trần Thị Bình", "PENDING", Instant.now());
+        UUID missingReg = citizenAccount("079199200009", "Chưa Có", "PENDING", Instant.now());
+        UUID alreadyActive = citizenAccount("079199200010", "Đã Duyệt", "ACTIVE", Instant.now());
+
+        JsonNode res = json.readTree(mvc.perform(post("/api/citizen-accounts/auto-reject-mismatch")
+                        .header("Authorization", officer))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+
+        assertThat(res.get("checkedCount").asInt()).isEqualTo(3);
+        assertThat(res.get("rejectedCount").asInt()).isEqualTo(2);
+        List<String> rejectedIds = new ArrayList<>();
+        res.get("rejectedCitizenIds").forEach(n -> rejectedIds.add(n.asString()));
+        assertThat(rejectedIds).containsExactlyInAnyOrder(REG_ID, "079199200009");
+
+        assertThat(jdbc.queryForObject("SELECT TRANG_THAI FROM NGUOI_DUNG WHERE ID = ?", String.class, good))
+                .isEqualTo("PENDING");
+        assertThat(jdbc.queryForObject("SELECT TRANG_THAI FROM NGUOI_DUNG WHERE ID = ?", String.class, alreadyActive))
+                .isEqualTo("ACTIVE");
+
+        JsonNode badDetail = getJson("/api/citizen-accounts/{id}", badPhone);
+        assertThat(badDetail.get("account").get("status").asString()).isEqualTo("REJECTED");
+        assertThat(badDetail.get("account").get("reviewedByName").asString()).isEqualTo("Lê Văn Cường");
+        assertThat(badDetail.get("account").get("reviewNote").asString()).contains("Số điện thoại");
+    }
+
+    @Test
     void UT_143_account_detail_reports_basic_info_match() throws Exception {
         insertFullMatchingRegistry("079199200004", "Người D", "0912345678");
         UUID okId = citizenAccount("079199200004", "Người D", "PENDING", Instant.now());
@@ -344,6 +374,8 @@ class TaiKhoanCongDanApiTest {
                 .andExpect(status().isForbidden());
         mvc.perform(post("/api/citizen-accounts/{id}/review", id).header("Authorization", citizen)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"decision\":\"APPROVE\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/citizen-accounts/auto-reject-mismatch").header("Authorization", citizen))
                 .andExpect(status().isForbidden());
     }
 }
