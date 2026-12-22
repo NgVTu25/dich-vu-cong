@@ -2,8 +2,14 @@ spring:
   flyway:
     locations: filesystem:../../database/migrations
 
+# Image khớp docker-compose.yml
+testcontainers:
+  postgres-image: postgres:16-alpine
+  seaweedfs-image: chrislusf/seaweedfs:latest
+
 tthc:
-  # Khóa của SeaweedFS trong Testcontainers, phải khớp infra/s3.json; endpoint do test lấy từ container.
+  # Khóa phải khớp infra/s3.json; cổng của endpoint là cổng S3 bên trong container, test tự đổi sang cổng thật.
   storage:
+    endpoint: http://localhost:8333
     access-key: tthc-access
     secret-key: tthc-secret-local-only

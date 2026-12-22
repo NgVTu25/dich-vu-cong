@@ -12,6 +12,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
@@ -36,20 +37,20 @@ class LuuTruS3ServiceIT {
     static TthcProperties.Storage cfg;
     static String endpoint;
     static S3Client seedClient;
-    static String bucket;
     static LuuTruS3Service storage;
 
     @BeforeAll
-    static void start(@Autowired TthcProperties props) throws Exception {
+    static void start(@Autowired TthcProperties props, @Value("${testcontainers.seaweedfs-image}") String image)
+            throws Exception {
         cfg = props.storage();
-        seaweed = new GenericContainer<>("chrislusf/seaweedfs:latest")
+        int port = URI.create(cfg.endpoint()).getPort();
+        seaweed = new GenericContainer<>(image)
                 .withCopyFileToContainer(MountableFile.forHostPath(Path.of("../../infra/s3.json")), "/etc/seaweedfs/s3.json")
-                .withCommand("server", "-s3", "-s3.config=/etc/seaweedfs/s3.json", "-s3.port=8333")
-                .withExposedPorts(8333)
-                .waitingFor(Wait.forListeningPorts(8333).withStartupTimeout(Duration.ofMinutes(2)));
+                .withCommand("server", "-s3", "-s3.config=/etc/seaweedfs/s3.json", "-s3.port=" + port)
+                .withExposedPorts(port)
+                .waitingFor(Wait.forListeningPorts(port).withStartupTimeout(Duration.ofMinutes(2)));
         seaweed.start();
-        endpoint = "http://" + seaweed.getHost() + ":" + seaweed.getMappedPort(8333);
-        bucket = "test-officer-bucket-" + System.nanoTime();
+        endpoint = "http://" + seaweed.getHost() + ":" + seaweed.getMappedPort(port);
         seedClient = S3Client.builder()
                 .endpointOverride(URI.create(endpoint))
                 .region(Region.of(cfg.region()))
@@ -59,7 +60,7 @@ class LuuTruS3ServiceIT {
                 .requestChecksumCalculation(RequestChecksumCalculation.WHEN_REQUIRED)
                 .responseChecksumValidation(ResponseChecksumValidation.WHEN_REQUIRED)
                 .build();
-        storage = newService(cfg.secretKey(), bucket);
+        storage = newService(cfg.secretKey(), cfg.bucket());
         ensureSeedBucket();
     }
 
@@ -82,7 +83,7 @@ class LuuTruS3ServiceIT {
         RuntimeException last = null;
         for (int i = 0; i < 20; i++) {
             try {
-                seedClient.createBucket(b -> b.bucket(bucket));
+                seedClient.createBucket(b -> b.bucket(cfg.bucket()));
                 return;
             } catch (RuntimeException e) {
                 last = e;
@@ -93,7 +94,7 @@ class LuuTruS3ServiceIT {
     }
 
     private static void seed(String key, byte[] content, String contentType) {
-        seedClient.putObject(b -> b.bucket(bucket).key(key).contentType(contentType),
+        seedClient.putObject(b -> b.bucket(cfg.bucket()).key(key).contentType(contentType),
                 RequestBody.fromBytes(content));
     }
 
@@ -133,14 +134,14 @@ class LuuTruS3ServiceIT {
         LuuTruS3Service missingBucket = newService(cfg.secretKey(), "khong-ton-tai-" + System.nanoTime());
         assertThatThrownBy(() -> missingBucket.get(key)).isInstanceOf(LuuTruS3Exception.class);
 
-        LuuTruS3Service badCreds = newService("wrong-secret", bucket);
+        LuuTruS3Service badCreds = newService("wrong-secret", cfg.bucket());
         assertThatThrownBy(() -> badCreds.get(key)).isInstanceOf(LuuTruS3Exception.class);
     }
 
     @Test
     void unreachable_endpoint_throws_LuuTruS3Exception() {
         LuuTruS3Service unreachable = new LuuTruS3Service(new TthcProperties(new TthcProperties.Storage(
-                "http://localhost:1", cfg.region(), cfg.accessKey(), cfg.secretKey(), bucket)));
+                "http://localhost:1", cfg.region(), cfg.accessKey(), cfg.secretKey(), cfg.bucket())));
         assertThatThrownBy(() -> unreachable.get("applications/off/a.pdf")).isInstanceOf(LuuTruS3Exception.class);
     }
 }
