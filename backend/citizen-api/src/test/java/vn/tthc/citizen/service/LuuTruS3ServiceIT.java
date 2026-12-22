@@ -146,5 +146,15 @@ class LuuTruS3ServiceIT {
                 .isInstanceOf(LuuTruS3Exception.class);
         assertThatThrownBy(() -> badCreds.get("applications/err/a.pdf"))
                 .isInstanceOf(LuuTruS3Exception.class);
+        assertThatThrownBy(() -> badCreds.delete("applications/err/a.pdf"))
+                .isInstanceOf(LuuTruS3Exception.class);
+
+        LuuTruS3Service unreachable = newService("http://localhost:1", "tthc-secret-local-only", bucket);
+        assertThatThrownBy(() -> unreachable.put("applications/err/a.pdf", payload, "application/pdf"))
+                .isInstanceOf(LuuTruS3Exception.class);
+        assertThatThrownBy(() -> unreachable.get("applications/err/a.pdf"))
+                .isInstanceOf(LuuTruS3Exception.class);
+        assertThatThrownBy(() -> unreachable.delete("applications/err/a.pdf"))
+                .isInstanceOf(LuuTruS3Exception.class);
     }
 }

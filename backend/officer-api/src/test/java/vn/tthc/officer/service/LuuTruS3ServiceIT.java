@@ -127,4 +127,11 @@ class LuuTruS3ServiceIT {
         LuuTruS3Service badCreds = newService("wrong-secret", bucket);
         assertThatThrownBy(() -> badCreds.get(key)).isInstanceOf(LuuTruS3Exception.class);
     }
+
+    @Test
+    void unreachable_endpoint_throws_LuuTruS3Exception() {
+        LuuTruS3Service unreachable = new LuuTruS3Service(new TthcProperties(new TthcProperties.Storage(
+                "http://localhost:1", "us-east-1", "tthc-access", "tthc-secret-local-only", bucket)));
+        assertThatThrownBy(() -> unreachable.get("applications/off/a.pdf")).isInstanceOf(LuuTruS3Exception.class);
+    }
 }

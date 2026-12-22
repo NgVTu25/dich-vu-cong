@@ -119,6 +119,27 @@ class NguoiDungRepositoryIT {
     }
 
     @Test
+    void trungChiTenDangNhap_nemDataIntegrityViolationException() {
+        String cccd = sinhCccd();
+        nguoiDungRepository.saveAndFlush(taoNguoiDungMau(cccd, "user-" + cccd + "@example.com"));
+
+        String cccdKhac = sinhCccd();
+        NguoiDung trungTenDangNhap = taoNguoiDungMau(cccd, "user-" + cccdKhac + "@example.com");
+        trungTenDangNhap.setSoCanCuocCongDan(cccdKhac);
+        assertThatThrownBy(() -> nguoiDungRepository.saveAndFlush(trungTenDangNhap))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void tenDangNhap_khongTonTaiTraRong_vaKiemTraTrungChiTheoTenDangNhap() {
+        assertThat(nguoiDungRepository.findByTenDangNhap("khong-ton-tai")).isEmpty();
+        assertThat(nguoiDungRepository.existsBySoCanCuocCongDanOrTenDangNhapOrEmailIgnoreCase(
+                null, "canbo1", null)).isTrue();
+        assertThat(nguoiDungRepository.existsBySoCanCuocCongDanOrTenDangNhapOrEmailIgnoreCase(
+                null, null, null)).isFalse();
+    }
+
+    @Test
     void taoMoiKhongGoiSetNguoiTao_luuDuocVaNguoiTaoLaChinhNo() {
         String cccd = sinhCccd();
         NguoiDung nguoiDung = new NguoiDung(cccd, "$2a$10$hashMauChoKiemThu1234567890", "Nguyễn Văn Test", VaiTro.CITIZEN);
