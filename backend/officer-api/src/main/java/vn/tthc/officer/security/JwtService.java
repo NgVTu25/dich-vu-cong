@@ -12,6 +12,7 @@ import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.stereotype.Component;
@@ -26,7 +27,7 @@ public class JwtService {
     public static final String CLAIM_NAME = "name";
 
     private final JwtEncoder encoder;
-    private final JwtDecoder decoder;
+    private final NimbusJwtDecoder decoder;
     private final TthcProperties.Jwt props;
 
     public JwtService(TthcProperties properties) {
@@ -38,6 +39,7 @@ public class JwtService {
         SecretKey key = new SecretKeySpec(secret, "HmacSHA256");
         this.encoder = NimbusJwtEncoder.withSecretKey(key).build();
         this.decoder = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
+        this.decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(props.issuer()));
     }
 
     public IssuedToken issue(NguoiDung user) {

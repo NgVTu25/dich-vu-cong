@@ -26,7 +26,7 @@ management:
 
 tthc:
   jwt:
-    secret: ${JWT_SECRET:dev-only-officer-secret-change-me-0123456789abcdef}
+    secret: ${JWT_SECRET} # bắt buộc, ít nhất 32 byte; bootRun tự đặt khóa dev
     issuer: officer-api
     ttl-minutes: 480
   security:

@@ -41,6 +41,11 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
+// Khóa JWT chỉ dùng khi chạy local; bản đóng gói thiếu JWT_SECRET thì không khởi động.
+tasks.bootRun {
+    environment("JWT_SECRET", System.getenv("JWT_SECRET") ?: "dev-only-officer-secret-0123456789abcdef")
+}
+
 tasks.withType<Test> {
     useJUnitPlatform()
 }

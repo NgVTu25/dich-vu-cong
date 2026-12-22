@@ -3,6 +3,8 @@ spring:
     locations: filesystem:../../database/migrations
 
 tthc:
+  jwt:
+    secret: test-only-officer-secret-0123456789abcdef
   # Khóa của SeaweedFS trong Testcontainers, phải khớp infra/s3.json; endpoint do test lấy từ container.
   storage:
     access-key: tthc-access

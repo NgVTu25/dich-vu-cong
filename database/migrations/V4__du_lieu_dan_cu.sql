@@ -133,24 +133,11 @@ INSERT INTO THANH_VIEN_HO (
     ('33333333-3333-4333-8333-000000000005', '22222222-2222-4222-8222-000000000003', '001080000009', 'CHU_HO', '2026-01-01', '2027-12-31', TRUE, '251443e3-c1c9-439a-9581-b21f6bfdaf10', '251443e3-c1c9-439a-9581-b21f6bfdaf10'),
     ('33333333-3333-4333-8333-000000000006', '22222222-2222-4222-8222-000000000004', '001090000002', 'CHU_HO', '2026-01-01', '2027-06-30', TRUE, '251443e3-c1c9-439a-9581-b21f6bfdaf10', '251443e3-c1c9-439a-9581-b21f6bfdaf10');
 
-UPDATE NGUOI_DUNG
-   SET EMAIL = 'nguyen.van.an@example.vn',
-       SO_DIEN_THOAI = '0912345601',
-       MA_TINH = 1,
-       TEN_TINH = 'Thành phố Hà Nội',
-       MA_XA = 4,
-       TEN_XA = 'Phường Ba Đình',
-       DIA_CHI_CHI_TIET = 'Số 12 ngõ 5 phố Đội Cấn',
-       NGAY_SUA = now()
- WHERE ID = '4ac99b77-6a33-4bbe-9f26-c39af18aab6e';
-
-UPDATE NGUOI_DUNG
-   SET EMAIL = 'tran.thi.binh@example.vn',
-       SO_DIEN_THOAI = '0912345602',
-       MA_TINH = 1,
-       TEN_TINH = 'Thành phố Hà Nội',
-       MA_XA = 8,
-       TEN_XA = 'Phường Ngọc Hà',
-       DIA_CHI_CHI_TIET = 'Số 7 phố Đội Cấn',
-       NGAY_SUA = now()
- WHERE ID = 'b3784f18-e38a-4d7a-8720-b36fe756a45e';
+-- Hai tài khoản người dân mẫu lấy thông tin liên hệ từ dữ liệu dân cư ở trên.
+UPDATE NGUOI_DUNG u
+   SET EMAIL = CASE u.SO_CCCD WHEN '001090000001' THEN 'nguyen.van.an@example.vn' ELSE 'tran.thi.binh@example.vn' END,
+       SO_DIEN_THOAI = r.SO_DIEN_THOAI, MA_TINH = r.MA_TINH_HIEN_TAI, TEN_TINH = r.TEN_TINH_HIEN_TAI,
+       MA_XA = r.MA_XA_HIEN_TAI, TEN_XA = r.TEN_XA_HIEN_TAI, DIA_CHI_CHI_TIET = r.DIA_CHI_HIEN_TAI, NGAY_SUA = now()
+  FROM CONG_DAN r
+ WHERE r.SO_CCCD = u.SO_CCCD
+   AND u.ID IN ('4ac99b77-6a33-4bbe-9f26-c39af18aab6e', 'b3784f18-e38a-4d7a-8720-b36fe756a45e');

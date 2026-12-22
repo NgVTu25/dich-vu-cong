@@ -18,6 +18,9 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.ObjectMapper;
+import vn.tthc.officer.config.TthcProperties;
+import vn.tthc.officer.repo.NguoiDungRepository;
+import vn.tthc.officer.security.JwtService;
 import vn.tthc.officer.test.PostgresTestcontainer;
 
 @SpringBootTest
@@ -28,6 +31,8 @@ class XacThucApiTest {
 
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
+    @Autowired TthcProperties props;
+    @Autowired NguoiDungRepository nguoiDungRepository;
 
     private ResultActions dangNhap(String username, String password) throws Exception {
         return mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
@@ -62,6 +67,7 @@ class XacThucApiTest {
         dangNhap("canbo1", "sai-mat-khau")
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.message").value("Sai tên đăng nhập hoặc mật khẩu"));
+        dangNhap("khong-ton-tai", "sai-mat-khau").andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -81,5 +87,13 @@ class XacThucApiTest {
     @Test
     void goiThongTinCaNhanKhongCoToken_traVe401() throws Exception {
         mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void tokenCuaPhanHeKhac_cungKhoa_traVe401() throws Exception {
+        var jwt = new TthcProperties.Jwt(props.jwt().secret(), "citizen-api", 60);
+        String token = new JwtService(new TthcProperties(jwt, null, null, null))
+                .issue(nguoiDungRepository.findByTenDangNhap("canbo1").orElseThrow()).value();
+        mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token)).andExpect(status().isUnauthorized());
     }
 }
