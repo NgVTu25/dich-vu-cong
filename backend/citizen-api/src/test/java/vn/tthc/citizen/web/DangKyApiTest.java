@@ -2,6 +2,7 @@
 package vn.tthc.citizen.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -19,6 +20,7 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -28,6 +30,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.ObjectMapper;
 import vn.tthc.citizen.domain.NguoiDung;
 import vn.tthc.citizen.domain.NguoiDungStatus;
+import vn.tthc.citizen.domain.VaiTro;
 import vn.tthc.citizen.repo.NguoiDungRepository;
 import vn.tthc.citizen.test.PostgresTestcontainer;
 
@@ -288,6 +291,16 @@ class DangKyApiTest {
                 .doesNotContain(cccd)
                 .doesNotContain((String) body.get("email"))
                 .doesNotContain("Matkhau1");
+    }
+
+    // Hai yêu cầu trùng CCCD đến cùng lúc: cả hai qua bước kiểm tra, CSDL chặn yêu cầu sau và trả về cả giá trị trùng.
+    @Test
+    void uniqueViolationInDatabase_doesNotLogCitizenId(CapturedOutput output) {
+        String cccd = (String) d0().get("citizenId");
+        users.saveAndFlush(new NguoiDung(cccd, "x", "Nguyễn Văn Test", VaiTro.CITIZEN));
+        assertThatThrownBy(() -> users.saveAndFlush(new NguoiDung(cccd, "x", "Nguyễn Văn Test", VaiTro.CITIZEN)))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThat(output.getAll()).doesNotContain(cccd);
     }
 
     @Test
