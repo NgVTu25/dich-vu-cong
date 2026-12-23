@@ -5,11 +5,14 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.MessageSource;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.tthc.officer.domain.NguoiDung;
+import vn.tthc.officer.domain.NguoiDungStatus;
 import vn.tthc.officer.domain.VaiTro;
 import vn.tthc.officer.repo.NguoiDungRepository;
 import vn.tthc.officer.web.ApiException;
@@ -17,6 +20,7 @@ import vn.tthc.officer.web.ApiException;
 @Service
 public class XacThucService {
 
+    private static final Logger log = LoggerFactory.getLogger(XacThucService.class);
     private static final Locale VI = Locale.forLanguageTag("vi");
 
     private final NguoiDungRepository nguoiDungRepository;
@@ -48,6 +52,10 @@ public class XacThucService {
                 .orElseThrow(() -> ApiException.chuaXacThuc("Sai tên đăng nhập hoặc mật khẩu"));
         if (!allowedRoles.contains(user.getVaiTro())) {
             throw ApiException.khongCoQuyen("Tài khoản không có quyền truy cập phân hệ này");
+        }
+        if (user.getTrangThai() != NguoiDungStatus.ACTIVE) {
+            log.info("login.blocked userId={} status={}", user.getMaNguoiDung(), user.getTrangThai());
+            throw ApiException.khongCoQuyen("Tài khoản không hoạt động");
         }
         return new LoginResult(jwtService.issue(user), NguoiDungInfo.tuNguoiDung(user));
     }

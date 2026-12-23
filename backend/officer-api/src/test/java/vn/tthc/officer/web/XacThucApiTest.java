@@ -14,6 +14,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -32,6 +33,7 @@ class XacThucApiTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired TthcProperties props;
+    @Autowired JdbcTemplate jdbc;
     @Autowired NguoiDungRepository nguoiDungRepository;
 
     private ResultActions dangNhap(String username, String password) throws Exception {
@@ -82,6 +84,26 @@ class XacThucApiTest {
     @Test
     void congDanKhongDangNhapDuocVaoCongCanBo() throws Exception {
         dangNhap("001090000001", "Congdan@123").andExpect(status().isForbidden());
+    }
+
+    @Test
+    void canBoKhongConHoatDong_traVe403_saiMatKhauVanTraVe401() throws Exception {
+        for (String trangThai : new String[] {"PENDING", "REJECTED"}) {
+            doiTrangThaiCanBo(trangThai);
+            try {
+                dangNhap("canbo1", "Canbo@123")
+                        .andExpect(status().isForbidden())
+                        .andExpect(jsonPath("$.message").value("Tài khoản không hoạt động"))
+                        .andExpect(jsonPath("$.accessToken").doesNotExist());
+                dangNhap("canbo1", "sai-mat-khau").andExpect(status().isUnauthorized());
+            } finally {
+                doiTrangThaiCanBo("ACTIVE");
+            }
+        }
+    }
+
+    private void doiTrangThaiCanBo(String trangThai) {
+        jdbc.update("UPDATE NGUOI_DUNG SET TRANG_THAI = ?, GHI_CHU_DUYET = 'Nghỉ việc' WHERE TEN_DANG_NHAP = 'canbo1'", trangThai);
     }
 
     @Test
