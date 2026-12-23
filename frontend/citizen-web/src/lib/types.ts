@@ -1,17 +1,17 @@
 /* Kiểu dữ liệu xác thực công dân. */
-export type UserInfo = {
+export type ThongTinNguoiDung = {
   id: string;
-  username: string;
-  fullName: string;
-  role: "CITIZEN" | "OFFICER" | "ADMIN";
-  citizenId?: string;
+  tenDangNhap: string;
+  hoTen: string;
+  vaiTro: "CITIZEN" | "OFFICER" | "ADMIN";
+  soCccd?: string;
   email?: string;
-  phone?: string;
-  provinceCode?: number;
-  provinceName?: string;
-  wardCode?: number;
-  wardName?: string;
-  addressDetail?: string;
+  soDienThoai?: string;
+  maTinh?: number;
+  tenTinh?: string;
+  maXa?: number;
+  tenXa?: string;
+  diaChiChiTiet?: string;
 };
 
-export type LoginResponse = { accessToken: string; expiresAt: string; user: UserInfo };
+export type KetQuaDangNhap = { token: string; hetHanLuc: string; nguoiDung: ThongTinNguoiDung };

@@ -4,19 +4,19 @@
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { AUTH_EXPIRED_EVENT, ApiError, api, tokenStore } from "@/lib/api";
-import type { LoginResponse, UserInfo } from "@/lib/types";
+import type { KetQuaDangNhap, ThongTinNguoiDung } from "@/lib/types";
 
 type AuthState = {
-  user: UserInfo | null;
+  user: ThongTinNguoiDung | null;
   loading: boolean;
-  login: (username: string, password: string) => Promise<void>;
+  login: (tenDangNhap: string, matKhau: string) => Promise<void>;
   logout: () => void;
 };
 
 const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<UserInfo | null>(null);
+  const [user, setUser] = useState<ThongTinNguoiDung | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -28,10 +28,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     async function restoreSession() {
-      let current: UserInfo | null = null;
+      let current: ThongTinNguoiDung | null = null;
       if (tokenStore.get()) {
         try {
-          current = await api<UserInfo>("/api/auth/me");
+          current = await api<ThongTinNguoiDung>("/api/xac-thuc/toi");
         } catch (err) {
           if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
             tokenStore.clear();
@@ -47,14 +47,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => { cancelled = true; };
   }, []);
 
-  const login = useCallback(async (username: string, password: string) => {
-    const res = await api<LoginResponse>("/api/auth/login", {
+  const login = useCallback(async (tenDangNhap: string, matKhau: string) => {
+    const res = await api<KetQuaDangNhap>("/api/xac-thuc/dang-nhap", {
       method: "POST",
-      body: JSON.stringify({ username, password }),
+      body: JSON.stringify({ tenDangNhap, matKhau }),
       auth: false,
     });
-    tokenStore.set(res.accessToken);
-    setUser(res.user);
+    tokenStore.set(res.token);
+    setUser(res.nguoiDung);
   }, []);
 
   const logout = useCallback(() => {
@@ -71,7 +71,7 @@ export function useAuth() {
   return ctx;
 }
 
-export function useRequireAuth(): UserInfo | null {
+export function useRequireAuth(): ThongTinNguoiDung | null {
   const { user, loading } = useAuth();
   const router = useRouter();
   useEffect(() => {

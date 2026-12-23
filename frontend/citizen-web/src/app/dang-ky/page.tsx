@@ -1,4 +1,4 @@
-/* Trang đăng ký tài khoản công dân (POST /api/auth/register). */
+/* Trang đăng ký tài khoản công dân (POST /api/xac-thuc/dang-ky). */
 "use client";
 
 import Link from "next/link";
@@ -7,21 +7,21 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { api, ApiError } from "@/lib/api";
 import { msg } from "@/lib/messages";
-import { fetchProvinces, fetchWards, type Place } from "@/lib/provinces";
+import { layDanhSachTinh, layDanhSachXa, type DonViHanhChinh } from "@/lib/tinh-thanh";
 import { Alert, Button, Field, SelectField } from "@/components/ui";
 
 type Errors = Partial<Record<string, string>>;
 
 const LABELS = {
-  fullName: "Họ và tên",
-  citizenId: "Số CCCD",
-  phone: "Số điện thoại",
+  hoTen: "Họ và tên",
+  soCccd: "Số CCCD",
+  soDienThoai: "Số điện thoại",
   email: "Email",
-  password: "Mật khẩu",
-  confirmPassword: "Xác nhận mật khẩu",
-  provinceCode: "Tỉnh/Thành phố",
-  wardCode: "Phường/Xã",
-  addressDetail: "Địa chỉ chi tiết",
+  matKhau: "Mật khẩu",
+  xacNhanMatKhau: "Xác nhận mật khẩu",
+  maTinh: "Tỉnh/Thành phố",
+  maXa: "Phường/Xã",
+  diaChiChiTiet: "Địa chỉ chi tiết",
 };
 const FIELD_ORDER = Object.keys(LABELS);
 
@@ -31,17 +31,17 @@ const formatted = (label: string, pattern: RegExp) => required(label).regex(patt
 const chosen = (label: string) => z.string().min(1, msg("MSG-E008", label));
 
 const SCHEMA = z.object({
-  fullName: limited(LABELS.fullName, 150),
-  citizenId: formatted(LABELS.citizenId, /^[0-9]{12}$/),
-  phone: formatted(LABELS.phone, /^0[0-9]{9}$/),
+  hoTen: limited(LABELS.hoTen, 150),
+  soCccd: formatted(LABELS.soCccd, /^[0-9]{12}$/),
+  soDienThoai: formatted(LABELS.soDienThoai, /^0[0-9]{9}$/),
   email: limited(LABELS.email, 150).regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, msg("MSG-E002", LABELS.email)),
-  password: required(LABELS.password).regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])[ -~]{8,72}$/, msg("MSG-E003")),
-  confirmPassword: required(LABELS.confirmPassword),
-  provinceCode: chosen(LABELS.provinceCode),
-  wardCode: chosen(LABELS.wardCode),
-  addressDetail: limited(LABELS.addressDetail, 255),
-}).refine((v) => !v.confirmPassword || v.confirmPassword === v.password, {
-  path: ["confirmPassword"],
+  matKhau: required(LABELS.matKhau).regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])[ -~]{8,72}$/, msg("MSG-E003")),
+  xacNhanMatKhau: required(LABELS.xacNhanMatKhau),
+  maTinh: chosen(LABELS.maTinh),
+  maXa: chosen(LABELS.maXa),
+  diaChiChiTiet: limited(LABELS.diaChiChiTiet, 255),
+}).refine((v) => !v.xacNhanMatKhau || v.xacNhanMatKhau === v.matKhau, {
+  path: ["xacNhanMatKhau"],
   error: msg("MSG-E004"),
 });
 
@@ -51,43 +51,43 @@ function validate(v: Record<string, string>): Errors {
   return e;
 }
 
-export default function RegisterPage() {
+export default function TrangDangKy() {
   const router = useRouter();
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [provinces, setProvinces] = useState<Place[]>([]);
-  const [provincesError, setProvincesError] = useState(false);
-  const [province, setProvince] = useState<Place | null>(null);
-  const [wards, setWards] = useState<Place[]>([]);
-  const [wardsLoaded, setWardsLoaded] = useState(false);
-  const [wardsError, setWardsError] = useState(false);
-  const [ward, setWard] = useState<Place | null>(null);
-  const latestProvince = useRef<number | null>(null);
+  const [danhSachTinh, setDanhSachTinh] = useState<DonViHanhChinh[]>([]);
+  const [loiTaiTinh, setLoiTaiTinh] = useState(false);
+  const [tinh, setTinh] = useState<DonViHanhChinh | null>(null);
+  const [danhSachXa, setDanhSachXa] = useState<DonViHanhChinh[]>([]);
+  const [daTaiXa, setDaTaiXa] = useState(false);
+  const [loiTaiXa, setLoiTaiXa] = useState(false);
+  const [xa, setXa] = useState<DonViHanhChinh | null>(null);
+  const tinhMoiNhat = useRef<number | null>(null);
 
-  const loadProvinces = useCallback(() => {
-    fetchProvinces().then(
-      (list) => { setProvinces(list); setProvincesError(false); },
-      () => setProvincesError(true),
+  const taiDanhSachTinh = useCallback(() => {
+    layDanhSachTinh().then(
+      (list) => { setDanhSachTinh(list); setLoiTaiTinh(false); },
+      () => setLoiTaiTinh(true),
     );
   }, []);
-  useEffect(() => { loadProvinces(); }, [loadProvinces]);
+  useEffect(() => { taiDanhSachTinh(); }, [taiDanhSachTinh]);
 
-  const loadWards = useCallback((code: number) => {
-    fetchWards(code).then(
+  const taiDanhSachXa = useCallback((maTinh: number) => {
+    layDanhSachXa(maTinh).then(
       (list) => {
-        if (latestProvince.current !== code) return;
-        setWards(list); setWardsLoaded(true); setWardsError(false);
+        if (tinhMoiNhat.current !== maTinh) return;
+        setDanhSachXa(list); setDaTaiXa(true); setLoiTaiXa(false);
       },
-      () => { if (latestProvince.current === code) setWardsError(true); },
+      () => { if (tinhMoiNhat.current === maTinh) setLoiTaiXa(true); },
     );
   }, []);
 
-  function onProvinceChange(raw: string) {
-    const next = provinces.find((p) => String(p.code) === raw) ?? null;
-    latestProvince.current = next?.code ?? null;
-    setProvince(next); setWard(null); setWards([]); setWardsLoaded(false); setWardsError(false);
-    if (next) loadWards(next.code);
+  function doiTinh(raw: string) {
+    const next = danhSachTinh.find((p) => String(p.code) === raw) ?? null;
+    tinhMoiNhat.current = next?.code ?? null;
+    setTinh(next); setXa(null); setDanhSachXa([]); setDaTaiXa(false); setLoiTaiXa(false);
+    if (next) taiDanhSachXa(next.code);
   }
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -96,7 +96,7 @@ export default function RegisterPage() {
     const fd = new FormData(form);
     const v = Object.fromEntries(FIELD_ORDER.map((k) => {
       const s = String(fd.get(k) ?? "");
-      return [k, k === "password" || k === "confirmPassword" ? s : s.trim()];
+      return [k, k === "matKhau" || k === "xacNhanMatKhau" ? s : s.trim()];
     }));
     const clientErrors = validate(v);
     if (Object.keys(clientErrors).length > 0) {
@@ -107,15 +107,15 @@ export default function RegisterPage() {
     }
     setSubmitting(true); setErrors({}); setFormError(null);
     try {
-      await api("/api/auth/register", {
+      await api("/api/xac-thuc/dang-ky", {
         method: "POST",
         body: JSON.stringify({
-          fullName: v.fullName, citizenId: v.citizenId, phone: v.phone, email: v.email.toLowerCase(),
-          password: v.password, provinceCode: province!.code, provinceName: province!.name,
-          wardCode: ward!.code, wardName: ward!.name, addressDetail: v.addressDetail,
+          hoTen: v.hoTen, soCccd: v.soCccd, soDienThoai: v.soDienThoai, email: v.email.toLowerCase(),
+          matKhau: v.matKhau, maTinh: tinh!.code, tenTinh: tinh!.name,
+          maXa: xa!.code, tenXa: xa!.name, diaChiChiTiet: v.diaChiChiTiet,
         }),
       });
-      router.push("/dang-nhap?registered=1");
+      router.push("/dang-nhap?daDangKy=1");
       return;
     } catch (err) {
       if (err instanceof ApiError && err.fields) setErrors(err.fields);
@@ -136,36 +136,36 @@ export default function RegisterPage() {
         {formError && <Alert>{formError}</Alert>}
         <div className="space-y-3 rounded border border-[#E2DCD0] bg-[#FAF7F2] p-4">
           <h2 className="border-b border-[#E2DCD0] pb-1.5 text-xs font-bold uppercase tracking-wide text-[#7A1111]">1. Thông tin định danh & liên hệ</h2>
-          <Field label={LABELS.fullName} name="fullName" autoComplete="name" error={errors.fullName} />
-          <Field label={LABELS.citizenId} name="citizenId" inputMode="numeric" error={errors.citizenId} />
+          <Field label={LABELS.hoTen} name="hoTen" autoComplete="name" error={errors.hoTen} />
+          <Field label={LABELS.soCccd} name="soCccd" inputMode="numeric" error={errors.soCccd} />
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label={LABELS.phone} name="phone" type="tel" autoComplete="tel" error={errors.phone} />
+            <Field label={LABELS.soDienThoai} name="soDienThoai" type="tel" autoComplete="tel" error={errors.soDienThoai} />
             <Field label={LABELS.email} name="email" type="email" autoComplete="email" error={errors.email} />
           </div>
         </div>
         <div className="space-y-3 rounded border border-[#E2DCD0] bg-[#FAF7F2] p-4">
           <h2 className="border-b border-[#E2DCD0] pb-1.5 text-xs font-bold uppercase tracking-wide text-[#7A1111]">2. Địa chỉ cư trú hiện tại</h2>
           <div className="grid gap-3 sm:grid-cols-2">
-            <SelectField label={LABELS.provinceCode} name="provinceCode" value={province?.code ?? ""}
-                         onChange={(e) => onProvinceChange(e.target.value)} error={errors.provinceCode}>
+            <SelectField label={LABELS.maTinh} name="maTinh" value={tinh?.code ?? ""}
+                         onChange={(e) => doiTinh(e.target.value)} error={errors.maTinh}>
               <option value="">-- Chọn Tỉnh/Thành phố --</option>
-              {provinces.map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}
+              {danhSachTinh.map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}
             </SelectField>
-            <SelectField label={LABELS.wardCode} name="wardCode" value={ward?.code ?? ""} disabled={!wardsLoaded}
-                         onChange={(e) => setWard(wards.find((w) => String(w.code) === e.target.value) ?? null)} error={errors.wardCode}>
+            <SelectField label={LABELS.maXa} name="maXa" value={xa?.code ?? ""} disabled={!daTaiXa}
+                         onChange={(e) => setXa(danhSachXa.find((w) => String(w.code) === e.target.value) ?? null)} error={errors.maXa}>
               <option value="">-- Chọn Phường/Xã --</option>
-              {wards.map((w) => <option key={w.code} value={w.code}>{w.name}</option>)}
+              {danhSachXa.map((w) => <option key={w.code} value={w.code}>{w.name}</option>)}
             </SelectField>
           </div>
-          {provincesError && <LoadError message={msg("MSG-E009", LABELS.provinceCode)} onRetry={loadProvinces} />}
-          {wardsError && province && <LoadError message={msg("MSG-E009", LABELS.wardCode)} onRetry={() => loadWards(province.code)} />}
-          <Field label={LABELS.addressDetail} name="addressDetail" placeholder="Số nhà, đường, thôn/tổ" autoComplete="street-address" error={errors.addressDetail} />
+          {loiTaiTinh && <LoadError message={msg("MSG-E009", LABELS.maTinh)} onRetry={taiDanhSachTinh} />}
+          {loiTaiXa && tinh && <LoadError message={msg("MSG-E009", LABELS.maXa)} onRetry={() => taiDanhSachXa(tinh.code)} />}
+          <Field label={LABELS.diaChiChiTiet} name="diaChiChiTiet" placeholder="Số nhà, đường, thôn/tổ" autoComplete="street-address" error={errors.diaChiChiTiet} />
         </div>
         <div className="space-y-3 rounded border border-[#E2DCD0] bg-[#FAF7F2] p-4">
           <h2 className="border-b border-[#E2DCD0] pb-1.5 text-xs font-bold uppercase tracking-wide text-[#7A1111]">3. Bảo mật tài khoản</h2>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label={LABELS.password} name="password" type="password" autoComplete="new-password" error={errors.password} />
-            <Field label={LABELS.confirmPassword} name="confirmPassword" type="password" autoComplete="new-password" error={errors.confirmPassword} />
+            <Field label={LABELS.matKhau} name="matKhau" type="password" autoComplete="new-password" error={errors.matKhau} />
+            <Field label={LABELS.xacNhanMatKhau} name="xacNhanMatKhau" type="password" autoComplete="new-password" error={errors.xacNhanMatKhau} />
           </div>
         </div>
         <Button type="submit" disabled={submitting} className="w-full">{submitting ? "Đang xử lý..." : "Đăng ký"}</Button>

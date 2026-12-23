@@ -26,10 +26,10 @@ test.describe("Chuyển tiếp API qua Next.js", () => {
   });
 
   test("Giữ nguyên method, đường dẫn, token, body và mã lỗi; không lộ địa chỉ backend", async ({ request }) => {
-    const res = await request.post("/api/auth/login?x=1", { headers: { Authorization: "Bearer t" }, data: { username: "u" } });
+    const res = await request.post("/api/xac-thuc/dang-nhap?x=1", { headers: { Authorization: "Bearer t" }, data: { tenDangNhap: "u" } });
     expect(res.status()).toBe(409);
     expect(await res.json()).toEqual({ message: "từ backend" });
-    expect(seen).toEqual([{ method: "POST", url: "/api/auth/login?x=1", authorization: "Bearer t", body: '{"username":"u"}' }]);
+    expect(seen).toEqual([{ method: "POST", url: "/api/xac-thuc/dang-nhap?x=1", authorization: "Bearer t", body: '{"tenDangNhap":"u"}' }]);
     expect(JSON.stringify(res.headers())).not.toContain(BACKEND.host);
   });
 });

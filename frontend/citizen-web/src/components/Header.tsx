@@ -20,7 +20,7 @@ export function Header() {
           <Link href="/" className="rounded px-2.5 py-1.5 hover:bg-[#851414]">Trang chủ</Link>
           {!loading && (user ? (
             <>
-              <span className="rounded bg-[#7A1111] px-2.5 py-1 text-xs">{user.fullName}</span>
+              <span className="rounded bg-[#7A1111] px-2.5 py-1 text-xs">{user.hoTen}</span>
               <button
                 type="button"
                 onClick={() => { logout(); router.push("/dang-nhap"); }}

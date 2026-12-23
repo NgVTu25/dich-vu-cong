@@ -5,15 +5,15 @@ import Link from "next/link";
 import { use, useEffect, useState } from "react";
 import { useRequireAuth } from "@/components/AuthProvider";
 import { Alert, Button, Notice } from "@/components/ui";
-import { VerificationSummaryLine, VerificationTable } from "@/components/VerificationTable";
-import { ACCOUNT_STATUS_LABEL, getAccount, reviewAccount } from "@/lib/accounts";
+import { BangDoiChieu, DongTongHop } from "@/components/BangDoiChieu";
+import { layTaiKhoan, NHAN_TRANG_THAI, xetDuyetTaiKhoan } from "@/lib/tai-khoan";
 import { ApiError } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { msg } from "@/lib/messages";
-import type { AccountDetail } from "@/lib/types";
+import type { TaiKhoanChiTiet } from "@/lib/types";
 
-const GENDER: Record<string, string> = { NAM: "Nam", NU: "Nữ", KHAC: "Khác" };
-const RELATION: Record<string, string> = {
+const GIOI_TINH: Record<string, string> = { NAM: "Nam", NU: "Nữ", KHAC: "Khác" };
+const QUAN_HE: Record<string, string> = {
   CHU_HO: "Chủ hộ",
   VO_CHONG: "Vợ/chồng",
   CON: "Con",
@@ -24,7 +24,7 @@ const RELATION: Record<string, string> = {
   O_THUE_NHO: "Ở thuê/ở nhờ",
   KHAC: "Khác",
 };
-const NOTE_MAX = 500;
+const GHI_CHU_TOI_DA = 500;
 
 function errorText(err: unknown): string {
   return err instanceof ApiError ? err.message : msg("MSG-E999");
@@ -41,29 +41,29 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 
 type LoadedDetail = {
   id: string;
-  detail: AccountDetail | null;
+  chiTiet: TaiKhoanChiTiet | null;
   loadError: string | null;
 };
 
-export function AccountReview({ params }: { params: Promise<{ id: string }> }) {
+export function XetDuyetTaiKhoan({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const user = useRequireAuth();
   const [loaded, setLoaded] = useState<LoadedDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [note, setNote] = useState("");
-  const [noteError, setNoteError] = useState<string | null>(null);
+  const [ghiChu, setGhiChu] = useState("");
+  const [loiGhiChu, setLoiGhiChu] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
-    getAccount(id)
-      .then((detail) => {
-        if (!cancelled) setLoaded({ id, detail, loadError: null });
+    layTaiKhoan(id)
+      .then((chiTiet) => {
+        if (!cancelled) setLoaded({ id, chiTiet, loadError: null });
       })
       .catch((e) => {
-        if (!cancelled) setLoaded({ id, detail: null, loadError: errorText(e) });
+        if (!cancelled) setLoaded({ id, chiTiet: null, loadError: errorText(e) });
       });
     return () => {
       cancelled = true;
@@ -71,46 +71,46 @@ export function AccountReview({ params }: { params: Promise<{ id: string }> }) {
   }, [user, id]);
 
   const current = loaded?.id === id ? loaded : null;
-  const detail = current?.detail ?? null;
+  const chiTiet = current?.chiTiet ?? null;
   const loadError = current?.loadError ?? null;
 
-  async function send(decision: "APPROVE" | "REJECT") {
-    if (busy || !detail) return;
-    if (decision === "APPROVE" && !detail.basicInfoMatched) return;
+  async function guiQuyetDinh(quyetDinh: "APPROVE" | "REJECT") {
+    if (busy || !chiTiet) return;
+    if (quyetDinh === "APPROVE" && !chiTiet.khopThongTinCoBan) return;
 
-    const trimmed = note.trim();
-    if (decision === "REJECT") {
+    const trimmed = ghiChu.trim();
+    if (quyetDinh === "REJECT") {
       setError(null);
       setNotice(null);
       if (!trimmed) {
-        setNoteError(msg("MSG-E001", "Lý do từ chối"));
+        setLoiGhiChu(msg("MSG-E001", "Lý do từ chối"));
         return;
       }
-      if (trimmed.length > NOTE_MAX) {
-        setNoteError(msg("MSG-E007", "Lý do từ chối", NOTE_MAX));
+      if (trimmed.length > GHI_CHU_TOI_DA) {
+        setLoiGhiChu(msg("MSG-E007", "Lý do từ chối", GHI_CHU_TOI_DA));
         return;
       }
     }
 
-    if (decision === "APPROVE" && !window.confirm("Duyệt tài khoản này?")) return;
+    if (quyetDinh === "APPROVE" && !window.confirm("Duyệt tài khoản này?")) return;
 
     setError(null);
     setNotice(null);
-    setNoteError(null);
+    setLoiGhiChu(null);
     setBusy(true);
     try {
-      const updated = await reviewAccount(id, decision, decision === "REJECT" ? trimmed : undefined);
-      setLoaded({ id, detail: updated, loadError: null });
-      setNotice(msg(decision === "APPROVE" ? "MSG-I006" : "MSG-I007"));
+      const updated = await xetDuyetTaiKhoan(id, quyetDinh, quyetDinh === "REJECT" ? trimmed : undefined);
+      setLoaded({ id, chiTiet: updated, loadError: null });
+      setNotice(msg(quyetDinh === "APPROVE" ? "MSG-I006" : "MSG-I007"));
     } catch (e) {
-      if (e instanceof ApiError && e.status === 400 && e.fields?.note) {
-        setNoteError(e.fields.note);
+      if (e instanceof ApiError && e.status === 400 && e.fields?.ghiChu) {
+        setLoiGhiChu(e.fields.ghiChu);
       } else {
         setError(errorText(e));
         if (e instanceof ApiError && e.status === 409) {
           try {
-            const latest = await getAccount(id);
-            setLoaded({ id, detail: latest, loadError: null });
+            const latest = await layTaiKhoan(id);
+            setLoaded({ id, chiTiet: latest, loadError: null });
           } catch {
             // Giữ nguyên thông báo 409 nếu không tải lại được chi tiết.
           }
@@ -135,7 +135,7 @@ export function AccountReview({ params }: { params: Promise<{ id: string }> }) {
     );
   }
 
-  if (!detail) {
+  if (!chiTiet) {
     return loadError ? (
       <div className="space-y-3">
         {backLink}
@@ -148,18 +148,18 @@ export function AccountReview({ params }: { params: Promise<{ id: string }> }) {
     );
   }
 
-  const { account: a, registry: r } = detail;
-  const head = !r?.householdHeadCitizenId
+  const { taiKhoan: a, duLieuDanCu: r } = chiTiet;
+  const chuHo = !r?.soCccdChuHo
     ? ""
-    : r.householdHeadCitizenId === r.citizenId
+    : r.soCccdChuHo === r.soCccd
       ? "Đứng tên chủ hộ"
-      : `${r.householdHeadName ?? ""} (${r.householdHeadCitizenId})`.trim();
+      : `${r.hoTenChuHo ?? ""} (${r.soCccdChuHo})`.trim();
 
   return (
     <article className="space-y-5">
       {backLink}
       <div className="gov-sheet border-t-[3px] border-t-[#16325C] p-5">
-        <h1 className="font-official text-2xl font-bold text-[#172030]">Duyệt tài khoản: {a.fullName}</h1>
+        <h1 className="font-official text-2xl font-bold text-[#172030]">Duyệt tài khoản: {a.hoTen}</h1>
       </div>
 
       {notice && <Notice>{notice}</Notice>}
@@ -170,22 +170,22 @@ export function AccountReview({ params }: { params: Promise<{ id: string }> }) {
           Thông tin đăng ký
         </h2>
         <dl className="grid gap-x-6 gap-y-2 text-sm md:grid-cols-[180px_1fr]" data-testid="account-info">
-          <Row label="Họ tên">{a.fullName}</Row>
-          <Row label="Số CCCD">{a.citizenId}</Row>
-          <Row label="Điện thoại">{a.phone}</Row>
+          <Row label="Họ tên">{a.hoTen}</Row>
+          <Row label="Số CCCD">{a.soCccd}</Row>
+          <Row label="Điện thoại">{a.soDienThoai}</Row>
           <Row label="Email">{a.email}</Row>
-          <Row label="Địa chỉ liên hệ">{[a.addressDetail, a.wardName, a.provinceName].filter(Boolean).join(", ")}</Row>
-          <Row label="Ngày đăng ký">{formatDateTime(a.createdAt)}</Row>
+          <Row label="Địa chỉ liên hệ">{[a.diaChiChiTiet, a.tenXa, a.tenTinh].filter(Boolean).join(", ")}</Row>
+          <Row label="Ngày đăng ký">{formatDateTime(a.ngayTao)}</Row>
           <Row label="Trạng thái">
             <span data-testid="account-status" className="font-semibold">
-              {ACCOUNT_STATUS_LABEL[a.status]}
+              {NHAN_TRANG_THAI[a.trangThai]}
             </span>
           </Row>
-          {a.status !== "PENDING" && (
+          {a.trangThai !== "PENDING" && (
             <>
-              <Row label="Người duyệt">{a.reviewedByName}</Row>
-              <Row label="Thời điểm duyệt">{formatDateTime(a.reviewedAt)}</Row>
-              <Row label="Lý do / ghi chú">{a.reviewNote}</Row>
+              <Row label="Người duyệt">{a.tenNguoiDuyet}</Row>
+              <Row label="Thời điểm duyệt">{formatDateTime(a.ngayDuyet)}</Row>
+              <Row label="Lý do / ghi chú">{a.ghiChuDuyet}</Row>
             </>
           )}
         </dl>
@@ -197,14 +197,14 @@ export function AccountReview({ params }: { params: Promise<{ id: string }> }) {
         </h2>
         {r ? (
           <dl className="grid gap-x-6 gap-y-2 text-sm md:grid-cols-[180px_1fr]">
-            <Row label="Họ tên">{r.fullName}</Row>
-            <Row label="Ngày sinh">{formatDate(r.dateOfBirth)}</Row>
-            <Row label="Giới tính">{r.gender ? (GENDER[r.gender] ?? r.gender) : ""}</Row>
-            <Row label="Quê quán">{r.placeOfOrigin}</Row>
-            <Row label="Thường trú">{r.permanentAddress}</Row>
-            <Row label="Nơi ở hiện tại">{r.currentAddress}</Row>
-            <Row label="Chủ hộ">{head}</Row>
-            <Row label="Quan hệ với chủ hộ">{r.relationToHead ? (RELATION[r.relationToHead] ?? r.relationToHead) : ""}</Row>
+            <Row label="Họ tên">{r.hoTen}</Row>
+            <Row label="Ngày sinh">{formatDate(r.ngaySinh)}</Row>
+            <Row label="Giới tính">{r.gioiTinh ? (GIOI_TINH[r.gioiTinh] ?? r.gioiTinh) : ""}</Row>
+            <Row label="Quê quán">{r.queQuan}</Row>
+            <Row label="Thường trú">{r.diaChiThuongTru}</Row>
+            <Row label="Nơi ở hiện tại">{r.noiOHienTai}</Row>
+            <Row label="Chủ hộ">{chuHo}</Row>
+            <Row label="Quan hệ với chủ hộ">{r.quanHeVoiChuHo ? (QUAN_HE[r.quanHeVoiChuHo] ?? r.quanHeVoiChuHo) : ""}</Row>
           </dl>
         ) : (
           <p role="status" className="rounded border border-[#FDE68A] bg-[#FEFCE8] px-3.5 py-2.5 text-sm text-[#92400E]">
@@ -217,17 +217,17 @@ export function AccountReview({ params }: { params: Promise<{ id: string }> }) {
         <h2 className="border-l-4 border-l-[#16325C] pl-2.5 text-base font-bold text-[#16325C]">
           Đối chiếu thông tin đăng ký với dữ liệu dân cư
         </h2>
-        <VerificationSummaryLine summary={detail.summary} />
-        <VerificationTable items={detail.items} />
+        <DongTongHop tongHop={chiTiet.tongHop} />
+        <BangDoiChieu mucDoiChieu={chiTiet.mucDoiChieu} />
       </section>
 
-      {a.status === "PENDING" && (
+      {a.trangThai === "PENDING" && (
         <section className="gov-sheet space-y-4 border-t-[3px] border-t-[#C9971A] p-5" data-testid="review-actions">
           <h2 className="text-base font-bold text-[#172030]">Quyết định phê duyệt tài khoản</h2>
-          {!detail.basicInfoMatched && (
+          {!chiTiet.khopThongTinCoBan && (
             <Alert>
               <span data-testid="basic-info-mismatch-warning">
-                Không thể phê duyệt do thông tin cơ bản không khớp dữ liệu dân cư: {detail.basicInfoMismatches.join(", ")}.
+                Không thể phê duyệt do thông tin cơ bản không khớp dữ liệu dân cư: {chiTiet.truongLech.join(", ")}.
                 Vui lòng kiểm tra hoặc từ chối tài khoản.
               </span>
             </Alert>
@@ -235,19 +235,19 @@ export function AccountReview({ params }: { params: Promise<{ id: string }> }) {
           <label className="block text-sm">
             <span className="mb-1 block font-semibold text-[#172030]">Lý do từ chối</span>
             <textarea
-              name="note"
+              name="ghiChu"
               rows={3}
-              value={note}
+              value={ghiChu}
               disabled={busy}
-              onChange={(e) => setNote(e.target.value)}
-              aria-invalid={noteError ? true : undefined}
+              onChange={(e) => setGhiChu(e.target.value)}
+              aria-invalid={loiGhiChu ? true : undefined}
               className={`w-full rounded border bg-white px-3 py-2 text-[#172030] outline-none transition-colors focus:border-[#16325C] focus:ring-2 focus:ring-[#16325C]/20 disabled:bg-[#F1F5F9] disabled:text-[#475569] ${
-                noteError ? "border-[#B91C1C]" : "border-[#CBD5E1]"
+                loiGhiChu ? "border-[#B91C1C]" : "border-[#CBD5E1]"
               }`}
             />
-            {noteError && (
+            {loiGhiChu && (
               <span className="mt-1 block text-xs font-medium text-[#B91C1C]" data-testid="note-error">
-                {noteError}
+                {loiGhiChu}
               </span>
             )}
           </label>
@@ -255,8 +255,8 @@ export function AccountReview({ params }: { params: Promise<{ id: string }> }) {
             <Button
               type="button"
               data-testid="btn-approve"
-              disabled={busy || !detail.basicInfoMatched}
-              onClick={() => send("APPROVE")}
+              disabled={busy || !chiTiet.khopThongTinCoBan}
+              onClick={() => guiQuyetDinh("APPROVE")}
             >
               Duyệt
             </Button>
@@ -264,7 +264,7 @@ export function AccountReview({ params }: { params: Promise<{ id: string }> }) {
               type="button"
               data-testid="btn-reject"
               disabled={busy}
-              onClick={() => send("REJECT")}
+              onClick={() => guiQuyetDinh("REJECT")}
               className="rounded border border-[#B91C1C] bg-white px-4 py-2 text-sm font-semibold text-[#B91C1C] transition-colors hover:bg-[#FEF2F2] disabled:opacity-60"
             >
               Từ chối
