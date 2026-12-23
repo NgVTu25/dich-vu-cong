@@ -82,6 +82,7 @@ export function XetDuyetTaiKhoan({ params }: { params: Promise<{ id: string }> }
     if (quyetDinh === "REJECT") {
       setError(null);
       setNotice(null);
+      setLoiGhiChu(null);
       if (!trimmed) {
         setLoiGhiChu(msg("MSG-E001", "Lý do từ chối"));
         return;
@@ -92,7 +93,7 @@ export function XetDuyetTaiKhoan({ params }: { params: Promise<{ id: string }> }
       }
     }
 
-    if (quyetDinh === "APPROVE" && !window.confirm("Duyệt tài khoản này?")) return;
+    if (!window.confirm(quyetDinh === "APPROVE" ? "Duyệt tài khoản này?" : "Từ chối tài khoản này?")) return;
 
     setError(null);
     setNotice(null);
@@ -107,12 +108,12 @@ export function XetDuyetTaiKhoan({ params }: { params: Promise<{ id: string }> }
         setLoiGhiChu(e.fields.ghiChu);
       } else {
         setError(errorText(e));
-        if (e instanceof ApiError && e.status === 409) {
+        if (e instanceof ApiError && (e.status === 409 || e.code === "MSG-E021")) {
           try {
             const latest = await layTaiKhoan(id);
             setLoaded({ id, chiTiet: latest, loadError: null });
           } catch {
-            // Giữ nguyên thông báo 409 nếu không tải lại được chi tiết.
+            // Giữ nguyên thông báo lỗi nếu không tải lại được chi tiết.
           }
         }
       }

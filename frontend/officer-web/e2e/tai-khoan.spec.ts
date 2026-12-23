@@ -91,6 +91,50 @@ test("UT-S31 duyệt thành công; UT-S32 từ chối bắt buộc có lý do", 
   expect(sent).toEqual([{ quyetDinh: "APPROVE" }]);
 });
 
+test("Từ chối phải xác nhận; bấm Hủy thì không gửi, đồng ý thì gửi lý do đã cắt khoảng trắng", async ({ page }) => {
+  await signIn(page);
+  const sent: unknown[] = [];
+  await page.route("**/api/tai-khoan-cong-dan/a1", (r) => r.fulfill({ json: detailOf() }));
+  await page.route("**/api/tai-khoan-cong-dan/a1/xet-duyet", (r) => {
+    sent.push(r.request().postDataJSON());
+    return r.fulfill({ json: detailOf({}, { trangThai: "REJECTED", ghiChuDuyet: "Sai CCCD" }) });
+  });
+  await page.goto("/tai-khoan/a1");
+  await page.getByTestId("btn-reject").click();
+  await expect(page.getByTestId("note-error")).toBeVisible();
+  await page.getByLabel("Lý do từ chối").fill(" Sai CCCD ");
+
+  const messages: string[] = [];
+  page.once("dialog", (d) => { messages.push(d.message()); return d.dismiss(); });
+  await page.getByTestId("btn-reject").click();
+  await expect(page.getByTestId("note-error")).toBeHidden();
+  expect(messages).toEqual(["Từ chối tài khoản này?"]);
+  expect(sent).toEqual([]);
+
+  page.once("dialog", (d) => d.accept());
+  await page.getByTestId("btn-reject").click();
+  await expect(page.getByTestId("form-notice")).toHaveText("Đã từ chối tài khoản.");
+  await expect(page.getByTestId("account-status")).toHaveText("Đã từ chối");
+  expect(sent).toEqual([{ quyetDinh: "REJECT", ghiChu: "Sai CCCD" }]);
+});
+
+test("Dữ liệu dân cư vừa đổi (400 MSG-E021) thì tải lại đối chiếu và khóa nút Duyệt", async ({ page }) => {
+  await signIn(page);
+  let changed = false;
+  await page.route("**/api/tai-khoan-cong-dan/a1", (r) =>
+    r.fulfill({ json: detailOf(changed ? { khopThongTinCoBan: false, truongLech: ["Số điện thoại"] } : {}) }));
+  await page.route("**/api/tai-khoan-cong-dan/a1/xet-duyet", (r) => {
+    changed = true;
+    return r.fulfill({ status: 400, json: { code: "MSG-E021", message: "Không thể phê duyệt." } });
+  });
+  page.on("dialog", (d) => d.accept());
+  await page.goto("/tai-khoan/a1");
+  await page.getByTestId("btn-approve").click();
+  await expect(page.getByText("Không thể phê duyệt.", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("basic-info-mismatch-warning")).toContainText("Số điện thoại");
+  await expect(page.getByTestId("btn-approve")).toBeDisabled();
+});
+
 test("Cán bộ khác đã xử lý (409) thì báo lỗi và tải lại trạng thái mới", async ({ page }) => {
   await signIn(page);
   let processed = false;
@@ -100,6 +144,7 @@ test("Cán bộ khác đã xử lý (409) thì báo lỗi và tải lại trạn
     processed = true;
     return r.fulfill({ status: 409, json: { message: "Tài khoản không ở trạng thái chờ duyệt." } });
   });
+  page.on("dialog", (d) => d.accept());
   await page.goto("/tai-khoan/a1");
   await page.getByLabel("Lý do từ chối").fill("Sai thông tin");
   await page.getByTestId("btn-reject").click();

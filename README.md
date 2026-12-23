@@ -4,7 +4,7 @@ Dự án học tập: cổng dịch vụ công gồm 2 phân hệ (người dân
 
 > **Trạng thái hiện tại:**
 > - Người dân: đăng ký, đăng nhập.
-> - Cán bộ: đăng nhập, xem danh sách tài khoản người dân. API xem chi tiết và duyệt/từ chối tài khoản đã có, chưa có màn hình.
+> - Cán bộ: đăng nhập, xem danh sách, xem chi tiết và duyệt/từ chối tài khoản người dân.
 > - Chưa có: nộp hồ sơ, xử lý hồ sơ cho 3 thủ tục.
 
 ## Cấu trúc
