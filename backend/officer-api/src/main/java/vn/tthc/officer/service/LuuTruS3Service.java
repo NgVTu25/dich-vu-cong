@@ -34,7 +34,7 @@ public class LuuTruS3Service {
                 .build();
     }
 
-    public byte[] get(String key) {
+    public byte[] doc(String key) {
         try {
             return s3.getObjectAsBytes(b -> b.bucket(bucket).key(key)).asByteArray();
         } catch (SdkException e) {

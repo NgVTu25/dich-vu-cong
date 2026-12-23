@@ -37,3 +37,72 @@ test("Phiên hết hạn giữa chừng (401) thì xóa token và về trang đ�
   await expect(page).toHaveURL("/dang-nhap");
   expect(await page.evaluate(() => localStorage.getItem("tthc.officer.token"))).toBeNull();
 });
+
+const detailOf = (over: object = {}, account: object = {}) => ({
+  account: {
+    ...ROW, provinceCode: 1, provinceName: "Thành phố Hà Nội", wardCode: 8, wardName: "Phường Ngọc Hà",
+    addressDetail: "Số 7", reviewedByName: null, reviewedAt: null, reviewNote: null, ...account,
+  },
+  registry: null,
+  summary: { match: 1, mismatch: 0, empty: 0, notFound: 0 },
+  items: [{ subject: "TAI_KHOAN", key: "fullName", label: "Họ và tên", type: "TEXT", submitted: "Nguyễn Thị Hòa", registry: "Nguyễn Thị Hoà", result: "MATCH" }],
+  basicInfoMatched: true,
+  basicInfoMismatches: [],
+  ...over,
+});
+
+test("Mở chi tiết từ danh sách, hiện đối chiếu và báo không có dữ liệu dân cư", async ({ page }) => {
+  await signIn(page);
+  await page.route("**/api/tai-khoan-cong-dan?*", (r) => r.fulfill({ json: listOf(ROW) }));
+  await page.route("**/api/tai-khoan-cong-dan/a1", (r) => r.fulfill({ json: detailOf() }));
+  await page.goto("/tai-khoan");
+  await page.getByRole("link", { name: ROW.fullName }).click();
+  await expect(page.getByTestId("account-status")).toHaveText("Chờ duyệt");
+  await expect(page.getByTestId("verification-row")).toContainText("Khớp");
+  await expect(page.getByTestId("registry-info")).toContainText("Không có dữ liệu dân cư của số CCCD này.");
+});
+
+test("UT-S42 thông tin cơ bản lệch thì khóa nút Duyệt và nêu trường lệch", async ({ page }) => {
+  await signIn(page);
+  await page.route("**/api/tai-khoan-cong-dan/a1", (r) =>
+    r.fulfill({ json: detailOf({ basicInfoMatched: false, basicInfoMismatches: ["Số điện thoại"] }) }));
+  await page.goto("/tai-khoan/a1");
+  await expect(page.getByTestId("basic-info-mismatch-warning")).toContainText("Số điện thoại");
+  await expect(page.getByTestId("btn-approve")).toBeDisabled();
+  await expect(page.getByTestId("btn-reject")).toBeEnabled();
+});
+
+test("UT-S31 duyệt thành công; UT-S32 từ chối bắt buộc có lý do", async ({ page }) => {
+  await signIn(page);
+  const sent: unknown[] = [];
+  await page.route("**/api/tai-khoan-cong-dan/a1", (r) => r.fulfill({ json: detailOf() }));
+  await page.route("**/api/tai-khoan-cong-dan/a1/review", (r) => {
+    sent.push(r.request().postDataJSON());
+    return r.fulfill({ json: detailOf({}, { status: "ACTIVE" }) });
+  });
+  page.on("dialog", (d) => d.accept());
+  await page.goto("/tai-khoan/a1");
+  await page.getByTestId("btn-reject").click();
+  await expect(page.getByTestId("note-error")).toHaveText("Vui lòng nhập Lý do từ chối.");
+  expect(sent).toEqual([]);
+  await page.getByTestId("btn-approve").click();
+  await expect(page.getByTestId("form-notice")).toHaveText("Đã duyệt tài khoản.");
+  await expect(page.getByTestId("review-actions")).toBeHidden();
+  expect(sent).toEqual([{ decision: "APPROVE" }]);
+});
+
+test("Cán bộ khác đã xử lý (409) thì báo lỗi và tải lại trạng thái mới", async ({ page }) => {
+  await signIn(page);
+  let processed = false;
+  await page.route("**/api/tai-khoan-cong-dan/a1", (r) =>
+    r.fulfill({ json: detailOf({}, processed ? { status: "REJECTED" } : {}) }));
+  await page.route("**/api/tai-khoan-cong-dan/a1/review", (r) => {
+    processed = true;
+    return r.fulfill({ status: 409, json: { message: "Tài khoản không ở trạng thái chờ duyệt." } });
+  });
+  await page.goto("/tai-khoan/a1");
+  await page.getByLabel("Lý do từ chối").fill("Sai thông tin");
+  await page.getByTestId("btn-reject").click();
+  await expect(page.getByTestId("form-error")).toHaveText("Tài khoản không ở trạng thái chờ duyệt.");
+  await expect(page.getByTestId("account-status")).toHaveText("Đã từ chối");
+});

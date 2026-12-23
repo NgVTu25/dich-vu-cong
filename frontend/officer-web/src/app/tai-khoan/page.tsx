@@ -1,6 +1,7 @@
 /* Trang danh sách tài khoản người dân theo trạng thái (SCR-OFF-004). */
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRequireAuth } from "@/components/AuthProvider";
 import { Pager } from "@/components/Pager";
@@ -123,7 +124,9 @@ export default function AccountsPage() {
               {data.items.map((a) => (
                 <tr key={a.id} data-testid="account-row" className="hover:bg-[#F8FAFC]">
                   <td className="px-4 py-2.5 font-medium whitespace-nowrap">
-                    {a.fullName}
+                    <Link href={`/tai-khoan/${a.id}`} className="font-semibold text-[#16325C] hover:underline">
+                      {a.fullName}
+                    </Link>
                   </td>
                   <td className="px-4 py-2.5 font-mono tabular-nums whitespace-nowrap">{a.citizenId}</td>
                   <td className="px-4 py-2.5 tabular-nums whitespace-nowrap">{a.phone || "—"}</td>

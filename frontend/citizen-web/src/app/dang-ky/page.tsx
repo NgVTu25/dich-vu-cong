@@ -35,7 +35,7 @@ const SCHEMA = z.object({
   citizenId: formatted(LABELS.citizenId, /^[0-9]{12}$/),
   phone: formatted(LABELS.phone, /^0[0-9]{9}$/),
   email: limited(LABELS.email, 150).regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, msg("MSG-E002", LABELS.email)),
-  password: required(LABELS.password).regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9]).{8,72}$/, msg("MSG-E003")),
+  password: required(LABELS.password).regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])[ -~]{8,72}$/, msg("MSG-E003")),
   confirmPassword: required(LABELS.confirmPassword),
   provinceCode: chosen(LABELS.provinceCode),
   wardCode: chosen(LABELS.wardCode),

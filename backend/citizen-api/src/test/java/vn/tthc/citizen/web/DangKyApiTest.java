@@ -2,12 +2,14 @@
 package vn.tthc.citizen.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.sql.SQLException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
@@ -19,6 +21,7 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -28,6 +31,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.ObjectMapper;
 import vn.tthc.citizen.domain.NguoiDung;
 import vn.tthc.citizen.domain.NguoiDungStatus;
+import vn.tthc.citizen.domain.VaiTro;
 import vn.tthc.citizen.repo.NguoiDungRepository;
 import vn.tthc.citizen.test.PostgresTestcontainer;
 
@@ -179,7 +183,7 @@ class DangKyApiTest {
     @Test
     void UT_010_passwordLength7Rejected_8Ok() throws Exception {
         expectFieldError(d0("password", "Matkhu1"), "password",
-                "Mật khẩu phải từ 8 đến 72 ký tự, gồm chữ hoa, chữ thường và chữ số.");
+                "Mật khẩu phải từ 8 đến 72 ký tự, gồm chữ hoa, chữ thường và chữ số, không dùng chữ có dấu.");
         register(d0("password", "Matkhau1")).andExpect(status().isCreated());
     }
 
@@ -187,21 +191,21 @@ class DangKyApiTest {
     void UT_011_passwordLength72Ok_73Rejected() throws Exception {
         register(d0("password", "Aa1" + "x".repeat(69))).andExpect(status().isCreated());
         expectFieldError(d0("password", "Aa1" + "x".repeat(70)), "password",
-                "Mật khẩu phải từ 8 đến 72 ký tự, gồm chữ hoa, chữ thường và chữ số.");
+                "Mật khẩu phải từ 8 đến 72 ký tự, gồm chữ hoa, chữ thường và chữ số, không dùng chữ có dấu.");
     }
 
     @Test
     void UT_012_passwordMissingCharClass_returnsE003() throws Exception {
         for (String v : new String[] {"matkhau1", "MATKHAU1", "Matkhauu"}) {
             expectFieldError(d0("password", v), "password",
-                    "Mật khẩu phải từ 8 đến 72 ký tự, gồm chữ hoa, chữ thường và chữ số.");
+                    "Mật khẩu phải từ 8 đến 72 ký tự, gồm chữ hoa, chữ thường và chữ số, không dùng chữ có dấu.");
         }
     }
 
     @Test
-    void UT_013_passwordOver72Bytes_returnsE003AndNotStored() throws Exception {
-        Map<String, Object> body = d0("password", "Mậtkhẩu1".repeat(7));
-        expectFieldError(body, "password", "Mật khẩu phải từ 8 đến 72 ký tự, gồm chữ hoa, chữ thường và chữ số.");
+    void UT_013_passwordWithAccents_returnsE003AndNotStored() throws Exception {
+        Map<String, Object> body = d0("password", "Mậtkhẩu1");
+        expectFieldError(body, "password", "Mật khẩu phải từ 8 đến 72 ký tự, gồm chữ hoa, chữ thường và chữ số, không dùng chữ có dấu.");
         assertThat(users.findByTenDangNhap((String) body.get("citizenId"))).isEmpty();
     }
 
@@ -288,6 +292,24 @@ class DangKyApiTest {
                 .doesNotContain(cccd)
                 .doesNotContain((String) body.get("email"))
                 .doesNotContain("Matkhau1");
+    }
+
+    // Hai yêu cầu trùng CCCD đến cùng lúc: cả hai qua bước kiểm tra, CSDL chặn yêu cầu sau và trả về cả giá trị trùng.
+    @Test
+    void uniqueViolationInDatabase_doesNotLogCitizenId(CapturedOutput output) {
+        String cccd = (String) d0().get("citizenId");
+        users.saveAndFlush(new NguoiDung(cccd, "x", "Nguyễn Văn Test", VaiTro.CITIZEN));
+        assertThatThrownBy(() -> users.saveAndFlush(new NguoiDung(cccd, "x", "Nguyễn Văn Test", VaiTro.CITIZEN)))
+                .isInstanceOfSatisfying(DataIntegrityViolationException.class, e ->
+                        assertThat(((SQLException) e.getMostSpecificCause()).getSQLState()).isEqualTo("23505"));
+        assertThat(output.getAll()).doesNotContain(cccd);
+    }
+
+    @Test
+    void invalidDataInDatabase_returns500InsteadOfDuplicate(CapturedOutput output) throws Exception {
+        Map<String, Object> body = d0("fullName", "Nguyễn\u0000Văn Test");
+        register(body).andExpect(status().isInternalServerError()).andExpect(jsonPath("$.code").value("MSG-E999"));
+        assertThat(output.getAll()).contains("Lỗi CSDL").doesNotContain((String) body.get("citizenId"));
     }
 
     @Test

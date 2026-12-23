@@ -33,6 +33,6 @@ public final class GiaTriDanCu {
         // Đưa dấu thanh về cuối tiếng để hai kiểu đặt dấu (Hoà/Hòa, Thuý/Thúy) so khớp như nhau.
         String dauOCuoi = Normalizer.normalize(chuoi, Normalizer.Form.NFD)
                 .replaceAll("([\\u0300\\u0301\\u0303\\u0309\\u0323])([\\p{L}\\p{M}]+)", "$2$1");
-        return Normalizer.normalize(dauOCuoi, Normalizer.Form.NFC).trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+        return Normalizer.normalize(dauOCuoi, Normalizer.Form.NFC).replaceAll("(?U)\\s+", " ").trim().toLowerCase(Locale.ROOT);
     }
 }
