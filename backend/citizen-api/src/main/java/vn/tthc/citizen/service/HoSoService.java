@@ -20,10 +20,12 @@ import vn.tthc.citizen.domain.ThuTuc;
 import vn.tthc.citizen.domain.TrangThaiHoSo;
 import vn.tthc.citizen.repo.HoSoRepository;
 import vn.tthc.citizen.repo.LichSuHoSoRepository;
+import vn.tthc.citizen.repo.TepHoSoRepository;
 import vn.tthc.citizen.repo.ThuTucRepository;
 import vn.tthc.citizen.security.CurrentUser;
 import vn.tthc.citizen.web.ApiException;
 import vn.tthc.citizen.web.HoSoDtos.HoSoChiTiet;
+import vn.tthc.citizen.web.HoSoDtos.ThongTinTep;
 
 @Service
 public class HoSoService {
@@ -33,14 +35,17 @@ public class HoSoService {
 
     private final HoSoRepository hoSoRepository;
     private final LichSuHoSoRepository lichSuHoSoRepository;
+    private final TepHoSoRepository tepHoSoRepository;
     private final ThuTucRepository thuTucRepository;
     private final MessageSource messages;
     private final Clock clock;
 
     public HoSoService(HoSoRepository hoSoRepository, LichSuHoSoRepository lichSuHoSoRepository,
-                       ThuTucRepository thuTucRepository, MessageSource messages, Clock clock) {
+                       TepHoSoRepository tepHoSoRepository, ThuTucRepository thuTucRepository,
+                       MessageSource messages, Clock clock) {
         this.hoSoRepository = hoSoRepository;
         this.lichSuHoSoRepository = lichSuHoSoRepository;
+        this.tepHoSoRepository = tepHoSoRepository;
         this.thuTucRepository = thuTucRepository;
         this.messages = messages;
         this.clock = clock;
@@ -101,7 +106,9 @@ public class HoSoService {
     private ApiException khongThayHoSo() { return ApiException.tao(HttpStatus.NOT_FOUND, "MSG-E010", "hồ sơ"); }
 
     private HoSoChiTiet taoChiTiet(HoSo hoSo) {
-        return HoSoChiTiet.tao(hoSo, lichSuHoSoRepository.layTheoHoSo(hoSo.getId()));
+        var tepDinhKem = tepHoSoRepository.findByIdHoSoOrderByNgayTaiAscIdAsc(hoSo.getId()).stream()
+                .map(ThongTinTep::tao).toList();
+        return HoSoChiTiet.tao(hoSo, tepDinhKem, lichSuHoSoRepository.layTheoHoSo(hoSo.getId()));
     }
 
     private String layThongBao(String code, Object... args) { return messages.getMessage(code, args, VI); }

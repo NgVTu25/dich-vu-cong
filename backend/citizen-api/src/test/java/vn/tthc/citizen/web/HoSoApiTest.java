@@ -1,14 +1,27 @@
-/* API hồ sơ của người dân trên PostgreSQL thật (UT-025..UT-032, UT-058). */
+/* API hồ sơ của người dân trên PostgreSQL thật (UT-025..UT-046, UT-058); kho lưu trữ được giả lập. */
 package vn.tthc.citizen.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.nullValue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.Arrays;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,13 +33,17 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import vn.tthc.citizen.repo.NguoiDungRepository;
 import vn.tthc.citizen.security.JwtService;
+import vn.tthc.citizen.service.LuuTruS3Exception;
+import vn.tthc.citizen.service.LuuTruS3Service;
 import vn.tthc.citizen.test.PostgresTestcontainer;
 
 @SpringBootTest
@@ -35,11 +52,16 @@ import vn.tthc.citizen.test.PostgresTestcontainer;
 @ActiveProfiles("test")
 class HoSoApiTest {
 
+    static final byte[] PDF = "%PDF-1.4\n%mau\n".getBytes();
+    static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0};
+    static final byte[] JPEG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0, 0x10};
+
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
     @Autowired JwtService jwtService;
     @Autowired NguoiDungRepository users;
+    @MockitoBean LuuTruS3Service luuTru;
 
     String congDan1;
     String congDan2;
@@ -75,6 +97,33 @@ class HoSoApiTest {
 
     ResultActions xem(String token, String id) throws Exception {
         return mvc.perform(get("/api/ho-so/{id}", id).header("Authorization", token));
+    }
+
+    ResultActions taiLen(String token, String id, String maGiayTo, String tenTep, byte[] noiDung) throws Exception {
+        var yeuCau = multipart("/api/ho-so/{id}/tep", id);
+        if (maGiayTo != null) yeuCau.param("maGiayTo", maGiayTo);
+        if (tenTep != null) yeuCau.file(new MockMultipartFile("tep", tenTep, "application/octet-stream", noiDung));
+        return mvc.perform(yeuCau.header("Authorization", token));
+    }
+
+    String themTep(String id, String maGiayTo) throws Exception {
+        return docJson(taiLen(congDan1, id, maGiayTo, "tep.pdf", PDF).andExpect(status().isCreated())).get("id").asString();
+    }
+
+    ResultActions xoaTep(String token, String id, String idTep) throws Exception {
+        return mvc.perform(delete("/api/ho-so/{id}/tep/{idTep}", id, idTep).header("Authorization", token));
+    }
+
+    ResultActions taiVe(String token, String id, String idTep) throws Exception {
+        return mvc.perform(get("/api/ho-so/{id}/tep/{idTep}", id, idTep).header("Authorization", token));
+    }
+
+    int demTep(String id) {
+        return jdbc.queryForObject("SELECT count(*) FROM TEP_HO_SO WHERE ID_HO_SO = ?::uuid", Integer.class, id);
+    }
+
+    void danhDauDaNop(String id) {
+        jdbc.update("UPDATE HO_SO SET TRANG_THAI = 'SUBMITTED' WHERE ID = ?::uuid", id);
     }
 
     @Test
@@ -140,7 +189,7 @@ class HoSoApiTest {
     @Test
     void UT_031_update_submitted_returns409() throws Exception {
         String id = taoNhap(congDan1, "TAM_TRU");
-        jdbc.update("UPDATE HO_SO SET TRANG_THAI = 'SUBMITTED' WHERE ID = ?::uuid", id);
+        danhDauDaNop(id);
         luu(congDan1, id, "{\"duLieuToKhai\":{}}")
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("MSG-E011"));
@@ -153,6 +202,161 @@ class HoSoApiTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("MSG-E006"))
                 .andExpect(jsonPath("$.fields.duLieuToKhai").exists());
+    }
+
+    @Test
+    void UT_033_upload_storesObjectAndRow() throws Exception {
+        String id = taoNhap(congDan1, "TAM_TRU");
+        String idTep = docJson(taiLen(congDan1, id, "CT01", "C:\\thu muc\\to-khai.pdf", PDF)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.loaiTep").value("application/pdf"))
+                .andExpect(jsonPath("$.dungLuong").value(PDF.length))
+                .andExpect(jsonPath("$.tenTep").value("to-khai.pdf"))).get("id").asString();
+        verify(luuTru).ghi(eq("applications/" + id + "/" + idTep + ".pdf"), any(), eq("application/pdf"));
+        xem(congDan1, id).andExpect(jsonPath("$.tepDinhKem[0].id").value(idTep));
+    }
+
+    @Test
+    void UT_034_upload_missingOrUnknownDocCode_returns400() throws Exception {
+        String id = taoNhap(congDan1, "TAM_TRU");
+        taiLen(congDan1, id, null, "a.pdf", PDF).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Vui lòng chọn thành phần hồ sơ."));
+        taiLen(congDan1, id, "KHONG_CO", "a.pdf", PDF).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MSG-E014"));
+    }
+
+    @Test
+    void UT_035_upload_missingOrEmptyFile_returns400() throws Exception {
+        String id = taoNhap(congDan1, "TAM_TRU");
+        taiLen(congDan1, id, "CT01", null, null).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Vui lòng chọn tệp."));
+        taiLen(congDan1, id, "CT01", "a.pdf", new byte[0]).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Vui lòng chọn tệp."));
+    }
+
+    @Test
+    void UT_036_upload_wrongTypeOrFakeContent_returns400() throws Exception {
+        String id = taoNhap(congDan1, "TAM_TRU");
+        Object[][] truongHop = {{"a.docx", PDF}, {"gia.pdf", PNG}, {"anh.png", PDF}, {"khong-duoi", PDF},
+                {"a.pdf", "MZ".getBytes()}};
+        for (Object[] t : truongHop) {
+            taiLen(congDan1, id, "CT01", (String) t[0], (byte[]) t[1]).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("MSG-E012"))
+                    .andExpect(jsonPath("$.message").value("Chỉ chấp nhận tệp PDF, JPG, JPEG, PNG."));
+        }
+    }
+
+    @Test
+    void UT_037_upload_sizeBoundary() throws Exception {
+        String id = taoNhap(congDan1, "TAM_TRU");
+        taiLen(congDan1, id, "CT01", "dung.pdf", Arrays.copyOf(PDF, 10 * 1024 * 1024)).andExpect(status().isCreated());
+        taiLen(congDan1, id, "CT01", "vuot.pdf", Arrays.copyOf(PDF, 10 * 1024 * 1024 + 1))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Tệp không được vượt quá 10 MB."));
+    }
+
+    @Test
+    void UT_038_upload_usesRulesOfTheDocument() throws Exception {
+        String id = taoNhap(congDan1, "GPLX");
+        taiLen(congDan1, id, "ANH_CHAN_DUNG_3X4", "anh.pdf", PDF).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Chỉ chấp nhận tệp JPG, JPEG, PNG."));
+        taiLen(congDan1, id, "ANH_CHAN_DUNG_3X4", "anh.png", Arrays.copyOf(PNG, 700 * 1024))
+                .andExpect(status().isCreated());
+        taiLen(congDan1, id, "ANH_CHAN_DUNG_3X4", "anh.png", Arrays.copyOf(PNG, 700 * 1024 + 1))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Tệp không được vượt quá 700 KB."));
+    }
+
+    @Test
+    void UT_039_upload_submittedOrOtherOwner_isRejected() throws Exception {
+        String id = taoNhap(congDan1, "TAM_TRU");
+        taiLen(congDan2, id, "CT01", "a.pdf", PDF).andExpect(status().isNotFound());
+        danhDauDaNop(id);
+        taiLen(congDan1, id, "CT01", "a.pdf", PDF).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("MSG-E011"));
+    }
+
+    @Test
+    void upload_submittedWhileStoring_returns409WithoutRowOrObject() throws Exception {
+        String id = taoNhap(congDan1, "TAM_TRU");
+        doAnswer(goi -> {
+            danhDauDaNop(id);
+            return null;
+        }).when(luuTru).ghi(any(), any(), any());
+        taiLen(congDan1, id, "CT01", "tep.pdf", PDF).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("MSG-E011"));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM TEP_HO_SO WHERE ID_HO_SO = ?::uuid", Integer.class, id)).isZero();
+        verify(luuTru).xoa(any());
+    }
+
+    @Test
+    void UT_040_upload_storageFailure_returns503WithoutRow() throws Exception {
+        String id = taoNhap(congDan1, "TAM_TRU");
+        doThrow(new LuuTruS3Exception("S3 down", null)).when(luuTru).ghi(anyString(), any(), anyString());
+        taiLen(congDan1, id, "CT01", "a.pdf", PDF).andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("MSG-E999"));
+        assertThat(demTep(id)).isZero();
+    }
+
+    @Test
+    void UT_041_upload_uppercaseExtension() throws Exception {
+        String id = taoNhap(congDan1, "TAM_TRU");
+        taiLen(congDan1, id, "CT01", "anh.JPG", JPEG).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.loaiTep").value("image/jpeg"));
+    }
+
+    @Test
+    void UT_042_deleteFile_removesRowAndObject() throws Exception {
+        String id = taoNhap(congDan1, "TAM_TRU");
+        String idTep = themTep(id, "CT01");
+        xoaTep(congDan1, id, idTep).andExpect(status().isNoContent());
+        assertThat(demTep(id)).isZero();
+        verify(luuTru).xoa("applications/" + id + "/" + idTep + ".pdf");
+    }
+
+    @Test
+    void UT_043_deleteFile_ofOtherApplicationOrUnknown_returns404() throws Exception {
+        String idTepKhac = themTep(taoNhap(congDan1, "TAM_TRU"), "CT01");
+        String id = taoNhap(congDan1, "TAM_TRU");
+        for (String idTep : new String[] {idTepKhac, UUID.randomUUID().toString(), "abc"}) {
+            xoaTep(congDan1, id, idTep).andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.message").value("Không tìm thấy tệp đính kèm."));
+        }
+    }
+
+    @Test
+    void UT_044_deleteFile_submittedIs409_storageFailureStillDeletes() throws Exception {
+        String id = taoNhap(congDan1, "TAM_TRU");
+        String idTep = themTep(id, "CT01");
+        doThrow(new LuuTruS3Exception("S3 down", null)).when(luuTru).xoa(anyString());
+        xoaTep(congDan1, id, idTep).andExpect(status().isNoContent());
+        assertThat(demTep(id)).isZero();
+
+        String idTepDaNop = themTep(id, "CT01");
+        danhDauDaNop(id);
+        xoaTep(congDan1, id, idTepDaNop).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("MSG-E011"));
+        assertThat(demTep(id)).isEqualTo(1);
+    }
+
+    @Test
+    void UT_045_download_returnsBytesAndSafeHeaders() throws Exception {
+        String id = taoNhap(congDan1, "TAM_TRU");
+        String idTep = docJson(taiLen(congDan1, id, "CT01", "Tờ khai CT01.pdf", PDF)).get("id").asString();
+        when(luuTru.doc(anyString())).thenReturn(PDF);
+        taiVe(congDan1, id, idTep).andExpect(status().isOk())
+                .andExpect(content().bytes(PDF))
+                .andExpect(header().string("Content-Type", "application/pdf"))
+                .andExpect(header().string("Content-Disposition",
+                        containsString("filename*=UTF-8''T%E1%BB%9D%20khai%20CT01.pdf")))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"));
+    }
+
+    @Test
+    void UT_046_download_otherOwner_returns404() throws Exception {
+        String id = taoNhap(congDan1, "TAM_TRU");
+        taiVe(congDan2, id, themTep(id, "CT01")).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("MSG-E010"));
     }
 
     @Test
