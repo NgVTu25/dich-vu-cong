@@ -1,4 +1,4 @@
-/** Kiểm thử tích hợp API duyệt tài khoản người dân trên officer-api (API-OFF-005, 006, 007). */
+/** Kiểm thử tích hợp API duyệt tài khoản người dân trên officer-api (API-OFF-005, 006, 007, 011). */
 package vn.tthc.officer.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -313,6 +313,36 @@ class TaiKhoanCongDanApiTest {
     }
 
     @Test
+    void UT_142_tuDongTuChoi_taiKhoanKhongKhop() throws Exception {
+        themDuLieuDanCuKhop("079199200004", "Người Khớp", "0912345678");
+        themDuLieuDanCu();
+        UUID khop = taoTaiKhoanCongDan("079199200004", "Người Khớp", "PENDING", Instant.now());
+        UUID lechSoDienThoai = taoTaiKhoanCongDan(CCCD_CO_DU_LIEU_DAN_CU, "Trần Thị Bình", "PENDING", Instant.now());
+        UUID thieuDanCu = taoTaiKhoanCongDan("079199200009", "Chưa Có", "PENDING", Instant.now());
+        UUID daDuyet = taoTaiKhoanCongDan("079199200010", "Đã Duyệt", "ACTIVE", Instant.now());
+
+        JsonNode ketQua = json.readTree(mvc.perform(post("/api/tai-khoan-cong-dan/auto-reject-mismatch")
+                        .header("Authorization", tokenCanBo))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+
+        assertThat(ketQua.get("checkedCount").asInt()).isEqualTo(3);
+        assertThat(ketQua.get("rejectedCount").asInt()).isEqualTo(2);
+        List<String> cccdBiTuChoi = new ArrayList<>();
+        ketQua.get("rejectedCitizenIds").forEach(n -> cccdBiTuChoi.add(n.asString()));
+        assertThat(cccdBiTuChoi).containsExactlyInAnyOrder(CCCD_CO_DU_LIEU_DAN_CU, "079199200009");
+
+        assertThat(jdbc.queryForObject("SELECT TRANG_THAI FROM NGUOI_DUNG WHERE ID = ?", String.class, khop))
+                .isEqualTo("PENDING");
+        assertThat(jdbc.queryForObject("SELECT TRANG_THAI FROM NGUOI_DUNG WHERE ID = ?", String.class, daDuyet))
+                .isEqualTo("ACTIVE");
+
+        JsonNode chiTietLech = layJson("/api/tai-khoan-cong-dan/{id}", lechSoDienThoai);
+        assertThat(chiTietLech.get("account").get("status").asString()).isEqualTo("REJECTED");
+        assertThat(chiTietLech.get("account").get("reviewedByName").asString()).isEqualTo("Lê Văn Cường");
+        assertThat(chiTietLech.get("account").get("reviewNote").asString()).contains("Số điện thoại");
+    }
+
+    @Test
     void UT_143_chiTiet_baoKetQuaKhopThongTinCoBan() throws Exception {
         themDuLieuDanCuKhop("079199200004", "Người D", "0912345678");
         UUID maKhop = taoTaiKhoanCongDan("079199200004", "Người D", "PENDING", Instant.now());
@@ -385,6 +415,8 @@ class TaiKhoanCongDanApiTest {
                 .andExpect(status().isForbidden());
         mvc.perform(post("/api/tai-khoan-cong-dan/{id}/review", id).header("Authorization", tokenCongDan)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"decision\":\"APPROVE\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/tai-khoan-cong-dan/auto-reject-mismatch").header("Authorization", tokenCongDan))
                 .andExpect(status().isForbidden());
     }
 }
