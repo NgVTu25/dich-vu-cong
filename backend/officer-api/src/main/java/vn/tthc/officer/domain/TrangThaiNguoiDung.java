@@ -3,7 +3,7 @@
  */
 package vn.tthc.officer.domain;
 
-public enum NguoiDungStatus {
+public enum TrangThaiNguoiDung {
     PENDING,
     ACTIVE,
     REJECTED

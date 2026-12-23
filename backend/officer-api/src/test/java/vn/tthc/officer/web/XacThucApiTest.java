@@ -1,4 +1,4 @@
-/** Kiểm thử tích hợp API đăng nhập và /api/auth/me trên officer-api (PostgreSQL thật). */
+/** Kiểm thử tích hợp API đăng nhập và /api/xac-thuc/toi trên officer-api (PostgreSQL thật). */
 package vn.tthc.officer.web;
 
 import static org.hamcrest.Matchers.notNullValue;
@@ -36,32 +36,32 @@ class XacThucApiTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired NguoiDungRepository nguoiDungRepository;
 
-    private ResultActions dangNhap(String username, String password) throws Exception {
-        return mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
-                .content(json.writeValueAsString(Map.of("username", username, "password", password))));
+    private ResultActions dangNhap(String tenDangNhap, String matKhau) throws Exception {
+        return mvc.perform(post("/api/xac-thuc/dang-nhap").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("tenDangNhap", tenDangNhap, "matKhau", matKhau))));
     }
 
     @Test
     void canBoDangNhapThanhCong_vaLayThongTinCaNhan() throws Exception {
         String resp = dangNhap("canbo1", "Canbo@123")
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.accessToken", notNullValue()))
-                .andExpect(jsonPath("$.user.role").value("OFFICER"))
-                .andExpect(jsonPath("$.user.fullName").value("Lê Văn Cường"))
-                .andExpect(jsonPath("$.user.agency").value("Công an phường Ba Đình"))
+                .andExpect(jsonPath("$.token", notNullValue()))
+                .andExpect(jsonPath("$.nguoiDung.vaiTro").value("OFFICER"))
+                .andExpect(jsonPath("$.nguoiDung.hoTen").value("Lê Văn Cường"))
+                .andExpect(jsonPath("$.nguoiDung.donVi").value("Công an phường Ba Đình"))
                 .andReturn().getResponse().getContentAsString();
-        String token = json.readTree(resp).get("accessToken").asString();
-        mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token))
+        String token = json.readTree(resp).get("token").asString();
+        mvc.perform(get("/api/xac-thuc/toi").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.username").value("canbo1"));
+                .andExpect(jsonPath("$.tenDangNhap").value("canbo1"));
     }
 
     @Test
     void adminDangNhapThanhCong() throws Exception {
         dangNhap("admin", "Admin@123")
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.accessToken", notNullValue()))
-                .andExpect(jsonPath("$.user.role").value("ADMIN"));
+                .andExpect(jsonPath("$.token", notNullValue()))
+                .andExpect(jsonPath("$.nguoiDung.vaiTro").value("ADMIN"));
     }
 
     @Test
@@ -74,11 +74,11 @@ class XacThucApiTest {
 
     @Test
     void dangNhapBoTrongTruong_traVe400() throws Exception {
-        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content("{\"username\":\" \"}"))
+        mvc.perform(post("/api/xac-thuc/dang-nhap").contentType(MediaType.APPLICATION_JSON).content("{\"tenDangNhap\":\" \"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("MSG-E006"))
-                .andExpect(jsonPath("$.fields.username").value("Vui lòng nhập Tên đăng nhập."))
-                .andExpect(jsonPath("$.fields.password").value("Vui lòng nhập Mật khẩu."));
+                .andExpect(jsonPath("$.fields.tenDangNhap").value("Vui lòng nhập Tên đăng nhập."))
+                .andExpect(jsonPath("$.fields.matKhau").value("Vui lòng nhập Mật khẩu."));
     }
 
     @Test
@@ -94,7 +94,7 @@ class XacThucApiTest {
                 dangNhap("canbo1", "Canbo@123")
                         .andExpect(status().isForbidden())
                         .andExpect(jsonPath("$.message").value("Tài khoản không hoạt động"))
-                        .andExpect(jsonPath("$.accessToken").doesNotExist());
+                        .andExpect(jsonPath("$.token").doesNotExist());
                 dangNhap("canbo1", "sai-mat-khau").andExpect(status().isUnauthorized());
             } finally {
                 doiTrangThaiCanBo("ACTIVE");
@@ -108,7 +108,7 @@ class XacThucApiTest {
 
     @Test
     void goiThongTinCaNhanKhongCoToken_traVe401() throws Exception {
-        mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/xac-thuc/toi")).andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -116,6 +116,6 @@ class XacThucApiTest {
         var jwt = new TthcProperties.Jwt(props.jwt().secret(), "citizen-api", 60);
         String token = new JwtService(new TthcProperties(jwt, null, null, null))
                 .phatHanh(nguoiDungRepository.findByTenDangNhap("canbo1").orElseThrow()).value();
-        mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/xac-thuc/toi").header("Authorization", "Bearer " + token)).andExpect(status().isUnauthorized());
     }
 }

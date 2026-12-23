@@ -1,4 +1,4 @@
-/* Đăng nhập và /me của người dân trên PostgreSQL thật (UT-092..UT-095); đăng ký nằm ở DangKyApiTest. */
+/* Đăng nhập và /toi của người dân trên PostgreSQL thật (UT-092..UT-095); đăng ký nằm ở DangKyApiTest. */
 package vn.tthc.citizen.web;
 
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -36,7 +36,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.ObjectMapper;
 import vn.tthc.citizen.config.TthcProperties;
 import vn.tthc.citizen.domain.NguoiDung;
-import vn.tthc.citizen.domain.NguoiDungStatus;
+import vn.tthc.citizen.domain.TrangThaiNguoiDung;
 import vn.tthc.citizen.domain.VaiTro;
 import vn.tthc.citizen.repo.NguoiDungRepository;
 import vn.tthc.citizen.security.JwtService;
@@ -62,16 +62,16 @@ class XacThucApiTest {
         return mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(content));
     }
 
-    ResultActions login(String username, String password) throws Exception {
-        return postJson("/api/auth/login", Map.of("username", username, "password", password));
+    ResultActions login(String tenDangNhap, String matKhau) throws Exception {
+        return postJson("/api/xac-thuc/dang-nhap", Map.of("tenDangNhap", tenDangNhap, "matKhau", matKhau));
     }
 
     String pendingAccount() {
         String cccd = String.format("%012d", 800_000_000_000L + SEQ.incrementAndGet());
-        NguoiDung user = new NguoiDung(cccd, passwordEncoder.encode("Matkhau1"), "Người Chờ Duyệt", VaiTro.CITIZEN);
-        user.setSoCanCuocCongDan(cccd);
-        user.setTrangThai(NguoiDungStatus.PENDING);
-        users.saveAndFlush(user);
+        NguoiDung nguoiDung = new NguoiDung(cccd, passwordEncoder.encode("Matkhau1"), "Người Chờ Duyệt", VaiTro.CITIZEN);
+        nguoiDung.setSoCanCuocCongDan(cccd);
+        nguoiDung.setTrangThai(TrangThaiNguoiDung.PENDING);
+        users.saveAndFlush(nguoiDung);
         return cccd;
     }
 
@@ -79,14 +79,14 @@ class XacThucApiTest {
     void UT_095_activeAccount_logsIn_andGetsMe() throws Exception {
         String resp = login("001090000001", "Congdan@123")
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.accessToken", notNullValue()))
-                .andExpect(jsonPath("$.user.role").value("CITIZEN"))
-                .andExpect(jsonPath("$.user.fullName").value("Nguyễn Văn An"))
+                .andExpect(jsonPath("$.token", notNullValue()))
+                .andExpect(jsonPath("$.nguoiDung.vaiTro").value("CITIZEN"))
+                .andExpect(jsonPath("$.nguoiDung.hoTen").value("Nguyễn Văn An"))
                 .andReturn().getResponse().getContentAsString();
-        String token = json.readTree(resp).get("accessToken").asString();
-        mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token))
+        String token = json.readTree(resp).get("token").asString();
+        mvc.perform(get("/api/xac-thuc/toi").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.username").value("001090000001"));
+                .andExpect(jsonPath("$.tenDangNhap").value("001090000001"));
     }
 
     @Test
@@ -98,11 +98,11 @@ class XacThucApiTest {
 
     @Test
     void loginBlankFields_returns400() throws Exception {
-        postJson("/api/auth/login", "{\"username\":\" \"}")
+        postJson("/api/xac-thuc/dang-nhap", "{\"tenDangNhap\":\" \"}")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("MSG-E006"))
-                .andExpect(jsonPath("$.fields.username").value("Vui lòng nhập Tên đăng nhập."))
-                .andExpect(jsonPath("$.fields.password").value("Vui lòng nhập Mật khẩu."));
+                .andExpect(jsonPath("$.fields.tenDangNhap").value("Vui lòng nhập Tên đăng nhập."))
+                .andExpect(jsonPath("$.fields.matKhau").value("Vui lòng nhập Mật khẩu."));
     }
 
     @Test
@@ -112,7 +112,7 @@ class XacThucApiTest {
 
     @Test
     void meRequiresToken() throws Exception {
-        mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/xac-thuc/toi")).andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -121,7 +121,7 @@ class XacThucApiTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("MSG-E017"))
                 .andExpect(jsonPath("$.message").value("Tài khoản đang chờ cán bộ duyệt. Vui lòng thử lại sau."))
-                .andExpect(jsonPath("$.accessToken").doesNotExist());
+                .andExpect(jsonPath("$.token").doesNotExist());
     }
 
     @Test
@@ -193,14 +193,14 @@ class XacThucApiTest {
     }
 
     private ResultActions preflight(String origin) throws Exception {
-        return mvc.perform(options("/api/auth/me")
+        return mvc.perform(options("/api/xac-thuc/toi")
                 .header("Origin", origin)
                 .header("Access-Control-Request-Method", "GET")
                 .header("Access-Control-Request-Headers", "Authorization"));
     }
 
     private ResultActions me(String token) throws Exception {
-        return mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token));
+        return mvc.perform(get("/api/xac-thuc/toi").header("Authorization", "Bearer " + token));
     }
 
     private String token(String secret, Instant expiresAt) {

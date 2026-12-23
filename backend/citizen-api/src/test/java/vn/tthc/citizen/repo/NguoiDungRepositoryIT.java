@@ -17,7 +17,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.ActiveProfiles;
 import vn.tthc.citizen.domain.NguoiDung;
-import vn.tthc.citizen.domain.NguoiDungStatus;
+import vn.tthc.citizen.domain.TrangThaiNguoiDung;
 import vn.tthc.citizen.domain.VaiTro;
 import vn.tthc.citizen.test.PostgresTestcontainer;
 
@@ -38,7 +38,7 @@ class NguoiDungRepositoryIT {
         nguoiDung.setEmail(email);
         nguoiDung.setSoDienThoai("0912345678");
         nguoiDung.setDiaChi(1, "Thành phố Hà Nội", 4, "Phường Ba Đình", "Số 1 Hoàng Hoa Thám");
-        nguoiDung.setTrangThai(NguoiDungStatus.PENDING);
+        nguoiDung.setTrangThai(TrangThaiNguoiDung.PENDING);
         nguoiDung.setNguoiTao(nguoiDung.getMaNguoiDung());
         return nguoiDung;
     }
@@ -53,7 +53,7 @@ class NguoiDungRepositoryIT {
         assertThat(congDan.getHoTen()).isEqualTo("Nguyễn Văn An");
         assertThat(congDan.getSoCanCuocCongDan()).isEqualTo("001090000001");
         assertThat(congDan.getVaiTro()).isEqualTo(VaiTro.CITIZEN);
-        assertThat(congDan.getTrangThai()).isEqualTo(NguoiDungStatus.ACTIVE);
+        assertThat(congDan.getTrangThai()).isEqualTo(TrangThaiNguoiDung.ACTIVE);
         assertThat(congDan.getNguoiTao()).isEqualTo(congDan.getMaNguoiDung());
         assertThat(congDan.getNguoiSua()).isEqualTo(congDan.getMaNguoiDung());
     }
@@ -73,7 +73,7 @@ class NguoiDungRepositoryIT {
                 "000000000000", "khac", "khong-ton-tai@example.com")).isFalse();
 
         Instant thoiDiemDuyet = Instant.now();
-        nguoiDung.setTrangThai(NguoiDungStatus.ACTIVE);
+        nguoiDung.setTrangThai(TrangThaiNguoiDung.ACTIVE);
         nguoiDung.capNhatThongTinDuyet(CAN_BO_ID, thoiDiemDuyet, "Hồ sơ hợp lệ");
         nguoiDung.capNhatNgaySua(CAN_BO_ID);
         nguoiDungRepository.saveAndFlush(nguoiDung);
@@ -81,7 +81,7 @@ class NguoiDungRepositoryIT {
         NguoiDung daLuu = nguoiDungRepository.findByTenDangNhap(cccd).orElseThrow();
         assertThat(daLuu.getMaTinh()).isEqualTo(1);
         assertThat(daLuu.getTenXa()).isEqualTo("Phường Ba Đình");
-        assertThat(daLuu.getTrangThai()).isEqualTo(NguoiDungStatus.ACTIVE);
+        assertThat(daLuu.getTrangThai()).isEqualTo(TrangThaiNguoiDung.ACTIVE);
         assertThat(daLuu.getMaNguoiDuyet()).isEqualTo(CAN_BO_ID);
         assertThat(daLuu.getGhiChuDuyet()).isEqualTo("Hồ sơ hợp lệ");
         assertThat(daLuu.getNguoiSua()).isEqualTo(CAN_BO_ID);
@@ -154,7 +154,7 @@ class NguoiDungRepositoryIT {
     void tuChoiKhongCoGhiChu_viPhamCheckConstraint() {
         String cccd = sinhCccd();
         NguoiDung biTuChoi = taoNguoiDungMau(cccd, "reject-" + cccd + "@example.com");
-        biTuChoi.setTrangThai(NguoiDungStatus.REJECTED);
+        biTuChoi.setTrangThai(TrangThaiNguoiDung.REJECTED);
         biTuChoi.capNhatThongTinDuyet(CAN_BO_ID, Instant.now(), null);
 
         assertThatThrownBy(() -> nguoiDungRepository.saveAndFlush(biTuChoi))

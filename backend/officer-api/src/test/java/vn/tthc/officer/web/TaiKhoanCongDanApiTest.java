@@ -75,10 +75,10 @@ class TaiKhoanCongDanApiTest {
     }
 
     String layTokenCanBo() throws Exception {
-        String phanHoi = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"canbo1\",\"password\":\"Canbo@123\"}"))
+        String phanHoi = mvc.perform(post("/api/xac-thuc/dang-nhap").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"tenDangNhap\":\"canbo1\",\"matKhau\":\"Canbo@123\"}"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        return "Bearer " + json.readTree(phanHoi).get("accessToken").asString();
+        return "Bearer " + json.readTree(phanHoi).get("token").asString();
     }
 
     String layTokenCongDan() {
@@ -131,13 +131,13 @@ class TaiKhoanCongDanApiTest {
     }
 
     ResultActions guiXetDuyet(Object id, String noiDung) throws Exception {
-        return mvc.perform(post("/api/tai-khoan-cong-dan/{id}/review", id).header("Authorization", tokenCanBo)
+        return mvc.perform(post("/api/tai-khoan-cong-dan/{id}/xet-duyet", id).header("Authorization", tokenCanBo)
                 .contentType(MediaType.APPLICATION_JSON).content(noiDung));
     }
 
     static List<String> layHoTen(JsonNode danhSach) {
         List<String> hoTen = new ArrayList<>();
-        danhSach.forEach(dong -> hoTen.add(dong.get("fullName").asString()));
+        danhSach.forEach(dong -> hoTen.add(dong.get("hoTen").asString()));
         return hoTen;
     }
 
@@ -148,30 +148,30 @@ class TaiKhoanCongDanApiTest {
                 Instant.parse("2026-12-16T01:00:00Z"));
         UUID taiKhoanB = taoTaiKhoanCongDan("079199200002", "Người B", "PENDING",
                 Instant.parse("2026-12-16T02:00:00Z"));
-        JsonNode danhSach = layJson("/api/tai-khoan-cong-dan").get("items");
+        JsonNode danhSach = layJson("/api/tai-khoan-cong-dan").get("danhSach");
         assertThat(danhSach).hasSize(2);
         assertThat(danhSach.get(0).get("id").asString()).isEqualTo(taiKhoanA.toString());
         assertThat(danhSach.get(1).get("id").asString()).isEqualTo(taiKhoanB.toString());
-        assertThat(danhSach.get(0).get("inRegistry").asBoolean()).isTrue();
-        assertThat(danhSach.get(1).get("inRegistry").asBoolean()).isFalse();
+        assertThat(danhSach.get(0).get("coDuLieuDanCu").asBoolean()).isTrue();
+        assertThat(danhSach.get(1).get("coDuLieuDanCu").asBoolean()).isFalse();
     }
 
     @Test
     void UT_097_locTaiKhoanDaDuyet() throws Exception {
         JsonNode ketQua = json.readTree(mvc.perform(get("/api/tai-khoan-cong-dan").header("Authorization", tokenCanBo)
-                .param("status", "ACTIVE")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
-        assertThat(layHoTen(ketQua.get("items"))).contains("Nguyễn Văn An", "Trần Thị Bình")
+                .param("trangThai", "ACTIVE")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(layHoTen(ketQua.get("danhSach"))).contains("Nguyễn Văn An", "Trần Thị Bình")
                 .doesNotContain("Lê Văn Cường");
     }
 
     @Test
     void UT_098_thamSoSai_traVe400_khongToken_traVe401() throws Exception {
         mvc.perform(get("/api/tai-khoan-cong-dan").header("Authorization", tokenCanBo)
-                        .param("status", "X").param("size", "0"))
+                        .param("trangThai", "X").param("kichThuoc", "0"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("MSG-E006"))
-                .andExpect(jsonPath("$.fields.status").exists())
-                .andExpect(jsonPath("$.fields.size").exists());
+                .andExpect(jsonPath("$.fields.trangThai").exists())
+                .andExpect(jsonPath("$.fields.kichThuoc").exists());
         mvc.perform(get("/api/tai-khoan-cong-dan")).andExpect(status().isUnauthorized());
     }
 
@@ -180,28 +180,28 @@ class TaiKhoanCongDanApiTest {
         themDuLieuDanCu();
         UUID id = taoTaiKhoanCongDan(CCCD_CO_DU_LIEU_DAN_CU, "Trần Thị Bình", "PENDING", Instant.now());
         JsonNode ketQua = layJson("/api/tai-khoan-cong-dan/{id}", id);
-        assertThat(ketQua.get("account").get("status").asString()).isEqualTo("PENDING");
-        JsonNode danCu = ketQua.get("registry");
-        assertThat(danCu.get("fullName").asString()).isEqualTo("Trần Thị Bình");
-        assertThat(danCu.get("householdHeadName").asString()).isEqualTo("Trần Văn Bảo");
-        assertThat(danCu.get("relationToHead").asString()).isEqualTo("CON");
+        assertThat(ketQua.get("taiKhoan").get("trangThai").asString()).isEqualTo("PENDING");
+        JsonNode danCu = ketQua.get("duLieuDanCu");
+        assertThat(danCu.get("hoTen").asString()).isEqualTo("Trần Thị Bình");
+        assertThat(danCu.get("hoTenChuHo").asString()).isEqualTo("Trần Văn Bảo");
+        assertThat(danCu.get("quanHeVoiChuHo").asString()).isEqualTo("CON");
         List<String> cacTruong = new ArrayList<>();
         List<String> cacKetQua = new ArrayList<>();
-        ketQua.get("items").forEach(i -> {
-            cacTruong.add(i.get("key").asString());
-            cacKetQua.add(i.get("result").asString());
+        ketQua.get("mucDoiChieu").forEach(i -> {
+            cacTruong.add(i.get("khoa").asString());
+            cacKetQua.add(i.get("ketQua").asString());
         });
-        assertThat(cacTruong).containsExactly("fullName", "phone", "email", "provinceCode", "wardCode", "addressDetail");
+        assertThat(cacTruong).containsExactly("hoTen", "soDienThoai", "email", "maTinh", "maXa", "diaChiChiTiet");
         assertThat(cacKetQua).containsExactly("MATCH", "MISMATCH", "MISMATCH", "MATCH", "MATCH", "MATCH");
-        assertThat(ketQua.get("items").get(4).get("registry").asString()).isEqualTo("8 – Phường Ngọc Hà");
+        assertThat(ketQua.get("mucDoiChieu").get(4).get("giaTriDanCu").asString()).isEqualTo("8 – Phường Ngọc Hà");
     }
 
     @Test
     void UT_100_chiTiet_khongCoDuLieuDanCu() throws Exception {
         UUID id = taoTaiKhoanCongDan("079199200003", "Người C", "PENDING", Instant.now());
         JsonNode ketQua = layJson("/api/tai-khoan-cong-dan/{id}", id);
-        assertThat(ketQua.get("registry").isNull()).isTrue();
-        ketQua.get("items").forEach(i -> assertThat(i.get("result").asString()).isEqualTo("NOT_FOUND"));
+        assertThat(ketQua.get("duLieuDanCu").isNull()).isTrue();
+        ketQua.get("mucDoiChieu").forEach(i -> assertThat(i.get("ketQua").asString()).isEqualTo("NOT_FOUND"));
     }
 
     @Test
@@ -219,37 +219,37 @@ class TaiKhoanCongDanApiTest {
     void UT_102_pheDuyet() throws Exception {
         themDuLieuDanCuKhop("079199200004", "Người D", "0912345678");
         UUID id = taoTaiKhoanCongDan("079199200004", "Người D", "PENDING", Instant.now());
-        guiXetDuyet(id, "{\"decision\":\"APPROVE\"}")
+        guiXetDuyet(id, "{\"quyetDinh\":\"APPROVE\"}")
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.account.status").value("ACTIVE"))
-                .andExpect(jsonPath("$.account.reviewedByName").value("Lê Văn Cường"))
-                .andExpect(jsonPath("$.account.reviewedAt").isNotEmpty());
+                .andExpect(jsonPath("$.taiKhoan.trangThai").value("ACTIVE"))
+                .andExpect(jsonPath("$.taiKhoan.tenNguoiDuyet").value("Lê Văn Cường"))
+                .andExpect(jsonPath("$.taiKhoan.ngayDuyet").isNotEmpty());
     }
 
     @Test
     void UT_103_tuChoi_catKhoangTrangLyDo() throws Exception {
         UUID id = taoTaiKhoanCongDan("079199200005", "Người E", "PENDING", Instant.now());
-        guiXetDuyet(id, "{\"decision\":\"REJECT\",\"note\":\" Sai số CCCD \"}")
+        guiXetDuyet(id, "{\"quyetDinh\":\"REJECT\",\"ghiChu\":\" Sai số CCCD \"}")
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.account.status").value("REJECTED"))
-                .andExpect(jsonPath("$.account.reviewNote").value("Sai số CCCD"));
+                .andExpect(jsonPath("$.taiKhoan.trangThai").value("REJECTED"))
+                .andExpect(jsonPath("$.taiKhoan.ghiChuDuyet").value("Sai số CCCD"));
     }
 
     @Test
     void UT_104_duLieuXetDuyetSai_traVe400() throws Exception {
         UUID id = taoTaiKhoanCongDan("079199200006", "Người F", "PENDING", Instant.now());
-        guiXetDuyet(id, "{}").andExpect(status().isBadRequest()).andExpect(jsonPath("$.fields.decision").exists());
-        guiXetDuyet(id, "{\"decision\":\"X\"}").andExpect(status().isBadRequest()).andExpect(jsonPath("$.fields.decision").exists());
-        guiXetDuyet(id, "{\"decision\":\"REJECT\"}").andExpect(status().isBadRequest())
+        guiXetDuyet(id, "{}").andExpect(status().isBadRequest()).andExpect(jsonPath("$.fields.quyetDinh").exists());
+        guiXetDuyet(id, "{\"quyetDinh\":\"X\"}").andExpect(status().isBadRequest()).andExpect(jsonPath("$.fields.quyetDinh").exists());
+        guiXetDuyet(id, "{\"quyetDinh\":\"REJECT\"}").andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("MSG-E006"))
-                .andExpect(jsonPath("$.fields.note").value("Vui lòng nhập Lý do từ chối."));
-        guiXetDuyet(id, "{\"decision\":\"REJECT\",\"note\":\"\\u2003\"}").andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.fields.note").value("Vui lòng nhập Lý do từ chối."));
-        guiXetDuyet(id, "{\"decision\":\"REJECT\",\"note\":\"" + "a".repeat(501) + "\"}").andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.fields.note").value("Lý do không được vượt quá 500 ký tự."));
+                .andExpect(jsonPath("$.fields.ghiChu").value("Vui lòng nhập Lý do từ chối."));
+        guiXetDuyet(id, "{\"quyetDinh\":\"REJECT\",\"ghiChu\":\"\\u2003\"}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.ghiChu").value("Vui lòng nhập Lý do từ chối."));
+        guiXetDuyet(id, "{\"quyetDinh\":\"REJECT\",\"ghiChu\":\"" + "a".repeat(501) + "\"}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.ghiChu").value("Lý do không được vượt quá 500 ký tự."));
         guiXetDuyet(id, "{malformed").andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("MSG-E006"));
-        mvc.perform(post("/api/tai-khoan-cong-dan/{id}/review", id).header("Authorization", tokenCanBo)
+        mvc.perform(post("/api/tai-khoan-cong-dan/{id}/xet-duyet", id).header("Authorization", tokenCanBo)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("MSG-E006"));
@@ -260,16 +260,16 @@ class TaiKhoanCongDanApiTest {
     @Test
     void UT_105_daXuLy_traVe409_khongTimThay_traVe404() throws Exception {
         UUID id = taoTaiKhoanCongDan("079199200007", "Người G", "ACTIVE", Instant.now());
-        guiXetDuyet(id, "{\"decision\":\"APPROVE\"}").andExpect(status().isConflict())
+        guiXetDuyet(id, "{\"quyetDinh\":\"APPROVE\"}").andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("MSG-E019"))
                 .andExpect(jsonPath("$.message").value("Tài khoản không ở trạng thái chờ duyệt."));
-        guiXetDuyet(id, "{\"decision\":\"REJECT\",\"note\":\"Trễ\"}").andExpect(status().isConflict())
+        guiXetDuyet(id, "{\"quyetDinh\":\"REJECT\",\"ghiChu\":\"Trễ\"}").andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("MSG-E019"));
         assertThat(jdbc.queryForObject("SELECT TRANG_THAI FROM NGUOI_DUNG WHERE ID = ?", String.class, id))
                 .isEqualTo("ACTIVE");
         String maCanBo = jdbc.queryForObject("SELECT ID::text FROM NGUOI_DUNG WHERE TEN_DANG_NHAP = 'canbo1'", String.class);
-        guiXetDuyet(maCanBo, "{\"decision\":\"APPROVE\"}").andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("MSG-E010"));
-        guiXetDuyet(UUID.randomUUID(), "{\"decision\":\"APPROVE\"}").andExpect(status().isNotFound());
+        guiXetDuyet(maCanBo, "{\"quyetDinh\":\"APPROVE\"}").andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("MSG-E010"));
+        guiXetDuyet(UUID.randomUUID(), "{\"quyetDinh\":\"APPROVE\"}").andExpect(status().isNotFound());
     }
 
     @Test
@@ -279,7 +279,7 @@ class TaiKhoanCongDanApiTest {
             jdbc.update("UPDATE NGUOI_DUNG SET TRANG_THAI = 'ACTIVE' WHERE ID = ?", id);
             CompletableFuture<Integer> yeuCau = CompletableFuture.supplyAsync(() -> {
                 try {
-                    return guiXetDuyet(id, "{\"decision\":\"REJECT\",\"note\":\"Trễ\"}").andReturn().getResponse().getStatus();
+                    return guiXetDuyet(id, "{\"quyetDinh\":\"REJECT\",\"ghiChu\":\"Trễ\"}").andReturn().getResponse().getStatus();
                 } catch (Exception e) {
                     throw new CompletionException(e);
                 }
@@ -296,13 +296,13 @@ class TaiKhoanCongDanApiTest {
     @Test
     void UT_141_khongPheDuyet_khiThieuHoacLechDuLieuDanCu() throws Exception {
         UUID thieuDanCu = taoTaiKhoanCongDan("079199200008", "Không Tồn Tại", "PENDING", Instant.now());
-        guiXetDuyet(thieuDanCu, "{\"decision\":\"APPROVE\"}")
+        guiXetDuyet(thieuDanCu, "{\"quyetDinh\":\"APPROVE\"}")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("MSG-E021"));
 
         themDuLieuDanCu();
         UUID lechDanCu = taoTaiKhoanCongDan(CCCD_CO_DU_LIEU_DAN_CU, "Trần Thị Sai", "PENDING", Instant.now());
-        guiXetDuyet(lechDanCu, "{\"decision\":\"APPROVE\"}")
+        guiXetDuyet(lechDanCu, "{\"quyetDinh\":\"APPROVE\"}")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("MSG-E021"))
                 .andExpect(jsonPath("$.message").value(
@@ -321,14 +321,14 @@ class TaiKhoanCongDanApiTest {
         UUID thieuDanCu = taoTaiKhoanCongDan("079199200009", "Chưa Có", "PENDING", Instant.now());
         UUID daDuyet = taoTaiKhoanCongDan("079199200010", "Đã Duyệt", "ACTIVE", Instant.now());
 
-        JsonNode ketQua = json.readTree(mvc.perform(post("/api/tai-khoan-cong-dan/auto-reject-mismatch")
+        JsonNode ketQua = json.readTree(mvc.perform(post("/api/tai-khoan-cong-dan/tu-dong-tu-choi")
                         .header("Authorization", tokenCanBo))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
 
-        assertThat(ketQua.get("checkedCount").asInt()).isEqualTo(3);
-        assertThat(ketQua.get("rejectedCount").asInt()).isEqualTo(2);
+        assertThat(ketQua.get("soDaKiemTra").asInt()).isEqualTo(3);
+        assertThat(ketQua.get("soBiTuChoi").asInt()).isEqualTo(2);
         List<String> cccdBiTuChoi = new ArrayList<>();
-        ketQua.get("rejectedCitizenIds").forEach(n -> cccdBiTuChoi.add(n.asString()));
+        ketQua.get("soCccdBiTuChoi").forEach(n -> cccdBiTuChoi.add(n.asString()));
         assertThat(cccdBiTuChoi).containsExactlyInAnyOrder(CCCD_CO_DU_LIEU_DAN_CU, "079199200009");
 
         assertThat(jdbc.queryForObject("SELECT TRANG_THAI FROM NGUOI_DUNG WHERE ID = ?", String.class, khop))
@@ -337,9 +337,9 @@ class TaiKhoanCongDanApiTest {
                 .isEqualTo("ACTIVE");
 
         JsonNode chiTietLech = layJson("/api/tai-khoan-cong-dan/{id}", lechSoDienThoai);
-        assertThat(chiTietLech.get("account").get("status").asString()).isEqualTo("REJECTED");
-        assertThat(chiTietLech.get("account").get("reviewedByName").asString()).isEqualTo("Lê Văn Cường");
-        assertThat(chiTietLech.get("account").get("reviewNote").asString()).contains("Số điện thoại");
+        assertThat(chiTietLech.get("taiKhoan").get("trangThai").asString()).isEqualTo("REJECTED");
+        assertThat(chiTietLech.get("taiKhoan").get("tenNguoiDuyet").asString()).isEqualTo("Lê Văn Cường");
+        assertThat(chiTietLech.get("taiKhoan").get("ghiChuDuyet").asString()).contains("Số điện thoại");
     }
 
     @Test
@@ -347,41 +347,41 @@ class TaiKhoanCongDanApiTest {
         themDuLieuDanCuKhop("079199200004", "Người D", "0912345678");
         UUID maKhop = taoTaiKhoanCongDan("079199200004", "Người D", "PENDING", Instant.now());
         JsonNode ketQuaKhop = layJson("/api/tai-khoan-cong-dan/{id}", maKhop);
-        assertThat(ketQuaKhop.get("basicInfoMatched").asBoolean()).isTrue();
-        assertThat(ketQuaKhop.get("basicInfoMismatches")).isEmpty();
+        assertThat(ketQuaKhop.get("khopThongTinCoBan").asBoolean()).isTrue();
+        assertThat(ketQuaKhop.get("truongLech")).isEmpty();
 
         themDuLieuDanCu();
         UUID maLech = taoTaiKhoanCongDan(CCCD_CO_DU_LIEU_DAN_CU, "Trần Thị Bình", "PENDING", Instant.now());
         JsonNode ketQuaLech = layJson("/api/tai-khoan-cong-dan/{id}", maLech);
-        assertThat(ketQuaLech.get("basicInfoMatched").asBoolean()).isFalse();
-        assertThat(ketQuaLech.get("basicInfoMismatches").get(0).asString()).isEqualTo("Số điện thoại");
+        assertThat(ketQuaLech.get("khopThongTinCoBan").asBoolean()).isFalse();
+        assertThat(ketQuaLech.get("truongLech").get(0).asString()).isEqualTo("Số điện thoại");
     }
 
     @Test
     void chiTiet_khopCaHaiKieuDatDau() throws Exception {
         themDuLieuDanCuKhop("079199200013", "Nguyễn Thị Hòa", "0912345678");
         UUID id = taoTaiKhoanCongDan("079199200013", "NGUYỄN THỊ HOÀ", "PENDING", Instant.now());
-        assertThat(layJson("/api/tai-khoan-cong-dan/{id}", id).get("basicInfoMatched").asBoolean()).isTrue();
+        assertThat(layJson("/api/tai-khoan-cong-dan/{id}", id).get("khopThongTinCoBan").asBoolean()).isTrue();
 
         themDuLieuDanCuKhop("079199200014", "Nguyễn Thị Hoa", "0912345678");
         UUID maKhacDau = taoTaiKhoanCongDan("079199200014", "Nguyễn Thị Hoà", "PENDING", Instant.now());
-        assertThat(layJson("/api/tai-khoan-cong-dan/{id}", maKhacDau).get("basicInfoMatched").asBoolean()).isFalse();
+        assertThat(layJson("/api/tai-khoan-cong-dan/{id}", maKhacDau).get("khopThongTinCoBan").asBoolean()).isFalse();
     }
 
     @Test
     void chiTiet_dauCachKhongNgat_vanKhop() throws Exception {
         themDuLieuDanCuKhop("079199200016", "Nguyễn Văn Khánh", "0912345678");
         UUID id = taoTaiKhoanCongDan("079199200016", "Nguyễn\u00a0Văn Khánh", "PENDING", Instant.now());
-        assertThat(layJson("/api/tai-khoan-cong-dan/{id}", id).get("basicInfoMatched").asBoolean()).isTrue();
+        assertThat(layJson("/api/tai-khoan-cong-dan/{id}", id).get("khopThongTinCoBan").asBoolean()).isTrue();
     }
 
     @Test
     void chiTiet_khongCoCccd_khongKhop() throws Exception {
         UUID id = taoTaiKhoanCongDan("no-cccd-user", null, "Không Có CCCD", "PENDING", Instant.now());
         JsonNode ketQua = layJson("/api/tai-khoan-cong-dan/{id}", id);
-        assertThat(ketQua.get("registry").isNull()).isTrue();
-        assertThat(ketQua.get("basicInfoMatched").asBoolean()).isFalse();
-        ketQua.get("items").forEach(i -> assertThat(i.get("result").asString()).isEqualTo("NOT_FOUND"));
+        assertThat(ketQua.get("duLieuDanCu").isNull()).isTrue();
+        assertThat(ketQua.get("khopThongTinCoBan").asBoolean()).isFalse();
+        ketQua.get("mucDoiChieu").forEach(i -> assertThat(i.get("ketQua").asString()).isEqualTo("NOT_FOUND"));
     }
 
     @Test
@@ -396,12 +396,12 @@ class TaiKhoanCongDanApiTest {
         UUID id = taoTaiKhoanCongDan(cccdTamTru, "Người Tạm Trú", "PENDING", Instant.now());
 
         JsonNode ketQua = layJson("/api/tai-khoan-cong-dan/{id}", id);
-        JsonNode danCu = ketQua.get("registry");
+        JsonNode danCu = ketQua.get("duLieuDanCu");
         assertThat(danCu.isNull()).isFalse();
-        assertThat(danCu.get("citizenId").asString()).isEqualTo(cccdTamTru);
-        assertThat(danCu.get("householdHeadCitizenId").isNull()).isTrue();
-        assertThat(danCu.get("householdHeadName").isNull()).isTrue();
-        assertThat(danCu.get("relationToHead").isNull()).isTrue();
+        assertThat(danCu.get("soCccd").asString()).isEqualTo(cccdTamTru);
+        assertThat(danCu.get("soCccdChuHo").isNull()).isTrue();
+        assertThat(danCu.get("hoTenChuHo").isNull()).isTrue();
+        assertThat(danCu.get("quanHeVoiChuHo").isNull()).isTrue();
     }
 
     @Test
@@ -413,10 +413,10 @@ class TaiKhoanCongDanApiTest {
                 .andExpect(status().isForbidden());
         mvc.perform(get("/api/tai-khoan-cong-dan/{id}", id).header("Authorization", tokenCongDan))
                 .andExpect(status().isForbidden());
-        mvc.perform(post("/api/tai-khoan-cong-dan/{id}/review", id).header("Authorization", tokenCongDan)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"decision\":\"APPROVE\"}"))
+        mvc.perform(post("/api/tai-khoan-cong-dan/{id}/xet-duyet", id).header("Authorization", tokenCongDan)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"quyetDinh\":\"APPROVE\"}"))
                 .andExpect(status().isForbidden());
-        mvc.perform(post("/api/tai-khoan-cong-dan/auto-reject-mismatch").header("Authorization", tokenCongDan))
+        mvc.perform(post("/api/tai-khoan-cong-dan/tu-dong-tu-choi").header("Authorization", tokenCongDan))
                 .andExpect(status().isForbidden());
     }
 }

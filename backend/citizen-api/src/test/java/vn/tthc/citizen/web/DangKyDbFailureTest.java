@@ -42,7 +42,7 @@ class DangKyDbFailureTest {
     @MockitoBean NguoiDungRepository users;
 
     ResultActions register() throws Exception {
-        return mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+        return mvc.perform(post("/api/xac-thuc/dang-ky").contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(DangKyApiTest.d0())));
     }
 
