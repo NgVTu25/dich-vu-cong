@@ -15,3 +15,29 @@ export type ThongTinNguoiDung = {
 };
 
 export type KetQuaDangNhap = { token: string; hetHanLuc: string; nguoiDung: ThongTinNguoiDung };
+
+export type GiayToYeuCau = {
+  maGiayTo: string;
+  tenGiayTo: string;
+  batBuoc: boolean;
+  ghiChu?: string;
+  loaiTep?: string[];
+  dungLuongToiDaKb?: number;
+};
+
+export type ThuTucTomTat = {
+  maThuTuc: string;
+  maQuocGia: string | null;
+  tenThuTuc: string;
+  linhVuc: string;
+  coQuanGiaiQuyet: string;
+  soNgayXuLy: number;
+  lePhi: string | null;
+  giayToYeuCau: GiayToYeuCau[];
+};
+
+export type ThuTucChiTiet = ThuTucTomTat & {
+  canCuPhapLy: string | null;
+  moTa: string | null;
+  bieuMau: Record<string, unknown>;
+};
