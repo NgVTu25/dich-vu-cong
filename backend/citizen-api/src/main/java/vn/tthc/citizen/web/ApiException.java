@@ -27,6 +27,11 @@ public class ApiException extends RuntimeException {
         return new ApiException(HttpStatus.BAD_REQUEST, "MSG-E006", "MSG-E006", fields, new Object[0]);
     }
 
+    /** Lỗi nghiệp vụ có mã riêng nhưng vẫn cần chỉ rõ từng trường. */
+    public static ApiException taoKemLoiTruong(HttpStatus status, String code, Map<String, String> fields) {
+        return new ApiException(status, code, code, fields, new Object[0]);
+    }
+
     public static ApiException chuaXacThuc(String msg) { return new ApiException(HttpStatus.UNAUTHORIZED, null, msg, null, new Object[0]); }
     public static ApiException khongCoQuyen(String msg) { return new ApiException(HttpStatus.FORBIDDEN, null, msg, null, new Object[0]); }
 

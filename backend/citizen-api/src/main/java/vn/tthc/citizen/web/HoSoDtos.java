@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
 import tools.jackson.databind.JsonNode;
 import vn.tthc.citizen.domain.HoSo;
 import vn.tthc.citizen.domain.TepHoSo;
@@ -20,6 +21,24 @@ public final class HoSoDtos {
     public record YeuCauTaoHoSo(String maThuTuc, JsonNode duLieuToKhai) {}
 
     public record YeuCauSuaHoSo(JsonNode duLieuToKhai) {}
+
+    public record KetQuaTrang<T>(List<T> danhSach, int trang, int kichThuoc, long tongSo, int tongSoTrang) {
+
+        public static <T> KetQuaTrang<T> tao(Page<T> page) {
+            return new KetQuaTrang<>(page.getContent(), page.getNumber(), page.getSize(), page.getTotalElements(),
+                    page.getTotalPages());
+        }
+    }
+
+    public record HoSoTomTat(UUID id, String maHoSo, String maThuTuc, String tenThuTuc, TrangThaiHoSo trangThai,
+                             Instant ngayNop, LocalDate hanGiaiQuyet, Instant ngayTao, Instant ngaySua) {
+
+        public static HoSoTomTat tao(HoSo hoSo) {
+            return new HoSoTomTat(hoSo.getId(), hoSo.getMaHoSo(), hoSo.getThuTuc().getMaThuTuc(),
+                    hoSo.getThuTuc().getTenThuTuc(), hoSo.getTrangThai(), hoSo.getNgayNop(), hoSo.getHanGiaiQuyet(),
+                    hoSo.getNgayTao(), hoSo.getNgaySua());
+        }
+    }
 
     public record ThongTinTep(UUID id, String maGiayTo, String tenTep, String loaiTep, long dungLuong, Instant ngayTai) {
 

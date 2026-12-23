@@ -15,6 +15,7 @@ import java.util.UUID;
 public class LichSuHoSo {
 
     public static final String THAO_TAC_TAO = "CREATE";
+    public static final String THAO_TAC_NOP = "SUBMIT";
 
     @Id
     @Column(name = "ID")
