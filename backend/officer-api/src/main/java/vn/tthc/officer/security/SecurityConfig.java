@@ -38,7 +38,7 @@ public class SecurityConfig {
                 .build();
     }
 
-    @Bean JwtDecoder jwtDecoder(JwtService jwtService) { return jwtService.decoder(); }
+    @Bean JwtDecoder jwtDecoder(JwtService jwtService) { return jwtService.layBoGiaiMa(); }
     @Bean PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(); }
 
     @Bean

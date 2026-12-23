@@ -37,31 +37,31 @@ public class XacThucService {
     }
 
     @Transactional(readOnly = true)
-    public LoginResult login(String username, String password, Set<VaiTro> allowedRoles) {
-        Map<String, String> fields = new LinkedHashMap<>();
-        if (username == null || username.isBlank()) {
-            fields.put("username", messages.getMessage("MSG-E001", new Object[] {"Tên đăng nhập"}, VI));
+    public LoginResult dangNhap(String tenDangNhap, String matKhau, Set<VaiTro> vaiTroChoPhep) {
+        Map<String, String> loiTruong = new LinkedHashMap<>();
+        if (tenDangNhap == null || tenDangNhap.isBlank()) {
+            loiTruong.put("username", messages.getMessage("MSG-E001", new Object[] {"Tên đăng nhập"}, VI));
         }
-        if (password == null || password.isBlank()) {
-            fields.put("password", messages.getMessage("MSG-E001", new Object[] {"Mật khẩu"}, VI));
+        if (matKhau == null || matKhau.isBlank()) {
+            loiTruong.put("password", messages.getMessage("MSG-E001", new Object[] {"Mật khẩu"}, VI));
         }
-        if (!fields.isEmpty()) throw ApiException.duLieuKhongHopLe(fields);
+        if (!loiTruong.isEmpty()) throw ApiException.duLieuKhongHopLe(loiTruong);
 
-        NguoiDung user = nguoiDungRepository.findByTenDangNhap(username.trim().toLowerCase(Locale.ROOT))
-                .filter(u -> passwordEncoder.matches(password, u.getMatKhauBam()))
+        NguoiDung nguoiDung = nguoiDungRepository.findByTenDangNhap(tenDangNhap.trim().toLowerCase(Locale.ROOT))
+                .filter(u -> passwordEncoder.matches(matKhau, u.getMatKhauBam()))
                 .orElseThrow(() -> ApiException.chuaXacThuc("Sai tên đăng nhập hoặc mật khẩu"));
-        if (!allowedRoles.contains(user.getVaiTro())) {
+        if (!vaiTroChoPhep.contains(nguoiDung.getVaiTro())) {
             throw ApiException.khongCoQuyen("Tài khoản không có quyền truy cập phân hệ này");
         }
-        if (user.getTrangThai() != NguoiDungStatus.ACTIVE) {
-            log.info("login.blocked userId={} status={}", user.getMaNguoiDung(), user.getTrangThai());
+        if (nguoiDung.getTrangThai() != NguoiDungStatus.ACTIVE) {
+            log.info("login.blocked userId={} status={}", nguoiDung.getMaNguoiDung(), nguoiDung.getTrangThai());
             throw ApiException.khongCoQuyen("Tài khoản không hoạt động");
         }
-        return new LoginResult(jwtService.issue(user), NguoiDungInfo.tuNguoiDung(user));
+        return new LoginResult(jwtService.phatHanh(nguoiDung), NguoiDungInfo.tuNguoiDung(nguoiDung));
     }
 
     @Transactional(readOnly = true)
-    public NguoiDungInfo me() {
+    public NguoiDungInfo layThongTinCaNhan() {
         return nguoiDungRepository.findById(CurrentUser.layMaNguoiDung()).map(NguoiDungInfo::tuNguoiDung)
                 .orElseThrow(() -> ApiException.chuaXacThuc("Tài khoản không còn tồn tại"));
     }
