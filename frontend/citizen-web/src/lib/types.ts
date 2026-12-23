@@ -41,3 +41,29 @@ export type ThuTucChiTiet = ThuTucTomTat & {
   moTa: string | null;
   bieuMau: Record<string, unknown>;
 };
+
+export type TrangThaiHoSo = "DRAFT" | "SUBMITTED" | "IN_REVIEW" | "NEED_SUPPLEMENT" | "APPROVED" | "REJECTED";
+
+export type DuLieuToKhai = Record<string, unknown>;
+
+export type ThongTinTep = {
+  id: string;
+  maGiayTo: string;
+  tenTep: string;
+  loaiTep: string;
+  dungLuong: number;
+  ngayTai: string;
+};
+
+export type HoSoTomTat = { id: string; maHoSo: string | null; maThuTuc: string; trangThai: TrangThaiHoSo };
+
+export type HoSoChiTiet = HoSoTomTat & {
+  tenThuTuc: string;
+  bieuMau: Record<string, unknown>;
+  giayToYeuCau: GiayToYeuCau[];
+  duLieuToKhai: DuLieuToKhai;
+  hanGiaiQuyet: string | null;
+  tepDinhKem: ThongTinTep[];
+};
+
+export type KetQuaTrang<T> = { danhSach: T[]; trang: number; kichThuoc: number; tongSo: number; tongSoTrang: number };

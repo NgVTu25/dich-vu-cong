@@ -1,0 +1,199 @@
+/* Test nộp hồ sơ của người dân (SCR-CIT-003), giả lập API; biểu mẫu Form.io là thật. */
+import { expect, test, type Page, type Route } from "@playwright/test";
+
+const USER = { id: "1", tenDangNhap: "001090000001", hoTen: "Nguyễn Văn An", vaiTro: "CITIZEN" };
+const THU_TUC = {
+  maThuTuc: "TAM_TRU", maQuocGia: "1.004194", tenThuTuc: "Đăng ký tạm trú", linhVuc: "Cư trú", coQuanGiaiQuyet: "Công an xã",
+  soNgayXuLy: 3, lePhi: null, canCuPhapLy: null, moTa: null,
+  giayToYeuCau: [
+    { maGiayTo: "CT01", tenGiayTo: "Tờ khai CT01", batBuoc: true },
+    { maGiayTo: "CHO_O_HOP_PHAP", tenGiayTo: "Giấy tờ chỗ ở", batBuoc: true, loaiTep: ["pdf"], dungLuongToiDaKb: 500 },
+  ],
+  bieuMau: {
+    display: "form",
+    components: [{ type: "textfield", key: "hoTen", label: "Họ tên (*)", input: true, validate: { required: true } }],
+  },
+};
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+const LOI_THIEU_GIAY = {
+  code: "MSG-E015", message: "Hồ sơ còn thiếu giấy tờ bắt buộc.", fields: { CHO_O_HOP_PHAP: "Vui lòng đính kèm Giấy tờ chỗ ở." },
+};
+const hoSo = (them: object = {}) => ({
+  id: "h1", maHoSo: null, trangThai: "DRAFT", ...THU_TUC, duLieuToKhai: {}, hanGiaiQuyet: null, tepDinhKem: [], ...them,
+});
+const oHoTen = (page: Page) => page.locator('input[name="data[hoTen]"]');
+const nut = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+
+/** Ghi lại các lời gọi làm thay đổi dữ liệu, theo dạng "POST /api/ho-so {body}". */
+async function moTrang(page: Page, { nhap = null as object | null, nop = (r: Route) => r.fulfill({ json: {} }) } = {}) {
+  const daGoi: string[] = [];
+  await page.addInitScript(() => localStorage.setItem("tthc.citizen.token", "token-e2e"));
+  await page.route("**/api/xac-thuc/toi", (r) => r.fulfill({ json: USER }));
+  await page.route("**/api/thu-tuc/TAM_TRU", (r) => r.fulfill({ json: THU_TUC }));
+  await page.route(/\/api\/ho-so/, (r) => {
+    const req = r.request();
+    const { pathname, searchParams } = new URL(req.url());
+    if (req.method() === "GET") {
+      if (pathname.includes("/tep/")) return r.fulfill({ body: PNG, contentType: "image/png" });
+      if (pathname === "/api/ho-so/h1") return r.fulfill({ json: nhap! });
+      expect(Object.fromEntries(searchParams)).toEqual({ trangThai: "DRAFT", maThuTuc: "TAM_TRU", kichThuoc: "1" });
+      return r.fulfill({ json: { danhSach: nhap ? [nhap] : [], trang: 0, kichThuoc: 1, tongSo: 0, tongSoTrang: 0 } });
+    }
+    const laTep = pathname.endsWith("/tep");
+    daGoi.push([req.method(), pathname, laTep ? "" : (req.postData() ?? "")].join(" ").trim());
+    if (pathname.endsWith("/nop")) return nop(r);
+    if (req.method() === "DELETE") return r.fulfill({ status: 204 });
+    if (!laTep) return r.fulfill({ json: hoSo() });
+    const noiDung = req.postDataBuffer()!.toString("latin1");
+    if (noiDung.includes("sai.docx")) return r.fulfill({ status: 400, json: { code: "MSG-E012", message: "Chỉ chấp nhận tệp PDF." } });
+    return r.fulfill({ status: 201, json: { id: "t1", maGiayTo: "CT01", tenTep: "anh.png", loaiTep: "image/png", dungLuong: 2048, ngayTai: "" } });
+  });
+  await page.goto("/thu-tuc/TAM_TRU/nop-ho-so");
+  await expect(page.getByTestId("formio-form")).toHaveAttribute("data-ready", "true");
+  return daGoi;
+}
+const chonTep = (page: Page, maGiayTo: string, name: string, mimeType: string) =>
+  page.getByTestId(`file-input-${maGiayTo}`).setInputFiles({ name, mimeType, buffer: PNG });
+
+test("UT-S70 đã đăng nhập thì từ trang chi tiết sang trang nộp hồ sơ", async ({ page }) => {
+  await moTrang(page);
+  await page.getByRole("link", { name: "← Đăng ký tạm trú" }).click();
+  await page.getByTestId("start-submit").click();
+  await expect(page).toHaveURL("/thu-tuc/TAM_TRU/nop-ho-so");
+});
+
+test("Chưa đăng nhập thì mời đăng nhập", async ({ page }) => {
+  await page.goto("/thu-tuc/TAM_TRU/nop-ho-so");
+  await expect(page.getByRole("main").getByRole("link", { name: "đăng nhập" })).toHaveAttribute("href", "/dang-nhap");
+});
+
+test("UT-S12 mở trang không tạo nháp; lưu lần đầu tạo hồ sơ, lần sau cập nhật", async ({ page }) => {
+  const daGoi = await moTrang(page);
+  await expect(page.getByTestId("document-list").getByRole("listitem")).toHaveCount(2);
+  await expect(page.getByTestId("formio-form")).not.toContainText("(*)");
+  expect(daGoi).toEqual([]);
+  await oHoTen(page).fill("An");
+  await nut(page, "Lưu nháp").click();
+  await expect(page.getByTestId("form-notice")).toHaveText("Đã lưu nháp hồ sơ.");
+  await oHoTen(page).fill("Bình");
+  await nut(page, "Lưu nháp").click();
+  await expect.poll(() => daGoi).toHaveLength(2);
+  expect(daGoi[0]).toMatch(/^POST \/api\/ho-so \{"maThuTuc":"TAM_TRU","duLieuToKhai":\{.*"hoTen":"An"/);
+  expect(daGoi[1]).toMatch(/^PUT \/api\/ho-so\/h1 \{"duLieuToKhai":\{.*"hoTen":"Bình"/);
+});
+
+test("Có nháp cũ thì nạp lại tờ khai và tệp, không tạo hồ sơ mới", async ({ page }) => {
+  const tep = { id: "t0", maGiayTo: "CT01", tenTep: "cu.pdf", loaiTep: "application/pdf", dungLuong: 1024, ngayTai: "" };
+  const daGoi = await moTrang(page, { nhap: hoSo({ duLieuToKhai: { hoTen: "Đã lưu" }, tepDinhKem: [tep] }) });
+  await expect(oHoTen(page)).toHaveValue("Đã lưu");
+  await expect(page.getByText("Đang tiếp tục hồ sơ nháp đã lưu.")).toBeVisible();
+  await page.getByRole("button", { name: "Xóa cu.pdf" }).click();
+  await expect(page.getByTestId("doc-row-CT01")).not.toContainText("cu.pdf");
+  expect(daGoi).toEqual(["DELETE /api/ho-so/h1/tep/t0"]);
+});
+
+test("UT-S13 tải ảnh: tự tạo nháp, xem trước, phóng to; tệp sai loại báo lỗi dưới dòng", async ({ page }) => {
+  const daGoi = await moTrang(page);
+  await chonTep(page, "CT01", "anh.png", "image/png");
+  await expect(page.getByTestId("doc-row-CT01")).toContainText("anh.png");
+  await page.getByRole("button", { name: "Phóng to ảnh anh.png" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.getByRole("button", { name: "Đóng" }).click();
+  await chonTep(page, "CHO_O_HOP_PHAP", "sai.docx", "application/msword");
+  await expect(page.getByTestId("doc-error-CHO_O_HOP_PHAP")).toHaveText("Chỉ chấp nhận tệp PDF.");
+  expect(daGoi.map((d) => d.split(" {")[0])).toEqual(["POST /api/ho-so", "POST /api/ho-so/h1/tep", "POST /api/ho-so/h1/tep"]);
+});
+
+test("Tờ khai thiếu ô bắt buộc thì không gọi API", async ({ page }) => {
+  const daGoi = await moTrang(page);
+  await nut(page, "Nộp hồ sơ").click();
+  await expect(page.locator(".formio-errors").filter({ hasText: "Họ tên" }).first()).toBeVisible();
+  await expect(nut(page, "Nộp hồ sơ")).toBeEnabled();
+  expect(daGoi).toEqual([]);
+});
+
+test("UT-S14, UT-S15 thiếu giấy tờ thì báo lỗi dưới dòng; đủ thì hiện mã hồ sơ và hạn", async ({ page }) => {
+  let lan = 0;
+  const daNop = hoSo({ maHoSo: "HS-20261223-000001", trangThai: "SUBMITTED", hanGiaiQuyet: "2026-12-28" });
+  const daGoi = await moTrang(page, {
+    nop: (r) => (lan++ === 0 ? r.fulfill({ status: 400, json: LOI_THIEU_GIAY }) : r.fulfill({ json: daNop })),
+  });
+  await oHoTen(page).fill("An");
+  await nut(page, "Nộp hồ sơ").click();
+  await expect(page.getByTestId("form-error")).toHaveText(LOI_THIEU_GIAY.message);
+  await expect(page.getByTestId("doc-error-CHO_O_HOP_PHAP")).toHaveText(LOI_THIEU_GIAY.fields.CHO_O_HOP_PHAP);
+  await nut(page, "Nộp hồ sơ").click();
+  await expect(page.getByTestId("submit-success")).toContainText(
+    "Nộp hồ sơ thành công. Mã hồ sơ: HS-20261223-000001. Hạn giải quyết: 28/12/2026.",
+  );
+  expect(daGoi.map((d) => d.split(" {")[0])).toEqual(
+    ["POST /api/ho-so", "POST /api/ho-so/h1/nop", "PUT /api/ho-so/h1", "POST /api/ho-so/h1/nop"],
+  );
+});
+
+test("Nộp xong rồi mở lại cùng thủ tục thì được tờ khai trống; người khác đăng nhập không thấy dữ liệu cũ", async ({ page }) => {
+  const daNop = hoSo({ maHoSo: "HS-20261223-000001", trangThai: "SUBMITTED", hanGiaiQuyet: "2026-12-28" });
+  await moTrang(page, { nop: (r) => r.fulfill({ json: daNop }) });
+  await page.route("**/api/thu-tuc", (r) => r.fulfill({ json: [THU_TUC] }));
+  const moLai = async () => {
+    await page.getByRole("link", { name: "Xem chi tiết Đăng ký tạm trú" }).click();
+    await page.getByTestId("start-submit").click();
+    await expect(page.getByTestId("formio-form").filter({ visible: true })).toHaveAttribute("data-ready", "true");
+    await expect(oHoTen(page).filter({ visible: true })).toHaveValue("");
+  };
+  await oHoTen(page).fill("An");
+  await nut(page, "Nộp hồ sơ").click();
+  await page.getByTestId("submit-success").getByRole("link", { name: "← Danh mục thủ tục" }).click();
+  await moLai();
+
+  await oHoTen(page).filter({ visible: true }).fill("Dữ liệu của An");
+  await nut(page, "Đăng xuất").click();
+  await page.route("**/api/xac-thuc/dang-nhap", (r) =>
+    r.fulfill({ json: { token: "token-khac", hetHanLuc: "2099-01-01T00:00:00Z", nguoiDung: { ...USER, id: "2", hoTen: "Trần Thị Bình" } } }));
+  await page.getByLabel("Tên đăng nhập").fill("001090000002");
+  await page.getByLabel("Mật khẩu").fill("mat-khau-gia-lap");
+  await nut(page, "Đăng nhập").click();
+  await moLai();
+});
+
+test("Rời trang khi đang nộp, kết quả về muộn thì lần mở sau vẫn là tờ khai trống", async ({ page }) => {
+  let traKetQua = () => {};
+  const choPhepTra = new Promise<void>((xong) => (traKetQua = xong));
+  const daNop = hoSo({ maHoSo: "HS-20261223-000001", trangThai: "SUBMITTED", hanGiaiQuyet: "2026-12-28" });
+  const daGoi = await moTrang(page, { nop: async (r) => { await choPhepTra; await r.fulfill({ json: daNop }); } });
+  await oHoTen(page).fill("An");
+  await nut(page, "Nộp hồ sơ").click();
+  await expect.poll(() => daGoi).toHaveLength(2);
+  await page.getByRole("link", { name: "← Đăng ký tạm trú" }).click();
+  await expect(page.getByTestId("start-submit")).toBeVisible();
+  const daTra = page.waitForResponse("**/nop");
+  traKetQua();
+  await (await daTra).finished();
+  await page.getByTestId("start-submit").click();
+  await expect(page.getByTestId("formio-form").filter({ visible: true })).toHaveAttribute("data-ready", "true");
+  await expect(oHoTen(page).filter({ visible: true })).toHaveValue("");
+});
+
+test("Danh sách chọn mở lên trên không bị khung thẻ cắt, chọn được mục đầu", async ({ page }) => {
+  const values = Array.from({ length: 30 }, (_, i) => ({ label: `Tỉnh ${i + 1}`, value: String(i + 1) }));
+  const tinh = { type: "select", key: "tinh", label: "Tỉnh", input: true, data: { values } };
+  const bieuMau = { display: "form", components: [
+    { type: "content", key: "dem", html: '<div style="height:900px"></div>', input: false },
+    { type: "panel", key: "the", title: "Thẻ", components: [tinh], input: false },
+  ] };
+  await moTrang(page, { nhap: hoSo({ bieuMau }) });
+  const oTinh = page.locator(".formio-component-tinh");
+  await oTinh.evaluate((e) => e.scrollIntoView({ block: "end" }));
+  await oTinh.locator(".choices").click();
+  await expect(oTinh.locator(".choices.is-flipped")).toBeVisible();
+  await oTinh.locator(".choices__item--choice", { hasText: "Tỉnh 1" }).first().click();
+  await expect(oTinh.locator(".choices__list--single")).toContainText("Tỉnh 1");
+});
+
+test("Mất mạng khi nộp thì báo MSG-E999 và cho nộp lại", async ({ page }) => {
+  await moTrang(page, { nop: (r) => r.abort() });
+  await oHoTen(page).fill("An");
+  await nut(page, "Nộp hồ sơ").click();
+  await expect(page.getByTestId("form-error")).toHaveText("Hệ thống đang bận, vui lòng thử lại sau.");
+  await expect(nut(page, "Nộp hồ sơ")).toBeEnabled();
+});

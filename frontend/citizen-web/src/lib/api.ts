@@ -18,7 +18,7 @@ export const tokenStore = {
   clear: () => window.localStorage.removeItem(TOKEN_KEY),
 };
 
-export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function goi(path: string, init: RequestInit): Promise<Response> {
   const headers = new Headers(init.headers);
   const token = tokenStore.get();
   if (token) headers.set("Authorization", `Bearer ${token}`);
@@ -28,5 +28,14 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     const body = await res.json().catch(() => ({}));
     throw new ApiError(res.status, body.message ?? `Lỗi ${res.status}`, body.fields, body.code);
   }
+  return res;
+}
+
+export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await goi(path, init);
   return res.status === 204 ? (undefined as T) : res.json();
+}
+
+export async function apiBlob(path: string): Promise<Blob> {
+  return (await goi(path, {})).blob();
 }
