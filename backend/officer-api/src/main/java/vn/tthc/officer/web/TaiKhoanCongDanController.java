@@ -1,16 +1,21 @@
-/** API duyệt tài khoản người dân: API-OFF-005 (F-OFF-014). */
+/** API duyệt tài khoản người dân: API-OFF-005, 006, 007 (F-OFF-014). */
 package vn.tthc.officer.web;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.context.MessageSource;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.tthc.officer.domain.NguoiDungStatus;
 import vn.tthc.officer.service.TaiKhoanCongDanService;
+import vn.tthc.officer.web.TaiKhoanCongDanDtos.AccountDetail;
 import vn.tthc.officer.web.TaiKhoanCongDanDtos.AccountRow;
+import vn.tthc.officer.web.TaiKhoanCongDanDtos.ReviewRequest;
 
 @RestController
 @RequestMapping("/api/tai-khoan-cong-dan")
@@ -38,5 +43,31 @@ public class TaiKhoanCongDanController {
             throw ApiException.duLieuKhongHopLe(loiTruong);
         }
         return taiKhoanCongDanService.layDanhSach(trangThai, trang, kichThuoc);
+    }
+
+    @GetMapping("/{id}")
+    public AccountDetail layChiTiet(@PathVariable String id) {
+        return taiKhoanCongDanService.layChiTiet(Params.layThamSoUuid(id, "tài khoản"));
+    }
+
+    @PostMapping("/{id}/review")
+    public AccountDetail xetDuyet(@PathVariable String id, @RequestBody(required = false) ReviewRequest yeuCau) {
+        var maTaiKhoan = Params.layThamSoUuid(id, "tài khoản");
+        String quyetDinh = yeuCau == null ? null : yeuCau.decision();
+        String ghiChu = yeuCau == null ? null : yeuCau.note();
+        Map<String, String> loiTruong = new LinkedHashMap<>();
+        if (!"APPROVE".equals(quyetDinh) && !"REJECT".equals(quyetDinh)) {
+            loiTruong.put("decision", messages.getMessage("MSG-E008", new Object[] {"quyết định"}, Params.VI));
+        }
+        String lyDo = ghiChu == null ? "" : ghiChu.strip();
+        if ("REJECT".equals(quyetDinh) && lyDo.isEmpty()) {
+            loiTruong.put("note", messages.getMessage("MSG-E001", new Object[] {"Lý do từ chối"}, Params.VI));
+        } else if (lyDo.length() > 500) {
+            loiTruong.put("note", messages.getMessage("MSG-E007", new Object[] {"Lý do", 500}, Params.VI));
+        }
+        if (!loiTruong.isEmpty()) {
+            throw ApiException.duLieuKhongHopLe(loiTruong);
+        }
+        return taiKhoanCongDanService.xetDuyet(maTaiKhoan, quyetDinh, lyDo.isEmpty() ? null : lyDo);
     }
 }
