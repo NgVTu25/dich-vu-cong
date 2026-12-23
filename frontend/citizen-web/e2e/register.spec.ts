@@ -100,7 +100,7 @@ test("UT-S05 bỏ trống toàn bộ: lỗi từng ô, không gọi API, focus �
   expect(posted).toHaveLength(0);
 });
 
-const PASSWORD = "Mật khẩu phải từ 8 đến 72 ký tự, gồm chữ hoa, chữ thường và chữ số.";
+const PASSWORD = "Mật khẩu phải có ít nhất 8 ký tự, tối đa 72 ký tự (chữ có dấu tính 2–3 ký tự), gồm chữ hoa, chữ thường và chữ số.";
 const invalid: [string, Record<string, string>, Record<string, string>][] = [
   ["họ tên 151 ký tự", { fullName: "a".repeat(151) }, { fullName: "Họ và tên không được vượt quá 150 ký tự." }],
   ["CCCD 11 số", { citizenId: "1".repeat(11) }, { citizenId: "Số CCCD không đúng định dạng." }],

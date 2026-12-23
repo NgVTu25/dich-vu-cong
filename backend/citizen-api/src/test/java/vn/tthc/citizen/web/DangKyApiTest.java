@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.sql.SQLException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
@@ -182,7 +183,7 @@ class DangKyApiTest {
     @Test
     void UT_010_passwordLength7Rejected_8Ok() throws Exception {
         expectFieldError(d0("password", "Matkhu1"), "password",
-                "Mật khẩu phải từ 8 đến 72 ký tự, gồm chữ hoa, chữ thường và chữ số.");
+                "Mật khẩu phải có ít nhất 8 ký tự, tối đa 72 ký tự (chữ có dấu tính 2–3 ký tự), gồm chữ hoa, chữ thường và chữ số.");
         register(d0("password", "Matkhau1")).andExpect(status().isCreated());
     }
 
@@ -190,21 +191,21 @@ class DangKyApiTest {
     void UT_011_passwordLength72Ok_73Rejected() throws Exception {
         register(d0("password", "Aa1" + "x".repeat(69))).andExpect(status().isCreated());
         expectFieldError(d0("password", "Aa1" + "x".repeat(70)), "password",
-                "Mật khẩu phải từ 8 đến 72 ký tự, gồm chữ hoa, chữ thường và chữ số.");
+                "Mật khẩu phải có ít nhất 8 ký tự, tối đa 72 ký tự (chữ có dấu tính 2–3 ký tự), gồm chữ hoa, chữ thường và chữ số.");
     }
 
     @Test
     void UT_012_passwordMissingCharClass_returnsE003() throws Exception {
         for (String v : new String[] {"matkhau1", "MATKHAU1", "Matkhauu"}) {
             expectFieldError(d0("password", v), "password",
-                    "Mật khẩu phải từ 8 đến 72 ký tự, gồm chữ hoa, chữ thường và chữ số.");
+                    "Mật khẩu phải có ít nhất 8 ký tự, tối đa 72 ký tự (chữ có dấu tính 2–3 ký tự), gồm chữ hoa, chữ thường và chữ số.");
         }
     }
 
     @Test
     void UT_013_passwordOver72Bytes_returnsE003AndNotStored() throws Exception {
         Map<String, Object> body = d0("password", "Mậtkhẩu1".repeat(7));
-        expectFieldError(body, "password", "Mật khẩu phải từ 8 đến 72 ký tự, gồm chữ hoa, chữ thường và chữ số.");
+        expectFieldError(body, "password", "Mật khẩu phải có ít nhất 8 ký tự, tối đa 72 ký tự (chữ có dấu tính 2–3 ký tự), gồm chữ hoa, chữ thường và chữ số.");
         assertThat(users.findByTenDangNhap((String) body.get("citizenId"))).isEmpty();
     }
 
@@ -299,8 +300,16 @@ class DangKyApiTest {
         String cccd = (String) d0().get("citizenId");
         users.saveAndFlush(new NguoiDung(cccd, "x", "Nguyễn Văn Test", VaiTro.CITIZEN));
         assertThatThrownBy(() -> users.saveAndFlush(new NguoiDung(cccd, "x", "Nguyễn Văn Test", VaiTro.CITIZEN)))
-                .isInstanceOf(DataIntegrityViolationException.class);
+                .isInstanceOfSatisfying(DataIntegrityViolationException.class, e ->
+                        assertThat(((SQLException) e.getMostSpecificCause()).getSQLState()).isEqualTo("23505"));
         assertThat(output.getAll()).doesNotContain(cccd);
+    }
+
+    @Test
+    void invalidDataInDatabase_returns500InsteadOfDuplicate(CapturedOutput output) throws Exception {
+        Map<String, Object> body = d0("fullName", "Nguyễn\u0000Văn Test");
+        register(body).andExpect(status().isInternalServerError()).andExpect(jsonPath("$.code").value("MSG-E999"));
+        assertThat(output.getAll()).contains("Lỗi CSDL").doesNotContain((String) body.get("citizenId"));
     }
 
     @Test

@@ -2,7 +2,7 @@
 const MESSAGES = {
   "MSG-E001": "Vui lòng nhập {0}.",
   "MSG-E002": "{0} không đúng định dạng.",
-  "MSG-E003": "Mật khẩu phải từ 8 đến 72 ký tự, gồm chữ hoa, chữ thường và chữ số.",
+  "MSG-E003": "Mật khẩu phải có ít nhất 8 ký tự, tối đa 72 ký tự (chữ có dấu tính 2–3 ký tự), gồm chữ hoa, chữ thường và chữ số.",
   "MSG-E004": "Mật khẩu xác nhận không khớp.",
   "MSG-E007": "{0} không được vượt quá {1} ký tự.",
   "MSG-E008": "Vui lòng chọn {0}.",

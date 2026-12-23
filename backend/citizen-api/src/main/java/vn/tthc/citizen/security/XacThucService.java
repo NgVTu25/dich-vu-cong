@@ -2,6 +2,7 @@
 package vn.tthc.citizen.security;
 
 import java.nio.charset.StandardCharsets;
+import java.sql.SQLException;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -93,7 +94,11 @@ public class XacThucService {
         try {
             nguoiDungRepository.saveAndFlush(nguoiDung);
         } catch (DataIntegrityViolationException e) {
-            throw taoLoiTrungTaiKhoan(req.citizenId());
+            // 23505 = trùng khóa; lỗi dữ liệu khác để ApiExceptionHandler ghi log và trả 500.
+            if (e.getMostSpecificCause() instanceof SQLException loiSql && "23505".equals(loiSql.getSQLState())) {
+                throw taoLoiTrungTaiKhoan(req.citizenId());
+            }
+            throw e;
         }
         log.info("register.success userId={}", nguoiDung.getMaNguoiDung());
         return NguoiDungInfo.tuNguoiDung(nguoiDung);
