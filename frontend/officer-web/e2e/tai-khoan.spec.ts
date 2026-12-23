@@ -20,7 +20,7 @@ test("Chưa đăng nhập thì chuyển về trang đăng nhập", async ({ page
 
 test("Danh sách hiện tài khoản chờ duyệt và lọc theo trạng thái", async ({ page }) => {
   await signIn(page);
-  await page.route("**/api/citizen-accounts?*", (r) =>
+  await page.route("**/api/tai-khoan-cong-dan?*", (r) =>
     r.fulfill({ json: r.request().url().includes("status=PENDING") ? listOf(ROW) : listOf() }));
   await page.goto("/");
   await page.getByRole("link", { name: "Duyệt tài khoản" }).click();
@@ -32,7 +32,7 @@ test("Danh sách hiện tài khoản chờ duyệt và lọc theo trạng thái"
 
 test("Phiên hết hạn giữa chừng (401) thì xóa token và về trang đăng nhập", async ({ page }) => {
   await signIn(page);
-  await page.route("**/api/citizen-accounts?*", (r) => r.fulfill({ status: 401, json: {} }));
+  await page.route("**/api/tai-khoan-cong-dan?*", (r) => r.fulfill({ status: 401, json: {} }));
   await page.goto("/tai-khoan");
   await expect(page).toHaveURL("/dang-nhap");
   expect(await page.evaluate(() => localStorage.getItem("tthc.officer.token"))).toBeNull();
@@ -53,8 +53,8 @@ const detailOf = (over: object = {}, account: object = {}) => ({
 
 test("Mở chi tiết từ danh sách, hiện đối chiếu và báo không có dữ liệu dân cư", async ({ page }) => {
   await signIn(page);
-  await page.route("**/api/citizen-accounts?*", (r) => r.fulfill({ json: listOf(ROW) }));
-  await page.route("**/api/citizen-accounts/a1", (r) => r.fulfill({ json: detailOf() }));
+  await page.route("**/api/tai-khoan-cong-dan?*", (r) => r.fulfill({ json: listOf(ROW) }));
+  await page.route("**/api/tai-khoan-cong-dan/a1", (r) => r.fulfill({ json: detailOf() }));
   await page.goto("/tai-khoan");
   await page.getByRole("link", { name: ROW.fullName }).click();
   await expect(page.getByTestId("account-status")).toHaveText("Chờ duyệt");
