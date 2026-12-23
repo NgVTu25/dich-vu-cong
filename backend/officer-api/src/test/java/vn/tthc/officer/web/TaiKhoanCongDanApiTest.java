@@ -2,6 +2,7 @@
 package vn.tthc.officer.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -12,6 +13,9 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,6 +28,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import vn.tthc.officer.repo.NguoiDungRepository;
@@ -46,6 +52,7 @@ class TaiKhoanCongDanApiTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired JwtService jwt;
     @Autowired NguoiDungRepository nguoiDungRepository;
+    @Autowired PlatformTransactionManager quanLyGiaoDich;
 
     String tokenCanBo;
 
@@ -236,6 +243,8 @@ class TaiKhoanCongDanApiTest {
         guiXetDuyet(id, "{\"decision\":\"REJECT\"}").andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("MSG-E006"))
                 .andExpect(jsonPath("$.fields.note").value("Vui lòng nhập Lý do từ chối."));
+        guiXetDuyet(id, "{\"decision\":\"REJECT\",\"note\":\"\\u2003\"}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.note").value("Vui lòng nhập Lý do từ chối."));
         guiXetDuyet(id, "{\"decision\":\"REJECT\",\"note\":\"" + "a".repeat(501) + "\"}").andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fields.note").value("Lý do không được vượt quá 500 ký tự."));
         guiXetDuyet(id, "{malformed").andExpect(status().isBadRequest())
@@ -261,6 +270,27 @@ class TaiKhoanCongDanApiTest {
         String maCanBo = jdbc.queryForObject("SELECT ID::text FROM NGUOI_DUNG WHERE TEN_DANG_NHAP = 'canbo1'", String.class);
         guiXetDuyet(maCanBo, "{\"decision\":\"APPROVE\"}").andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("MSG-E010"));
         guiXetDuyet(UUID.randomUUID(), "{\"decision\":\"APPROVE\"}").andExpect(status().isNotFound());
+    }
+
+    @Test
+    void haiCanBoXuLyCungLuc_nguoiSauNhan409() throws Exception {
+        UUID id = taoTaiKhoanCongDan("079199200015", "Người K", "PENDING", Instant.now());
+        CompletableFuture<Integer> nguoiSau = new TransactionTemplate(quanLyGiaoDich).execute(giaoDich -> {
+            jdbc.update("UPDATE NGUOI_DUNG SET TRANG_THAI = 'ACTIVE' WHERE ID = ?", id);
+            CompletableFuture<Integer> yeuCau = CompletableFuture.supplyAsync(() -> {
+                try {
+                    return guiXetDuyet(id, "{\"decision\":\"REJECT\",\"note\":\"Trễ\"}").andReturn().getResponse().getStatus();
+                } catch (Exception e) {
+                    throw new CompletionException(e);
+                }
+            });
+            // Người sau đã đọc thấy PENDING và đang chờ khóa dòng thì người trước mới commit.
+            await().until(() -> jdbc.queryForObject("SELECT count(*) FROM pg_locks WHERE NOT granted", Integer.class) > 0);
+            return yeuCau;
+        });
+        assertThat(nguoiSau.get(10, TimeUnit.SECONDS)).isEqualTo(409);
+        assertThat(jdbc.queryForObject("SELECT TRANG_THAI FROM NGUOI_DUNG WHERE ID = ?", String.class, id))
+                .isEqualTo("ACTIVE");
     }
 
     @Test
@@ -306,6 +336,13 @@ class TaiKhoanCongDanApiTest {
         themDuLieuDanCuKhop("079199200014", "Nguyễn Thị Hoa", "0912345678");
         UUID maKhacDau = taoTaiKhoanCongDan("079199200014", "Nguyễn Thị Hoà", "PENDING", Instant.now());
         assertThat(layJson("/api/tai-khoan-cong-dan/{id}", maKhacDau).get("basicInfoMatched").asBoolean()).isFalse();
+    }
+
+    @Test
+    void chiTiet_dauCachKhongNgat_vanKhop() throws Exception {
+        themDuLieuDanCuKhop("079199200016", "Nguyễn Văn Khánh", "0912345678");
+        UUID id = taoTaiKhoanCongDan("079199200016", "Nguyễn\u00a0Văn Khánh", "PENDING", Instant.now());
+        assertThat(layJson("/api/tai-khoan-cong-dan/{id}", id).get("basicInfoMatched").asBoolean()).isTrue();
     }
 
     @Test

@@ -59,7 +59,7 @@ public class TaiKhoanCongDanController {
         if (!"APPROVE".equals(quyetDinh) && !"REJECT".equals(quyetDinh)) {
             loiTruong.put("decision", messages.getMessage("MSG-E008", new Object[] {"quyết định"}, Params.VI));
         }
-        String lyDo = ghiChu == null ? "" : ghiChu.trim();
+        String lyDo = ghiChu == null ? "" : ghiChu.strip();
         if ("REJECT".equals(quyetDinh) && lyDo.isEmpty()) {
             loiTruong.put("note", messages.getMessage("MSG-E001", new Object[] {"Lý do từ chối"}, Params.VI));
         } else if (lyDo.length() > 500) {
@@ -68,6 +68,6 @@ public class TaiKhoanCongDanController {
         if (!loiTruong.isEmpty()) {
             throw ApiException.duLieuKhongHopLe(loiTruong);
         }
-        return taiKhoanCongDanService.xetDuyet(maTaiKhoan, quyetDinh, ghiChu);
+        return taiKhoanCongDanService.xetDuyet(maTaiKhoan, quyetDinh, lyDo.isEmpty() ? null : lyDo);
     }
 }

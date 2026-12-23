@@ -124,7 +124,7 @@ public class TaiKhoanCongDanService {
         thamSo.put("trangThaiMoi", (pheDuyet ? NguoiDungStatus.ACTIVE : NguoiDungStatus.REJECTED).name());
         thamSo.put("maNguoiDuyet", nguoiDuyet);
         thamSo.put("thoiDiem", Timestamp.from(Instant.now()));
-        thamSo.put("ghiChu", ghiChu == null || ghiChu.isBlank() ? null : ghiChu.trim());
+        thamSo.put("ghiChu", ghiChu);
         thamSo.put("id", id);
         // Điều kiện PENDING chặn hai cán bộ xử lý cùng lúc.
         int soDongCapNhat = jdbc.update("""
