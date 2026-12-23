@@ -42,22 +42,22 @@ public class JwtService {
         this.decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(props.issuer()));
     }
 
-    public IssuedToken issue(NguoiDung user) {
+    public IssuedToken phatHanh(NguoiDung nguoiDung) {
         Instant now = Instant.now();
         Instant expiresAt = now.plus(Duration.ofMinutes(props.ttlMinutes()));
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer(props.issuer()).issuedAt(now).expiresAt(expiresAt)
-                .subject(user.getMaNguoiDung().toString())
-                .claim(CLAIM_USERNAME, user.getTenDangNhap())
-                .claim(CLAIM_ROLE, user.getVaiTro().name())
-                .claim(CLAIM_NAME, user.getHoTen())
+                .subject(nguoiDung.getMaNguoiDung().toString())
+                .claim(CLAIM_USERNAME, nguoiDung.getTenDangNhap())
+                .claim(CLAIM_ROLE, nguoiDung.getVaiTro().name())
+                .claim(CLAIM_NAME, nguoiDung.getHoTen())
                 .build();
         String token = encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
                 .getTokenValue();
         return new IssuedToken(token, expiresAt);
     }
 
-    public JwtDecoder decoder() { return decoder; }
+    public JwtDecoder layBoGiaiMa() { return decoder; }
 
     public record IssuedToken(String value, Instant expiresAt) {}
 }

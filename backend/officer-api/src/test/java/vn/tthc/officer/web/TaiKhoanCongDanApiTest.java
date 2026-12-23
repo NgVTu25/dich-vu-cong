@@ -73,7 +73,7 @@ class TaiKhoanCongDanApiTest {
     }
 
     String layTokenCongDan() {
-        return "Bearer " + jwt.issue(nguoiDungRepository.findByTenDangNhap("001090000001").orElseThrow()).value();
+        return "Bearer " + jwt.phatHanh(nguoiDungRepository.findByTenDangNhap("001090000001").orElseThrow()).value();
     }
 
     UUID taoTaiKhoanCongDan(String soCccd, String hoTen, String trangThai, Instant ngayTao) {

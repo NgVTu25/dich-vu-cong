@@ -18,24 +18,24 @@ import vn.tthc.citizen.security.XacThucService;
 @RequestMapping("/api/auth")
 public class XacThucController {
 
-    private final XacThucService authService;
+    private final XacThucService xacThucService;
 
-    public XacThucController(XacThucService authService) { this.authService = authService; }
+    public XacThucController(XacThucService xacThucService) { this.xacThucService = xacThucService; }
 
     @PostMapping("/login")
-    public LoginResponse login(@RequestBody LoginRequest req) {
-        XacThucService.LoginResult r = authService.login(req.username(), req.password(), Set.of(VaiTro.CITIZEN));
+    public LoginResponse dangNhap(@RequestBody LoginRequest req) {
+        XacThucService.LoginResult r = xacThucService.dangNhap(req.username(), req.password(), Set.of(VaiTro.CITIZEN));
         return new LoginResponse(r.token().value(), r.token().expiresAt().toString(), r.user());
     }
 
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
-    public NguoiDungInfo register(@RequestBody RegisterRequest req) {
-        return authService.registerCitizen(req);
+    public NguoiDungInfo dangKy(@RequestBody RegisterRequest req) {
+        return xacThucService.dangKy(req);
     }
 
     @GetMapping("/me")
-    public NguoiDungInfo me() { return authService.me(); }
+    public NguoiDungInfo layThongTinCaNhan() { return xacThucService.layThongTinCaNhan(); }
 
     public record LoginRequest(String username, String password) {}
     public record LoginResponse(String accessToken, String expiresAt, NguoiDungInfo user) {}
@@ -44,14 +44,14 @@ public class XacThucController {
                                   Integer provinceCode, String provinceName, Integer wardCode, String wardName,
                                   String addressDetail) {
         public RegisterRequest {
-            fullName = trim(fullName);
-            citizenId = trim(citizenId);
-            phone = trim(phone);
+            fullName = catKhoangTrang(fullName);
+            citizenId = catKhoangTrang(citizenId);
+            phone = catKhoangTrang(phone);
             email = email == null ? null : email.trim().toLowerCase(Locale.ROOT);
-            provinceName = trim(provinceName);
-            wardName = trim(wardName);
-            addressDetail = trim(addressDetail);
+            provinceName = catKhoangTrang(provinceName);
+            wardName = catKhoangTrang(wardName);
+            addressDetail = catKhoangTrang(addressDetail);
         }
-        private static String trim(String s) { return s == null ? null : s.trim(); }
+        private static String catKhoangTrang(String s) { return s == null ? null : s.trim(); }
     }
 }
