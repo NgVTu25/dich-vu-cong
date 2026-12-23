@@ -10,15 +10,15 @@ export const ACCOUNT_STATUS_LABEL: Record<AccountStatus, string> = {
 
 export function listAccounts(status: AccountStatus, page: number) {
   const params = new URLSearchParams({ status, page: String(page) });
-  return api<PageResult<AccountRow>>(`/api/citizen-accounts?${params}`);
+  return api<PageResult<AccountRow>>(`/api/tai-khoan-cong-dan?${params}`);
 }
 
 export function getAccount(id: string) {
-  return api<AccountDetail>(`/api/citizen-accounts/${encodeURIComponent(id)}`);
+  return api<AccountDetail>(`/api/tai-khoan-cong-dan/${encodeURIComponent(id)}`);
 }
 
 export function reviewAccount(id: string, decision: "APPROVE" | "REJECT", note?: string) {
-  return api<AccountDetail>(`/api/citizen-accounts/${encodeURIComponent(id)}/review`, {
+  return api<AccountDetail>(`/api/tai-khoan-cong-dan/${encodeURIComponent(id)}/review`, {
     method: "POST",
     body: JSON.stringify({ decision, note }),
   });
