@@ -47,33 +47,33 @@ public class TaiKhoanCongDanController {
     }
 
     @GetMapping("/{id}")
-    public AccountDetail get(@PathVariable String id) {
-        return taiKhoanCongDanService.get(Params.uuid(id, "tài khoản"));
+    public AccountDetail layChiTiet(@PathVariable String id) {
+        return taiKhoanCongDanService.layChiTiet(Params.layThamSoUuid(id, "tài khoản"));
     }
 
     @PostMapping("/auto-reject-mismatch")
-    public AutoRejectAccountsResponse autoRejectMismatch() {
-        return taiKhoanCongDanService.autoRejectMismatch();
+    public AutoRejectAccountsResponse tuDongTuChoiKhongKhop() {
+        return taiKhoanCongDanService.tuDongTuChoiKhongKhop();
     }
 
     @PostMapping("/{id}/review")
-    public AccountDetail review(@PathVariable String id, @RequestBody(required = false) ReviewRequest body) {
-        var uuid = Params.uuid(id, "tài khoản");
-        String decision = body == null ? null : body.decision();
-        String note = body == null ? null : body.note();
-        Map<String, String> fields = new LinkedHashMap<>();
-        if (!"APPROVE".equals(decision) && !"REJECT".equals(decision)) {
-            fields.put("decision", messages.getMessage("MSG-E008", new Object[] {"quyết định"}, Params.VI));
+    public AccountDetail xetDuyet(@PathVariable String id, @RequestBody(required = false) ReviewRequest yeuCau) {
+        var maTaiKhoan = Params.layThamSoUuid(id, "tài khoản");
+        String quyetDinh = yeuCau == null ? null : yeuCau.decision();
+        String ghiChu = yeuCau == null ? null : yeuCau.note();
+        Map<String, String> loiTruong = new LinkedHashMap<>();
+        if (!"APPROVE".equals(quyetDinh) && !"REJECT".equals(quyetDinh)) {
+            loiTruong.put("decision", messages.getMessage("MSG-E008", new Object[] {"quyết định"}, Params.VI));
         }
-        String trimmed = note == null ? "" : note.trim();
-        if ("REJECT".equals(decision) && trimmed.isEmpty()) {
-            fields.put("note", messages.getMessage("MSG-E001", new Object[] {"Lý do từ chối"}, Params.VI));
-        } else if (trimmed.length() > 500) {
-            fields.put("note", messages.getMessage("MSG-E007", new Object[] {"Lý do", 500}, Params.VI));
+        String lyDo = ghiChu == null ? "" : ghiChu.trim();
+        if ("REJECT".equals(quyetDinh) && lyDo.isEmpty()) {
+            loiTruong.put("note", messages.getMessage("MSG-E001", new Object[] {"Lý do từ chối"}, Params.VI));
+        } else if (lyDo.length() > 500) {
+            loiTruong.put("note", messages.getMessage("MSG-E007", new Object[] {"Lý do", 500}, Params.VI));
         }
-        if (!fields.isEmpty()) {
-            throw ApiException.duLieuKhongHopLe(fields);
+        if (!loiTruong.isEmpty()) {
+            throw ApiException.duLieuKhongHopLe(loiTruong);
         }
-        return taiKhoanCongDanService.review(uuid, decision, note);
+        return taiKhoanCongDanService.xetDuyet(maTaiKhoan, quyetDinh, ghiChu);
     }
 }

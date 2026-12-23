@@ -8,24 +8,24 @@ import org.springframework.stereotype.Component;
 @Component
 public class KiemTraThongTinCoBan {
 
-    public record KetQuaKiemTraCoBan(boolean matched, List<String> mismatches) {}
+    public record KetQuaKiemTraCoBan(boolean khop, List<String> truongLech) {}
 
-    public KetQuaKiemTraCoBan kiemTraTaiKhoan(String citizenId, String fullName, String phone,
-                                              String registryCitizenId, String registryFullName,
-                                              String registryPhone) {
-        if (GiaTriDanCu.isEmpty(citizenId)) {
+    public KetQuaKiemTraCoBan kiemTraTaiKhoan(String soCccd, String hoTen, String soDienThoai,
+                                              String soCccdDanCu, String hoTenDanCu,
+                                              String soDienThoaiDanCu) {
+        if (GiaTriDanCu.laRong(soCccd)) {
             return new KetQuaKiemTraCoBan(false, List.of("Số CCCD (chưa nhập)"));
         }
-        if (registryCitizenId == null) {
+        if (soCccdDanCu == null) {
             return new KetQuaKiemTraCoBan(false, List.of("Số CCCD (không tồn tại trong dữ liệu dân cư)"));
         }
-        List<String> mismatches = new ArrayList<>();
-        if (!GiaTriDanCu.same("TEXT", fullName, registryFullName)) {
-            mismatches.add("Họ và tên");
+        List<String> truongLech = new ArrayList<>();
+        if (!GiaTriDanCu.giongNhau("TEXT", hoTen, hoTenDanCu)) {
+            truongLech.add("Họ và tên");
         }
-        if (!GiaTriDanCu.same("CODE", phone, registryPhone)) {
-            mismatches.add("Số điện thoại");
+        if (!GiaTriDanCu.giongNhau("CODE", soDienThoai, soDienThoaiDanCu)) {
+            truongLech.add("Số điện thoại");
         }
-        return new KetQuaKiemTraCoBan(mismatches.isEmpty(), mismatches);
+        return new KetQuaKiemTraCoBan(truongLech.isEmpty(), truongLech);
     }
 }

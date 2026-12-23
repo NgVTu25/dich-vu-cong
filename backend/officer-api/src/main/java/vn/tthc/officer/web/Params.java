@@ -13,11 +13,11 @@ public final class Params {
 
     private Params() {}
 
-    public static UUID uuid(String id, String what) {
+    public static UUID layThamSoUuid(String giaTriTho, String tenDoiTuong) {
         try {
-            return UUID.fromString(id);
+            return UUID.fromString(giaTriTho);
         } catch (IllegalArgumentException | NullPointerException e) {
-            throw ApiException.tao(HttpStatus.NOT_FOUND, "MSG-E010", what);
+            throw ApiException.tao(HttpStatus.NOT_FOUND, "MSG-E010", tenDoiTuong);
         }
     }
 
