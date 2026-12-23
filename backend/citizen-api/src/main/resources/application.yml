@@ -21,6 +21,9 @@ spring:
 logging:
   pattern:
     correlation: "[%X{traceId:-}] "
+  level:
+    # Logger này ghi nguyên giá trị trùng (số CCCD, email) khi vi phạm unique; ApiExceptionHandler đã tự log lỗi CSDL.
+    org.hibernate.orm.jdbc.error: "OFF"
 
 management:
   endpoints:
