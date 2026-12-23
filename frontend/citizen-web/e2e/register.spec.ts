@@ -100,7 +100,7 @@ test("UT-S05 bỏ trống toàn bộ: lỗi từng ô, không gọi API, focus �
   expect(posted).toHaveLength(0);
 });
 
-const PASSWORD = "Mật khẩu phải từ 8 đến 72 ký tự, gồm chữ hoa, chữ thường và chữ số.";
+const PASSWORD = "Mật khẩu phải từ 8 đến 72 ký tự, gồm chữ hoa, chữ thường và chữ số, không dùng chữ có dấu.";
 const invalid: [string, Record<string, string>, Record<string, string>][] = [
   ["họ tên 151 ký tự", { fullName: "a".repeat(151) }, { fullName: "Họ và tên không được vượt quá 150 ký tự." }],
   ["CCCD 11 số", { citizenId: "1".repeat(11) }, { citizenId: "Số CCCD không đúng định dạng." }],
@@ -115,6 +115,7 @@ const invalid: [string, Record<string, string>, Record<string, string>][] = [
   ["mật khẩu thiếu chữ hoa", { password: "matkhau1" }, { password: PASSWORD }],
   ["mật khẩu thiếu chữ thường", { password: "MATKHAU1" }, { password: PASSWORD }],
   ["mật khẩu thiếu chữ số", { password: "Matkhauu" }, { password: PASSWORD }],
+  ["mật khẩu có dấu", { password: "Mậtkhẩu1" }, { password: PASSWORD }],
   ["địa chỉ 256 ký tự", { addressDetail: "a".repeat(256) }, { addressDetail: "Địa chỉ chi tiết không được vượt quá 255 ký tự." }],
   ["UT-S06 xác nhận mật khẩu khác", { confirmPassword: "Matkhau2" }, { confirmPassword: MISMATCH }],
   ["thiếu họ tên và xác nhận mật khẩu khác", { fullName: "", confirmPassword: "Matkhau2" },

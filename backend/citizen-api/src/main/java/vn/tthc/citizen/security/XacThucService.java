@@ -1,7 +1,7 @@
 /* Đăng nhập, đăng ký tài khoản công dân và lấy thông tin người dùng hiện tại. */
 package vn.tthc.citizen.security;
 
-import java.nio.charset.StandardCharsets;
+import java.sql.SQLException;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -31,12 +31,12 @@ public class XacThucService {
     private static final Pattern DINH_DANG_CCCD = Pattern.compile("^[0-9]{12}$");
     private static final Pattern DINH_DANG_SO_DIEN_THOAI = Pattern.compile("^0[0-9]{9}$");
     private static final Pattern DINH_DANG_EMAIL = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
-    private static final Pattern DINH_DANG_MAT_KHAU = Pattern.compile("^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9]).{8,}$");
+    // Chỉ nhận ASCII (không dấu) nên 72 ký tự cũng là 72 byte, giới hạn của BCrypt.
+    private static final Pattern DINH_DANG_MAT_KHAU = Pattern.compile("^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])[ -~]{8,72}$");
     private static final int HO_TEN_TOI_DA = 150;
     private static final int EMAIL_TOI_DA = 150;
     private static final int TEN_TINH_XA_TOI_DA = 100;
     private static final int DIA_CHI_TOI_DA = 255;
-    private static final int MAT_KHAU_TOI_DA_BYTE = 72; // giới hạn của BCrypt
 
     private final NguoiDungRepository nguoiDungRepository;
     private final PasswordEncoder passwordEncoder;
@@ -93,7 +93,11 @@ public class XacThucService {
         try {
             nguoiDungRepository.saveAndFlush(nguoiDung);
         } catch (DataIntegrityViolationException e) {
-            throw taoLoiTrungTaiKhoan(req.citizenId());
+            // 23505 = trùng khóa; lỗi dữ liệu khác để ApiExceptionHandler ghi log và trả 500.
+            if (e.getMostSpecificCause() instanceof SQLException loiSql && "23505".equals(loiSql.getSQLState())) {
+                throw taoLoiTrungTaiKhoan(req.citizenId());
+            }
+            throw e;
         }
         log.info("register.success userId={}", nguoiDung.getMaNguoiDung());
         return NguoiDungInfo.tuNguoiDung(nguoiDung);
@@ -125,8 +129,7 @@ public class XacThucService {
         if (kiemTraBatBuoc(f, "email", r.email()) && kiemTraDoDai(f, "email", r.email(), EMAIL_TOI_DA)) {
             kiemTraDinhDang(f, "email", r.email(), DINH_DANG_EMAIL);
         }
-        if (kiemTraBatBuoc(f, "password", r.password()) && (!DINH_DANG_MAT_KHAU.matcher(r.password()).matches()
-                || r.password().getBytes(StandardCharsets.UTF_8).length > MAT_KHAU_TOI_DA_BYTE)) {
+        if (kiemTraBatBuoc(f, "password", r.password()) && !DINH_DANG_MAT_KHAU.matcher(r.password()).matches()) {
             themLoi(f, "password", "MSG-E003");
         }
         kiemTraDiaDanh(f, "provinceCode", r.provinceCode(), r.provinceName());
