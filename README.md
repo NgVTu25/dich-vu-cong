@@ -1,6 +1,6 @@
 # Hệ thống thủ tục hành chính
 
-Dự án học tập: cổng dịch vụ công gồm 2 phân hệ (người dân, cán bộ) cho 3 thủ tục: đăng ký tạm trú, đăng ký thường trú, cấp giấy phép lái xe.
+Dự án học tập: cổng dịch vụ công gồm 2 phân hệ (người dân, cán bộ) cho 3 thủ tục: đăng ký tạm trú, khai báo tạm vắng, cấp đổi/cấp lại giấy phép lái xe.
 
 > **Trạng thái hiện tại:**
 > - Người dân: đăng ký, đăng nhập.
