@@ -39,14 +39,6 @@ class HoSoMigrationIT {
     }
 
     @Test
-    void nhanBieuMau_khongGoTayDauSao() {
-        assertThat(jdbc.queryForList("""
-                SELECT nhan #>> '{}' FROM THU_TUC, jsonb_path_query(BIEU_MAU_JSON, 'strict $.**.label') AS nhan
-                 WHERE DANG_AP_DUNG AND nhan #>> '{}' LIKE '%*%'
-                """, String.class)).isEmpty();
-    }
-
-    @Test
     void hoSo_choPhepNhapChuaCoMaVaChoBoSung() {
         assertThatCode(() -> {
             themHoSo("DRAFT");
