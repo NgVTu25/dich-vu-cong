@@ -8,31 +8,31 @@ public final class GiaTriDanCu {
 
     private GiaTriDanCu() {}
 
-    public static boolean isEmpty(String value) {
-        return value == null || value.isBlank();
+    public static boolean laRong(String giaTri) {
+        return giaTri == null || giaTri.isBlank();
     }
 
-    public static boolean same(String type, String a, String b) {
-        String x = normalize(type, a);
-        String y = normalize(type, b);
+    public static boolean giongNhau(String kieu, String a, String b) {
+        String x = chuanHoa(kieu, a);
+        String y = chuanHoa(kieu, b);
         return x != null && x.equals(y);
     }
 
-    public static String normalize(String type, String value) {
-        if (isEmpty(value)) {
+    public static String chuanHoa(String kieu, String giaTri) {
+        if (laRong(giaTri)) {
             return null;
         }
-        return switch (type) {
-            case "TEXT" -> text(value);
-            case "ADDRESS_TEXT" -> text(value).replaceAll("[,.;-]", " ").replaceAll("\\s+", " ").trim();
-            default -> value.trim();
+        return switch (kieu) {
+            case "TEXT" -> chuanHoaChuoi(giaTri);
+            case "ADDRESS_TEXT" -> chuanHoaChuoi(giaTri).replaceAll("[,.;-]", " ").replaceAll("\\s+", " ").trim();
+            default -> giaTri.trim();
         };
     }
 
-    private static String text(String s) {
+    private static String chuanHoaChuoi(String chuoi) {
         // Đưa dấu thanh về cuối tiếng để hai kiểu đặt dấu (Hoà/Hòa, Thuý/Thúy) so khớp như nhau.
-        String toneLast = Normalizer.normalize(s, Normalizer.Form.NFD)
+        String dauOCuoi = Normalizer.normalize(chuoi, Normalizer.Form.NFD)
                 .replaceAll("([\\u0300\\u0301\\u0303\\u0309\\u0323])([\\p{L}\\p{M}]+)", "$2$1");
-        return Normalizer.normalize(toneLast, Normalizer.Form.NFC).trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+        return Normalizer.normalize(dauOCuoi, Normalizer.Form.NFC).replaceAll("(?U)\\s+", " ").trim().toLowerCase(Locale.ROOT);
     }
 }

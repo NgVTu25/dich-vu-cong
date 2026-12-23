@@ -70,7 +70,7 @@ class LuuTruS3ServiceIT {
         LuuTruS3Exception last = null;
         for (int i = 0; i < 20; i++) {
             try {
-                storage.ensureBucket();
+                storage.damBaoBucketTonTai();
                 return;
             } catch (LuuTruS3Exception e) {
                 last = e;
@@ -85,11 +85,11 @@ class LuuTruS3ServiceIT {
         byte[] content = "%PDF-1.4 noi dung mau".getBytes(StandardCharsets.UTF_8);
         String key = "applications/x/y.pdf";
 
-        storage.put(key, content, "application/pdf");
-        assertThat(storage.get(key)).isEqualTo(content);
-        storage.delete(key);
-        assertThatThrownBy(() -> storage.get(key)).isInstanceOf(LuuTruS3Exception.class);
-        storage.delete(key);
+        storage.ghi(key, content, "application/pdf");
+        assertThat(storage.doc(key)).isEqualTo(content);
+        storage.xoa(key);
+        assertThatThrownBy(() -> storage.doc(key)).isInstanceOf(LuuTruS3Exception.class);
+        storage.xoa(key);
     }
 
     @Test
@@ -98,18 +98,18 @@ class LuuTruS3ServiceIT {
         byte[] first = "ban dau".getBytes(StandardCharsets.UTF_8);
         byte[] second = "ban cap nhat moi nhat".getBytes(StandardCharsets.UTF_8);
 
-        storage.put(key, first, "application/pdf");
-        storage.put(key, second, "application/pdf");
-        assertThat(storage.get(key)).isEqualTo(second);
-        storage.delete(key);
+        storage.ghi(key, first, "application/pdf");
+        storage.ghi(key, second, "application/pdf");
+        assertThat(storage.doc(key)).isEqualTo(second);
+        storage.xoa(key);
     }
 
     @Test
     void put_and_get_empty_file_zero_bytes() {
         String key = "applications/empty/zero.bin";
-        storage.put(key, new byte[0], "application/octet-stream");
-        assertThat(storage.get(key)).isEmpty();
-        storage.delete(key);
+        storage.ghi(key, new byte[0], "application/octet-stream");
+        assertThat(storage.doc(key)).isEmpty();
+        storage.xoa(key);
     }
 
     @Test
@@ -117,14 +117,14 @@ class LuuTruS3ServiceIT {
         String key = "applications/2026/hồ-sơ-01/to khai dinh kem.pdf";
         byte[] content = "noi dung tieng viet".getBytes(StandardCharsets.UTF_8);
 
-        storage.put(key, content, "application/pdf");
-        assertThat(storage.get(key)).isEqualTo(content);
-        storage.delete(key);
-        assertThatThrownBy(() -> storage.get(key)).isInstanceOf(LuuTruS3Exception.class);
+        storage.ghi(key, content, "application/pdf");
+        assertThat(storage.doc(key)).isEqualTo(content);
+        storage.xoa(key);
+        assertThatThrownBy(() -> storage.doc(key)).isInstanceOf(LuuTruS3Exception.class);
     }
 
     @Test
-    void ensureBucket_is_idempotent_and_thread_safe() throws Exception {
+    void damBaoBucketTonTai_is_idempotent_and_thread_safe() throws Exception {
         LuuTruS3Service fresh = newService(endpoint, cfg.secretKey());
         int threads = 4;
         ExecutorService pool = Executors.newFixedThreadPool(threads);
@@ -134,8 +134,8 @@ class LuuTruS3ServiceIT {
             for (int i = 0; i < threads; i++) {
                 futures.add(pool.submit(() -> {
                     startGate.await();
-                    fresh.ensureBucket();
-                    fresh.ensureBucket();
+                    fresh.damBaoBucketTonTai();
+                    fresh.damBaoBucketTonTai();
                     return null;
                 }));
             }
@@ -153,19 +153,19 @@ class LuuTruS3ServiceIT {
         LuuTruS3Service badCreds = newService(endpoint, "wrong-secret");
         byte[] payload = "data".getBytes(StandardCharsets.UTF_8);
 
-        assertThatThrownBy(() -> badCreds.put("applications/err/a.pdf", payload, "application/pdf"))
+        assertThatThrownBy(() -> badCreds.ghi("applications/err/a.pdf", payload, "application/pdf"))
                 .isInstanceOf(LuuTruS3Exception.class);
-        assertThatThrownBy(() -> badCreds.get("applications/err/a.pdf"))
+        assertThatThrownBy(() -> badCreds.doc("applications/err/a.pdf"))
                 .isInstanceOf(LuuTruS3Exception.class);
-        assertThatThrownBy(() -> badCreds.delete("applications/err/a.pdf"))
+        assertThatThrownBy(() -> badCreds.xoa("applications/err/a.pdf"))
                 .isInstanceOf(LuuTruS3Exception.class);
 
         LuuTruS3Service unreachable = newService("http://localhost:1", cfg.secretKey());
-        assertThatThrownBy(() -> unreachable.put("applications/err/a.pdf", payload, "application/pdf"))
+        assertThatThrownBy(() -> unreachable.ghi("applications/err/a.pdf", payload, "application/pdf"))
                 .isInstanceOf(LuuTruS3Exception.class);
-        assertThatThrownBy(() -> unreachable.get("applications/err/a.pdf"))
+        assertThatThrownBy(() -> unreachable.doc("applications/err/a.pdf"))
                 .isInstanceOf(LuuTruS3Exception.class);
-        assertThatThrownBy(() -> unreachable.delete("applications/err/a.pdf"))
+        assertThatThrownBy(() -> unreachable.xoa("applications/err/a.pdf"))
                 .isInstanceOf(LuuTruS3Exception.class);
     }
 }

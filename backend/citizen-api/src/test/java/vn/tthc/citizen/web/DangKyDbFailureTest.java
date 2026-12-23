@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.sql.SQLException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -49,7 +50,8 @@ class DangKyDbFailureTest {
     void UT_020_uniqueViolationOnInsert_returns409() throws Exception {
         when(users.existsBySoCanCuocCongDanOrTenDangNhapOrEmailIgnoreCase(anyString(), anyString(), anyString()))
                 .thenReturn(false);
-        when(users.saveAndFlush(any(NguoiDung.class))).thenThrow(new DataIntegrityViolationException("UX_NGUOI_DUNG_SO_CCCD"));
+        when(users.saveAndFlush(any(NguoiDung.class))).thenThrow(new DataIntegrityViolationException(
+                "UX_NGUOI_DUNG_SO_CCCD", new SQLException("duplicate key", "23505")));
         register().andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("MSG-E005"));
     }
 

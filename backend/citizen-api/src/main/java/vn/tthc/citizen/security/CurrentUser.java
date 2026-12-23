@@ -7,7 +7,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 
 public final class CurrentUser {
     private CurrentUser() {}
-    public static UUID id() {
+    public static UUID layMaNguoiDung() {
         if (SecurityContextHolder.getContext().getAuthentication() instanceof JwtAuthenticationToken jwt) {
             return UUID.fromString(jwt.getToken().getSubject());
         }

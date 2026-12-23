@@ -16,6 +16,7 @@ public class NguoiDung {
     @Column(name = "EMAIL") private String email;
     @Column(name = "SO_DIEN_THOAI") private String soDienThoai;
     @Column(name = "DON_VI") private String donVi;
+    @Enumerated(EnumType.STRING) @Column(name = "TRANG_THAI") private NguoiDungStatus trangThai;
 
     public UUID getMaNguoiDung() { return maNguoiDung; }
     public String getTenDangNhap() { return tenDangNhap; }
@@ -25,4 +26,5 @@ public class NguoiDung {
     public String getEmail() { return email; }
     public String getSoDienThoai() { return soDienThoai; }
     public String getDonVi() { return donVi; }
+    public NguoiDungStatus getTrangThai() { return trangThai; }
 }
