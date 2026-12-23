@@ -1,0 +1,132 @@
+/* DD-API-CIT-014, DD-API-CIT-015 – danh mục và chi tiết thủ tục trên PostgreSQL thật (UT-155..UT-161). */
+package vn.tthc.citizen.web;
+
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.notNullValue;
+import static org.hamcrest.Matchers.nullValue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.annotation.Transactional;
+import vn.tthc.citizen.config.TthcProperties;
+import vn.tthc.citizen.repo.NguoiDungRepository;
+import vn.tthc.citizen.security.JwtService;
+import vn.tthc.citizen.test.PostgresTestcontainer;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(PostgresTestcontainer.class)
+@ActiveProfiles("test")
+class ThuTucApiTest {
+
+    @Autowired MockMvc mvc;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired TthcProperties props;
+    @Autowired NguoiDungRepository users;
+
+    ResultActions danhSach() throws Exception { return mvc.perform(get("/api/thu-tuc")); }
+
+    ResultActions chiTiet(String maThuTuc) throws Exception { return mvc.perform(get("/api/thu-tuc/{maThuTuc}", maThuTuc)); }
+
+    @Test
+    void UT_155_list_withoutToken_returnsActiveProceduresOnly_withoutForm() throws Exception {
+        danhSach()
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].maThuTuc", contains("GPLX", "TAM_TRU", "TAM_VANG")))
+                .andExpect(jsonPath("$[*].bieuMau").doesNotExist())
+                .andExpect(jsonPath("$[*].canCuPhapLy").doesNotExist())
+                .andExpect(jsonPath("$[*].moTa").doesNotExist());
+    }
+
+    @Test
+    void UT_156_list_returnsGuidanceOfEachProcedure() throws Exception {
+        danhSach()
+                .andExpect(jsonPath("$[0].tenThuTuc").value("Cấp đổi, cấp lại giấy phép lái xe"))
+                .andExpect(jsonPath("$[0].maQuocGia").value("1.002809"))
+                .andExpect(jsonPath("$[0].soNgayXuLy").value(5))
+                .andExpect(jsonPath("$[0].giayToYeuCau", hasSize(4)))
+                .andExpect(jsonPath("$[1].tenThuTuc").value("Đăng ký tạm trú"))
+                .andExpect(jsonPath("$[1].maQuocGia").value("1.004194"))
+                .andExpect(jsonPath("$[1].linhVuc").value("Đăng ký, quản lý cư trú"))
+                .andExpect(jsonPath("$[1].coQuanGiaiQuyet").value("Công an cấp xã nơi đăng ký tạm trú"))
+                .andExpect(jsonPath("$[1].soNgayXuLy").value(3))
+                .andExpect(jsonPath("$[1].giayToYeuCau", hasSize(3)))
+                .andExpect(jsonPath("$[2].maQuocGia", nullValue()))
+                .andExpect(jsonPath("$[2].soNgayXuLy").value(1))
+                .andExpect(jsonPath("$[2].lePhi").value("Miễn lệ phí"))
+                .andExpect(jsonPath("$[2].giayToYeuCau", hasSize(0)));
+    }
+
+    @Test
+    @Transactional
+    void UT_157_list_noActiveProcedure_returnsEmptyArray() throws Exception {
+        jdbc.update("UPDATE THU_TUC SET DANG_AP_DUNG = FALSE");
+        danhSach().andExpect(status().isOk()).andExpect(content().json("[]"));
+    }
+
+    @Test
+    void UT_158_detail_withoutToken_returnsGuidanceAndForm() throws Exception {
+        chiTiet("TAM_TRU")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.maThuTuc").value("TAM_TRU"))
+                .andExpect(jsonPath("$.maQuocGia").value("1.004194"))
+                .andExpect(jsonPath("$.giayToYeuCau[0].maGiayTo").value("CT01"))
+                .andExpect(jsonPath("$.bieuMau.components[0].key").value("panelCoQuanThucHien"))
+                .andExpect(jsonPath("$.canCuPhapLy", notNullValue()))
+                .andExpect(jsonPath("$.moTa", notNullValue()))
+                .andExpect(jsonPath("$.id").doesNotExist())
+                .andExpect(jsonPath("$.phienBan").doesNotExist())
+                .andExpect(jsonPath("$.anhXaDienSan").doesNotExist());
+    }
+
+    @Test
+    void UT_159_detail_returnsDocumentRulesAsStored() throws Exception {
+        chiTiet("GPLX")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.giayToYeuCau[0].maGiayTo").value("ANH_CHAN_DUNG_3X4"))
+                .andExpect(jsonPath("$.giayToYeuCau[0].loaiTep", contains("jpg", "jpeg", "png")))
+                .andExpect(jsonPath("$.giayToYeuCau[0].dungLuongToiDaKb").value(700))
+                .andExpect(jsonPath("$.giayToYeuCau[1].maGiayTo").value("GIAY_PHEP_LAI_XE"))
+                .andExpect(jsonPath("$.giayToYeuCau[1].ghiChu").value("Bắt buộc khi chọn Cấp đổi GPLX"));
+        chiTiet("TAM_VANG")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.maQuocGia", nullValue()))
+                .andExpect(jsonPath("$.giayToYeuCau", hasSize(0)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"KHONG_CO", "THUONG_TRU", "tam_tru"})
+    void UT_160_detail_unknownOrInactive_returns404(String maThuTuc) throws Exception {
+        chiTiet(maThuTuc)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("MSG-E010"))
+                .andExpect(jsonPath("$.message").value("Không tìm thấy thủ tục."));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/thu-tuc", "/api/thu-tuc/TAM_TRU"})
+    void UT_161_tokenIsStillCheckedWhenSent(String duongDan) throws Exception {
+        var khoaKhac = new TthcProperties.Jwt("another-secret-0123456789-abcdefghij", props.jwt().issuer(), 60);
+        mvc.perform(get(duongDan).header("Authorization", bearer(props.jwt()))).andExpect(status().isOk());
+        mvc.perform(get(duongDan).header("Authorization", bearer(khoaKhac))).andExpect(status().isUnauthorized());
+    }
+
+    private String bearer(TthcProperties.Jwt cauHinh) {
+        return "Bearer " + new JwtService(new TthcProperties(cauHinh, null, null, null))
+                .phatHanh(users.findByTenDangNhap("001090000001").orElseThrow()).value();
+    }
+}
