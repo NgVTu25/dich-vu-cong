@@ -1,4 +1,4 @@
-/* Thanh tiêu đề dùng chung cho phân hệ cán bộ: Trang chủ, Đăng nhập, Đăng xuất. */
+/* Thanh tiêu đề dùng chung cho phân hệ cán bộ: Trang chủ, Hồ sơ, Duyệt tài khoản, Đăng nhập, Đăng xuất. */
 "use client";
 
 import Link from "next/link";
@@ -20,6 +20,7 @@ export function Header() {
           <Link href="/" className="rounded px-2.5 py-1.5 hover:bg-[#0F2342]">Trang chủ</Link>
           {!loading && (user ? (
             <>
+              <Link href="/ho-so" className="rounded px-2.5 py-1.5 hover:bg-[#0F2342]">Hồ sơ</Link>
               <Link href="/tai-khoan" className="rounded px-2.5 py-1.5 hover:bg-[#0F2342]">Duyệt tài khoản</Link>
               <span className="rounded bg-[#0F2342] px-2.5 py-1 text-xs">{user.hoTen}</span>
               <button

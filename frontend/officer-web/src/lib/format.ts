@@ -22,3 +22,13 @@ export function formatDateTime(instant: string | null | undefined): string {
   const parts = Object.fromEntries(VN_PARTS.formatToParts(date).map((p) => [p.type, p.value]));
   return `${parts.day}/${parts.month}/${parts.year} ${parts.hour}:${parts.minute}`;
 }
+
+export function formatSize(bytes: number): string {
+  const [giaTri, donVi] = bytes < 1024 * 1024 ? [bytes / 1024, "KB"] : [bytes / 1024 / 1024, "MB"];
+  return `${giaTri.toLocaleString("vi-VN", { maximumFractionDigits: 1 })} ${donVi}`;
+}
+
+/** Hôm nay theo giờ Việt Nam, dạng yyyy-MM-dd để so sánh với ngày từ API. */
+export function layHomNay(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
+}

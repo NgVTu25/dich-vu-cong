@@ -1,0 +1,122 @@
+/* Thông tin chung, tờ khai chỉ đọc, giấy tờ đính kèm và lịch sử của một hồ sơ (SCR-OFF-002). */
+"use client";
+
+import Link from "next/link";
+import { use, useEffect, useState } from "react";
+import { AnhXemTruoc } from "@/components/AnhXemTruoc";
+import { useRequireAuth } from "@/components/AuthProvider";
+import { BieuMauLazy } from "@/components/BieuMauLazy";
+import { NhanGiayTo } from "@/components/NhanGiayTo";
+import { NhanTrangThai } from "@/components/NhanTrangThai";
+import { Alert } from "@/components/ui";
+import { ApiError } from "@/lib/api";
+import { formatDate, formatDateTime, formatSize } from "@/lib/format";
+import { layHoSo, NHAN_THAO_TAC, NHAN_TRANG_THAI_HO_SO, taiTepVe } from "@/lib/ho-so";
+import { msg } from "@/lib/messages";
+import type { HoSoChiTiet, ThongTinTep } from "@/lib/types";
+
+const layThongBaoLoi = (e: unknown) => (e instanceof ApiError ? e.message : msg("MSG-E999"));
+
+export function ChiTietHoSo({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  const user = useRequireAuth();
+  const [hoSo, setHoSo] = useState<HoSoChiTiet | null>(null);
+  const [loi, setLoi] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!user) return;
+    let daHuy = false;
+    layHoSo(id)
+      .then((ketQua) => !daHuy && setHoSo(ketQua))
+      .catch((e) => !daHuy && setLoi(layThongBaoLoi(e)));
+    return () => {
+      daHuy = true;
+      // Next.js giữ trang đã rời ở dạng ẩn, nên phải tự xóa để lần mở sau tải lại hồ sơ mới nhất.
+      setHoSo(null);
+      setLoi(null);
+    };
+  }, [user, id]);
+
+  const khiTaiVe = (tep: ThongTinTep) => {
+    setLoi(null);
+    taiTepVe(id, tep).catch((e) => setLoi(layThongBaoLoi(e)));
+  };
+
+  const tieuDe = "mb-3 text-base font-bold text-[#16325C]";
+  return (
+    <article className="space-y-5">
+      <Link href="/ho-so" className="inline-block text-sm font-medium text-[#16325C] hover:underline">← Danh sách hồ sơ</Link>
+      {loi && <Alert>{loi}</Alert>}
+      {!hoSo && !loi && <p role="status" className="text-sm text-[#475569]">Đang tải...</p>}
+      {hoSo && (
+        <>
+          <div className="gov-sheet border-t-[3px] border-t-[#16325C] p-5">
+            <h1 className="font-official text-2xl font-bold text-[#172030]">{hoSo.tenThuTuc}</h1>
+            <dl
+              data-testid="application-info"
+              className="mt-4 grid gap-x-6 gap-y-2 border-t border-[#D8E0EA] pt-4 text-sm md:grid-cols-[180px_1fr] [&_dt]:font-semibold [&_dt]:text-[#475569]"
+            >
+              <dt>Mã hồ sơ</dt><dd className="font-mono font-semibold tabular-nums">{hoSo.maHoSo}</dd>
+              <dt>Người nộp</dt><dd className="tabular-nums">{hoSo.hoTenNguoiNop} – CCCD {hoSo.soCccdNguoiNop}</dd>
+              <dt>Trạng thái</dt><dd><NhanTrangThai trangThai={hoSo.trangThai} /></dd>
+              <dt>Ngày nộp</dt><dd className="tabular-nums">{formatDateTime(hoSo.ngayNop)}</dd>
+              <dt>Hạn giải quyết</dt><dd className="tabular-nums">{formatDate(hoSo.hanGiaiQuyet)}</dd>
+              {hoSo.tenCanBoXuLy && <><dt>Cán bộ phụ trách</dt><dd>{hoSo.tenCanBoXuLy}</dd></>}
+              {hoSo.ghiChuCanBo && <><dt>Ghi chú cán bộ</dt><dd className="whitespace-pre-wrap">{hoSo.ghiChuCanBo}</dd></>}
+            </dl>
+          </div>
+
+          <section className="gov-sheet p-5">
+            <h2 className={tieuDe}>Tờ khai</h2>
+            <BieuMauLazy bieuMau={hoSo.bieuMau} duLieuToKhai={hoSo.duLieuToKhai} />
+          </section>
+
+          <section className="gov-sheet p-5 text-sm">
+            <h2 className={tieuDe}>Thành phần hồ sơ</h2>
+            {hoSo.giayToYeuCau.length === 0 && <p className="text-[#475569]">Thủ tục này không yêu cầu giấy tờ đính kèm.</p>}
+            <ul className="divide-y divide-[#D8E0EA]" data-testid="document-list">
+              {hoSo.giayToYeuCau.map((g) => {
+                const danhSachTep = hoSo.tepDinhKem.filter((t) => t.maGiayTo === g.maGiayTo);
+                return (
+                  <li key={g.maGiayTo} className="space-y-2 py-3">
+                    <p className="font-medium">{g.tenGiayTo} <NhanGiayTo giayTo={g} /></p>
+                    {danhSachTep.length === 0 && <p className="text-xs text-[#475569]">Không có tệp</p>}
+                    {danhSachTep.map((t) => (
+                      <div key={t.id} className="space-y-2">
+                        <button type="button" className="font-medium text-[#16325C] hover:underline" onClick={() => khiTaiVe(t)}>
+                          {t.tenTep}
+                        </button>{" "}
+                        <span className="text-xs tabular-nums text-[#475569]">({formatSize(t.dungLuong)})</span>
+                        {t.loaiTep.startsWith("image/") && <div><AnhXemTruoc idHoSo={id} tep={t} /></div>}
+                      </div>
+                    ))}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+
+          <section className="gov-sheet overflow-x-auto p-5">
+            <h2 className={tieuDe}>Lịch sử xử lý</h2>
+            <table className="w-full text-sm [&_td]:py-2 [&_td]:pr-4 [&_th]:py-2 [&_th]:pr-4" data-testid="application-history">
+              <thead className="border-b border-[#D8E0EA] text-left text-xs font-bold uppercase text-[#475569]">
+                <tr><th>Thời gian</th><th>Thao tác</th><th>Người thực hiện</th><th>Trạng thái</th><th>Ghi chú</th></tr>
+              </thead>
+              <tbody className="divide-y divide-[#D8E0EA]">
+                {hoSo.lichSu.map((s, i) => (
+                  <tr key={i}>
+                    <td className="tabular-nums whitespace-nowrap">{formatDateTime(s.ngayTao)}</td>
+                    <td>{NHAN_THAO_TAC[s.thaoTac] ?? s.thaoTac}</td>
+                    <td>{s.tenNguoiThucHien}</td>
+                    <td>{NHAN_TRANG_THAI_HO_SO[s.trangThaiSau]}</td>
+                    <td>{s.ghiChu}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        </>
+      )}
+    </article>
+  );
+}

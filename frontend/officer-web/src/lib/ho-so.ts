@@ -1,0 +1,47 @@
+/* Gọi REST API hồ sơ phía cán bộ (API-OFF-001, 002, 004) và nhãn trạng thái, thao tác. */
+import { api, apiBlob } from "./api";
+import type { HoSoChiTiet, HoSoTomTat, KetQuaTrang, ThongTinTep, TrangThaiHoSo } from "./types";
+
+export const NHAN_TRANG_THAI_HO_SO: Record<TrangThaiHoSo | "DRAFT", string> = {
+  DRAFT: "Nháp",
+  SUBMITTED: "Đã nộp",
+  IN_REVIEW: "Đang xử lý",
+  NEED_SUPPLEMENT: "Cần bổ sung",
+  APPROVED: "Đã duyệt",
+  REJECTED: "Từ chối",
+};
+
+export const NHAN_THAO_TAC: Record<string, string> = {
+  CREATE: "Tạo hồ sơ",
+  SUBMIT: "Nộp hồ sơ",
+  RECEIVE: "Tiếp nhận xử lý",
+  APPROVE: "Phê duyệt",
+  REJECT: "Từ chối",
+  AUTO_REJECT: "Tự động từ chối",
+  REQUEST_SUPPLEMENT: "Yêu cầu bổ sung",
+};
+
+const duongDan = (id: string) => `/api/ho-so/${encodeURIComponent(id)}`;
+
+export function layDanhSachHoSo(trangThai: TrangThaiHoSo | "ALL", trang: number) {
+  const params = new URLSearchParams({ trangThai, trang: String(trang) });
+  return api<KetQuaTrang<HoSoTomTat>>(`/api/ho-so?${params}`);
+}
+
+export function layHoSo(id: string) {
+  return api<HoSoChiTiet>(duongDan(id));
+}
+
+export function layNoiDungTep(id: string, idTep: string) {
+  return apiBlob(`${duongDan(id)}/tep/${encodeURIComponent(idTep)}`);
+}
+
+/** Tải qua Blob vì thẻ <a> thường không gửi được Bearer token. */
+export async function taiTepVe(id: string, tep: ThongTinTep) {
+  const url = URL.createObjectURL(await layNoiDungTep(id, tep.id));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = tep.tenTep;
+  a.click();
+  URL.revokeObjectURL(url);
+}
