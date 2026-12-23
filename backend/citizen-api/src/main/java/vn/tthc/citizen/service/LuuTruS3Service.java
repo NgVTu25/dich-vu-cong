@@ -41,8 +41,8 @@ public class LuuTruS3Service {
                 .build();
     }
 
-    public void put(String key, byte[] content, String contentType) {
-        ensureBucket();
+    public void ghi(String key, byte[] content, String contentType) {
+        damBaoBucketTonTai();
         try {
             s3.putObject(b -> b.bucket(bucket).key(key).contentType(contentType), RequestBody.fromBytes(content));
         } catch (SdkException e) {
@@ -50,7 +50,7 @@ public class LuuTruS3Service {
         }
     }
 
-    public byte[] get(String key) {
+    public byte[] doc(String key) {
         try {
             return s3.getObjectAsBytes(b -> b.bucket(bucket).key(key)).asByteArray();
         } catch (SdkException e) {
@@ -58,7 +58,7 @@ public class LuuTruS3Service {
         }
     }
 
-    public void delete(String key) {
+    public void xoa(String key) {
         try {
             s3.deleteObject(b -> b.bucket(bucket).key(key));
         } catch (SdkException e) {
@@ -66,7 +66,7 @@ public class LuuTruS3Service {
         }
     }
 
-    public void ensureBucket() {
+    public void damBaoBucketTonTai() {
         if (bucketReady) {
             return;
         }

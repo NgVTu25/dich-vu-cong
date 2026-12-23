@@ -19,19 +19,19 @@ public class ApiException extends RuntimeException {
         this.args = args;
     }
 
-    public static ApiException of(HttpStatus status, String code, Object... args) {
+    public static ApiException tao(HttpStatus status, String code, Object... args) {
         return new ApiException(status, code, code, null, args);
     }
 
-    public static ApiException invalidFields(Map<String, String> fields) {
+    public static ApiException duLieuKhongHopLe(Map<String, String> fields) {
         return new ApiException(HttpStatus.BAD_REQUEST, "MSG-E006", "MSG-E006", fields, new Object[0]);
     }
 
-    public static ApiException unauthorized(String msg) { return new ApiException(HttpStatus.UNAUTHORIZED, null, msg, null, new Object[0]); }
-    public static ApiException forbidden(String msg) { return new ApiException(HttpStatus.FORBIDDEN, null, msg, null, new Object[0]); }
+    public static ApiException chuaXacThuc(String msg) { return new ApiException(HttpStatus.UNAUTHORIZED, null, msg, null, new Object[0]); }
+    public static ApiException khongCoQuyen(String msg) { return new ApiException(HttpStatus.FORBIDDEN, null, msg, null, new Object[0]); }
 
-    public HttpStatus getStatus() { return status; }
-    public String getCode() { return code; }
-    public Object[] getArgs() { return args; }
-    public Map<String, String> getFields() { return fields; }
+    public HttpStatus layTrangThai() { return status; }
+    public String layMaLoi() { return code; }
+    public Object[] layThamSo() { return args; }
+    public Map<String, String> layLoiTruong() { return fields; }
 }

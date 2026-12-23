@@ -29,48 +29,48 @@ public class ApiExceptionHandler {
     public ApiExceptionHandler(MessageSource messages) { this.messages = messages; }
 
     @ExceptionHandler(ApiException.class)
-    ResponseEntity<Map<String, Object>> handleApi(ApiException ex) {
-        String message = ex.getCode() == null ? ex.getMessage() : messages.getMessage(ex.getCode(), ex.getArgs(), VI);
-        return body(ex.getStatus(), ex.getCode(), message, ex.getFields());
+    ResponseEntity<Map<String, Object>> xuLyLoiNghiepVu(ApiException ex) {
+        String message = ex.layMaLoi() == null ? ex.getMessage() : messages.getMessage(ex.layMaLoi(), ex.layThamSo(), VI);
+        return taoPhanHoi(ex.layTrangThai(), ex.layMaLoi(), message, ex.layLoiTruong());
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
-    ResponseEntity<Map<String, Object>> handleUnreadable() {
-        return coded(HttpStatus.BAD_REQUEST, "MSG-E006");
+    ResponseEntity<Map<String, Object>> xuLyDuLieuKhongDocDuoc() {
+        return taoPhanHoiTheoMa(HttpStatus.BAD_REQUEST, "MSG-E006");
     }
 
     @ExceptionHandler(LuuTruS3Exception.class)
-    ResponseEntity<Map<String, Object>> handleStorage(LuuTruS3Exception ex) {
+    ResponseEntity<Map<String, Object>> xuLyLoiLuuTru(LuuTruS3Exception ex) {
         log.error("Lỗi kho lưu trữ", ex);
-        return coded(HttpStatus.SERVICE_UNAVAILABLE, "MSG-E999");
+        return taoPhanHoiTheoMa(HttpStatus.SERVICE_UNAVAILABLE, "MSG-E999");
     }
 
     // Timeout là lỗi tạm thời nên trả 503; TransactionTimedOutException không phải DataAccessException.
     @ExceptionHandler({QueryTimeoutException.class, TransactionTimedOutException.class})
-    ResponseEntity<Map<String, Object>> handleTimeout(Exception ex) {
+    ResponseEntity<Map<String, Object>> xuLyTimeoutCsdl(Exception ex) {
         log.error("Timeout CSDL", ex);
-        return coded(HttpStatus.SERVICE_UNAVAILABLE, "MSG-E999");
+        return taoPhanHoiTheoMa(HttpStatus.SERVICE_UNAVAILABLE, "MSG-E999");
     }
 
     @ExceptionHandler(DataAccessException.class)
-    ResponseEntity<Map<String, Object>> handleDataAccess(DataAccessException ex) {
+    ResponseEntity<Map<String, Object>> xuLyLoiCsdl(DataAccessException ex) {
         log.error("Lỗi CSDL", ex);
-        return coded(HttpStatus.INTERNAL_SERVER_ERROR, "MSG-E999");
+        return taoPhanHoiTheoMa(HttpStatus.INTERNAL_SERVER_ERROR, "MSG-E999");
     }
 
     @ExceptionHandler(Exception.class)
-    ResponseEntity<?> handleUnexpected(Exception ex) {
+    ResponseEntity<?> xuLyLoiHeThong(Exception ex) {
         if (ex instanceof ErrorResponse er) return ResponseEntity.status(er.getStatusCode()).body(er.getBody());
         log.error("Lỗi không lường trước", ex);
-        return coded(HttpStatus.INTERNAL_SERVER_ERROR, "MSG-E999");
+        return taoPhanHoiTheoMa(HttpStatus.INTERNAL_SERVER_ERROR, "MSG-E999");
     }
 
-    private ResponseEntity<Map<String, Object>> coded(HttpStatus status, String code) {
-        return body(status, code, messages.getMessage(code, null, VI), null);
+    private ResponseEntity<Map<String, Object>> taoPhanHoiTheoMa(HttpStatus status, String code) {
+        return taoPhanHoi(status, code, messages.getMessage(code, null, VI), null);
     }
 
-    private ResponseEntity<Map<String, Object>> body(HttpStatus status, String code, String message,
-                                                     Map<String, String> fields) {
+    private ResponseEntity<Map<String, Object>> taoPhanHoi(HttpStatus status, String code, String message,
+                                                           Map<String, String> fields) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("status", status.value());
         body.put("error", status.getReasonPhrase());

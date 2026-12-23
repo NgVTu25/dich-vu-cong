@@ -104,15 +104,15 @@ class LuuTruS3ServiceIT {
         String key = "applications/off/sample.pdf";
         seed(key, content, "application/pdf");
 
-        assertThat(storage.get(key)).isEqualTo(content);
-        assertThatThrownBy(() -> storage.get("khong-ton-tai.pdf")).isInstanceOf(LuuTruS3Exception.class);
+        assertThat(storage.doc(key)).isEqualTo(content);
+        assertThatThrownBy(() -> storage.doc("khong-ton-tai.pdf")).isInstanceOf(LuuTruS3Exception.class);
     }
 
     @Test
     void get_empty_object_returns_empty_bytes() {
         String key = "applications/off/empty.bin";
         seed(key, new byte[0], "application/octet-stream");
-        assertThat(storage.get(key)).isEmpty();
+        assertThat(storage.doc(key)).isEmpty();
     }
 
     @Test
@@ -123,7 +123,7 @@ class LuuTruS3ServiceIT {
 
         seed(key, first, "application/pdf");
         seed(key, latest, "application/pdf");
-        assertThat(storage.get(key)).isEqualTo(latest);
+        assertThat(storage.doc(key)).isEqualTo(latest);
     }
 
     @Test
@@ -132,16 +132,16 @@ class LuuTruS3ServiceIT {
         seed(key, "secure".getBytes(StandardCharsets.UTF_8), "application/pdf");
 
         LuuTruS3Service missingBucket = newService(cfg.secretKey(), "khong-ton-tai-" + System.nanoTime());
-        assertThatThrownBy(() -> missingBucket.get(key)).isInstanceOf(LuuTruS3Exception.class);
+        assertThatThrownBy(() -> missingBucket.doc(key)).isInstanceOf(LuuTruS3Exception.class);
 
         LuuTruS3Service badCreds = newService("wrong-secret", cfg.bucket());
-        assertThatThrownBy(() -> badCreds.get(key)).isInstanceOf(LuuTruS3Exception.class);
+        assertThatThrownBy(() -> badCreds.doc(key)).isInstanceOf(LuuTruS3Exception.class);
     }
 
     @Test
     void unreachable_endpoint_throws_LuuTruS3Exception() {
         LuuTruS3Service unreachable = new LuuTruS3Service(new TthcProperties(null, null, null, new TthcProperties.Storage(
                 "http://localhost:1", cfg.region(), cfg.accessKey(), cfg.secretKey(), cfg.bucket())));
-        assertThatThrownBy(() -> unreachable.get("applications/off/a.pdf")).isInstanceOf(LuuTruS3Exception.class);
+        assertThatThrownBy(() -> unreachable.doc("applications/off/a.pdf")).isInstanceOf(LuuTruS3Exception.class);
     }
 }

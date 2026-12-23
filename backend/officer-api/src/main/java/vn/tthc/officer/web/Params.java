@@ -1,15 +1,25 @@
-/** Kiểm tra tham số chung phía cán bộ (phân trang, enum). */
+/** Kiểm tra tham số chung phía cán bộ (UUID, phân trang, enum). */
 package vn.tthc.officer.web;
 
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import org.springframework.context.MessageSource;
+import org.springframework.http.HttpStatus;
 
 public final class Params {
 
     static final Locale VI = Locale.forLanguageTag("vi");
 
     private Params() {}
+
+    public static UUID layThamSoUuid(String giaTriTho, String tenDoiTuong) {
+        try {
+            return UUID.fromString(giaTriTho);
+        } catch (IllegalArgumentException | NullPointerException e) {
+            throw ApiException.tao(HttpStatus.NOT_FOUND, "MSG-E010", tenDoiTuong);
+        }
+    }
 
     public static int layThamSoNguyen(String giaTriTho, int macDinh, int toiThieu, int toiDa, String tenThamSo, String nhan,
                                Map<String, String> loiTruong, MessageSource messages) {

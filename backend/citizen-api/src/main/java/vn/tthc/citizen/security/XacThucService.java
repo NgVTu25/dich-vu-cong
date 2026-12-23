@@ -1,7 +1,7 @@
 /* Đăng nhập, đăng ký tài khoản công dân và lấy thông tin người dùng hiện tại. */
 package vn.tthc.citizen.security;
 
-import java.nio.charset.StandardCharsets;
+import java.sql.SQLException;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -31,89 +31,95 @@ public class XacThucService {
     private static final Pattern DINH_DANG_CCCD = Pattern.compile("^[0-9]{12}$");
     private static final Pattern DINH_DANG_SO_DIEN_THOAI = Pattern.compile("^0[0-9]{9}$");
     private static final Pattern DINH_DANG_EMAIL = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
-    private static final Pattern DINH_DANG_MAT_KHAU = Pattern.compile("^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9]).{8,}$");
+    // Chỉ nhận ASCII (không dấu) nên 72 ký tự cũng là 72 byte, giới hạn của BCrypt.
+    private static final Pattern DINH_DANG_MAT_KHAU = Pattern.compile("^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])[ -~]{8,72}$");
     private static final int HO_TEN_TOI_DA = 150;
     private static final int EMAIL_TOI_DA = 150;
     private static final int TEN_TINH_XA_TOI_DA = 100;
     private static final int DIA_CHI_TOI_DA = 255;
-    private static final int MAT_KHAU_TOI_DA_BYTE = 72; // giới hạn của BCrypt
 
-    private final NguoiDungRepository users;
+    private final NguoiDungRepository nguoiDungRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final MessageSource messages;
 
-    public XacThucService(NguoiDungRepository users, PasswordEncoder passwordEncoder, JwtService jwtService,
+    public XacThucService(NguoiDungRepository nguoiDungRepository, PasswordEncoder passwordEncoder, JwtService jwtService,
                           MessageSource messages) {
-        this.users = users;
+        this.nguoiDungRepository = nguoiDungRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.messages = messages;
     }
 
     @Transactional(readOnly = true)
-    public LoginResult login(String username, String password, Set<VaiTro> allowedRoles) {
-        Map<String, String> fields = new LinkedHashMap<>();
-        if (username == null || username.isBlank()) put(fields, "username", "MSG-E001");
-        if (password == null || password.isBlank()) put(fields, "password", "MSG-E001");
-        if (!fields.isEmpty()) throw ApiException.invalidFields(fields);
+    public LoginResult dangNhap(String tenDangNhap, String matKhau, Set<VaiTro> vaiTroChoPhep) {
+        Map<String, String> loiTruong = new LinkedHashMap<>();
+        if (tenDangNhap == null || tenDangNhap.isBlank()) themLoi(loiTruong, "username", "MSG-E001");
+        if (matKhau == null || matKhau.isBlank()) themLoi(loiTruong, "password", "MSG-E001");
+        if (!loiTruong.isEmpty()) throw ApiException.duLieuKhongHopLe(loiTruong);
 
-        NguoiDung user = users.findByTenDangNhap(username.trim().toLowerCase(Locale.ROOT))
-                .filter(u -> passwordEncoder.matches(password, u.getMatKhauBam()))
-                .orElseThrow(() -> ApiException.unauthorized("Sai tên đăng nhập hoặc mật khẩu"));
-        if (!allowedRoles.contains(user.getVaiTro())) {
-            throw ApiException.forbidden("Tài khoản không có quyền truy cập phân hệ này");
+        NguoiDung nguoiDung = nguoiDungRepository.findByTenDangNhap(tenDangNhap.trim().toLowerCase(Locale.ROOT))
+                .filter(u -> passwordEncoder.matches(matKhau, u.getMatKhauBam()))
+                .orElseThrow(() -> ApiException.chuaXacThuc("Sai tên đăng nhập hoặc mật khẩu"));
+        if (!vaiTroChoPhep.contains(nguoiDung.getVaiTro())) {
+            throw ApiException.khongCoQuyen("Tài khoản không có quyền truy cập phân hệ này");
         }
-        if (user.getTrangThai() == NguoiDungStatus.PENDING) {
-            log.info("login.blocked userId={} status=PENDING", user.getMaNguoiDung());
-            throw ApiException.of(HttpStatus.FORBIDDEN, "MSG-E017");
+        if (nguoiDung.getTrangThai() == NguoiDungStatus.PENDING) {
+            log.info("login.blocked userId={} status=PENDING", nguoiDung.getMaNguoiDung());
+            throw ApiException.tao(HttpStatus.FORBIDDEN, "MSG-E017");
         }
-        if (user.getTrangThai() == NguoiDungStatus.REJECTED) {
-            log.info("login.blocked userId={} status=REJECTED", user.getMaNguoiDung());
-            throw ApiException.of(HttpStatus.FORBIDDEN, "MSG-E018", user.getGhiChuDuyet());
+        if (nguoiDung.getTrangThai() == NguoiDungStatus.REJECTED) {
+            log.info("login.blocked userId={} status=REJECTED", nguoiDung.getMaNguoiDung());
+            throw ApiException.tao(HttpStatus.FORBIDDEN, "MSG-E018", nguoiDung.getGhiChuDuyet());
         }
-        return new LoginResult(jwtService.issue(user), NguoiDungInfo.of(user));
+        return new LoginResult(jwtService.phatHanh(nguoiDung), NguoiDungInfo.tuNguoiDung(nguoiDung));
     }
 
     @Transactional(timeout = 3)
-    public NguoiDungInfo registerCitizen(RegisterRequest req) {
-        Map<String, String> fields = validate(req);
-        if (!fields.isEmpty()) throw ApiException.invalidFields(fields);
-        if (users.existsBySoCanCuocCongDanOrTenDangNhapOrEmailIgnoreCase(req.citizenId(), req.citizenId(), req.email())) {
-            throw conflict(req.citizenId());
+    public NguoiDungInfo dangKy(RegisterRequest req) {
+        Map<String, String> loiTruong = kiemTraDuLieu(req);
+        if (!loiTruong.isEmpty()) throw ApiException.duLieuKhongHopLe(loiTruong);
+        if (nguoiDungRepository.existsBySoCanCuocCongDanOrTenDangNhapOrEmailIgnoreCase(
+                req.citizenId(), req.citizenId(), req.email())) {
+            throw taoLoiTrungTaiKhoan(req.citizenId());
         }
-        NguoiDung user = new NguoiDung(req.citizenId(), passwordEncoder.encode(req.password()), req.fullName(), VaiTro.CITIZEN);
-        user.setSoCanCuocCongDan(req.citizenId());
-        user.setTrangThai(NguoiDungStatus.PENDING);
-        user.setEmail(req.email());
-        user.setSoDienThoai(req.phone());
-        user.setDiaChi(req.provinceCode(), req.provinceName(), req.wardCode(), req.wardName(), req.addressDetail());
+        NguoiDung nguoiDung = new NguoiDung(
+                req.citizenId(), passwordEncoder.encode(req.password()), req.fullName(), VaiTro.CITIZEN);
+        nguoiDung.setSoCanCuocCongDan(req.citizenId());
+        nguoiDung.setTrangThai(NguoiDungStatus.PENDING);
+        nguoiDung.setEmail(req.email());
+        nguoiDung.setSoDienThoai(req.phone());
+        nguoiDung.setDiaChi(req.provinceCode(), req.provinceName(), req.wardCode(), req.wardName(), req.addressDetail());
         try {
-            users.saveAndFlush(user);
+            nguoiDungRepository.saveAndFlush(nguoiDung);
         } catch (DataIntegrityViolationException e) {
-            throw conflict(req.citizenId());
+            // 23505 = trùng khóa; lỗi dữ liệu khác để ApiExceptionHandler ghi log và trả 500.
+            if (e.getMostSpecificCause() instanceof SQLException loiSql && "23505".equals(loiSql.getSQLState())) {
+                throw taoLoiTrungTaiKhoan(req.citizenId());
+            }
+            throw e;
         }
-        log.info("register.success userId={}", user.getMaNguoiDung());
-        return NguoiDungInfo.of(user);
+        log.info("register.success userId={}", nguoiDung.getMaNguoiDung());
+        return NguoiDungInfo.tuNguoiDung(nguoiDung);
     }
 
-    private ApiException conflict(String citizenId) {
-        log.info("register.conflict cccd={}", maskCitizenId(citizenId));
-        return ApiException.of(HttpStatus.CONFLICT, "MSG-E005");
+    private ApiException taoLoiTrungTaiKhoan(String soCanCuocCongDan) {
+        log.info("register.conflict cccd={}", cheSoCanCuocCongDan(soCanCuocCongDan));
+        return ApiException.tao(HttpStatus.CONFLICT, "MSG-E005");
     }
 
     // CCCD là dữ liệu cá nhân: log chỉ giữ 4 số cuối để đối soát.
-    static String maskCitizenId(String cccd) {
+    static String cheSoCanCuocCongDan(String cccd) {
         return "********" + cccd.substring(cccd.length() - 4);
     }
 
     @Transactional(readOnly = true)
-    public NguoiDungInfo me() {
-        return users.findById(CurrentUser.id()).map(NguoiDungInfo::of)
-                .orElseThrow(() -> ApiException.unauthorized("Tài khoản không còn tồn tại"));
+    public NguoiDungInfo layThongTinCaNhan() {
+        return nguoiDungRepository.findById(CurrentUser.layMaNguoiDung()).map(NguoiDungInfo::tuNguoiDung)
+                .orElseThrow(() -> ApiException.chuaXacThuc("Tài khoản không còn tồn tại"));
     }
 
-    private Map<String, String> validate(RegisterRequest r) {
+    private Map<String, String> kiemTraDuLieu(RegisterRequest r) {
         Map<String, String> f = new LinkedHashMap<>();
         if (kiemTraBatBuoc(f, "fullName", r.fullName())) kiemTraDoDai(f, "fullName", r.fullName(), HO_TEN_TOI_DA);
         if (kiemTraBatBuoc(f, "citizenId", r.citizenId())) {
@@ -123,45 +129,44 @@ public class XacThucService {
         if (kiemTraBatBuoc(f, "email", r.email()) && kiemTraDoDai(f, "email", r.email(), EMAIL_TOI_DA)) {
             kiemTraDinhDang(f, "email", r.email(), DINH_DANG_EMAIL);
         }
-        if (kiemTraBatBuoc(f, "password", r.password()) && (!DINH_DANG_MAT_KHAU.matcher(r.password()).matches()
-                || r.password().getBytes(StandardCharsets.UTF_8).length > MAT_KHAU_TOI_DA_BYTE)) {
-            put(f, "password", "MSG-E003");
+        if (kiemTraBatBuoc(f, "password", r.password()) && !DINH_DANG_MAT_KHAU.matcher(r.password()).matches()) {
+            themLoi(f, "password", "MSG-E003");
         }
-        checkPlace(f, "provinceCode", r.provinceCode(), r.provinceName());
-        checkPlace(f, "wardCode", r.wardCode(), r.wardName());
+        kiemTraDiaDanh(f, "provinceCode", r.provinceCode(), r.provinceName());
+        kiemTraDiaDanh(f, "wardCode", r.wardCode(), r.wardName());
         if (kiemTraBatBuoc(f, "addressDetail", r.addressDetail())) {
             kiemTraDoDai(f, "addressDetail", r.addressDetail(), DIA_CHI_TOI_DA);
         }
         return f;
     }
 
-    private boolean kiemTraBatBuoc(Map<String, String> f, String field, String value) {
-        if (isBlank(value)) put(f, field, "MSG-E001");
-        return !f.containsKey(field);
+    private boolean kiemTraBatBuoc(Map<String, String> f, String truong, String giaTri) {
+        if (laRong(giaTri)) themLoi(f, truong, "MSG-E001");
+        return !f.containsKey(truong);
     }
 
-    private boolean kiemTraDoDai(Map<String, String> f, String field, String value, int max) {
-        if (value.length() > max) put(f, field, "MSG-E007", max);
-        return !f.containsKey(field);
+    private boolean kiemTraDoDai(Map<String, String> f, String truong, String giaTri, int toiDa) {
+        if (giaTri.length() > toiDa) themLoi(f, truong, "MSG-E007", toiDa);
+        return !f.containsKey(truong);
     }
 
-    private void kiemTraDinhDang(Map<String, String> f, String field, String value, Pattern pattern) {
-        if (!pattern.matcher(value).matches()) put(f, field, "MSG-E002");
+    private void kiemTraDinhDang(Map<String, String> f, String truong, String giaTri, Pattern dinhDang) {
+        if (!dinhDang.matcher(giaTri).matches()) themLoi(f, truong, "MSG-E002");
     }
 
-    private void checkPlace(Map<String, String> f, String field, Integer code, String name) {
-        if (code == null || isBlank(name)) put(f, field, "MSG-E008");
-        else if (code <= 0) put(f, field, "MSG-E002");
-        else kiemTraDoDai(f, field, name, TEN_TINH_XA_TOI_DA);
+    private void kiemTraDiaDanh(Map<String, String> f, String truong, Integer ma, String ten) {
+        if (ma == null || laRong(ten)) themLoi(f, truong, "MSG-E008");
+        else if (ma <= 0) themLoi(f, truong, "MSG-E002");
+        else kiemTraDoDai(f, truong, ten, TEN_TINH_XA_TOI_DA);
     }
 
     // {0} luôn là tên trường, lấy từ khóa field.* trong messages.properties.
-    private void put(Map<String, String> f, String field, String code, Object... args) {
-        String label = messages.getMessage("field." + field, null, VI);
-        f.put(field, messages.getMessage(code, Stream.concat(Stream.of(label), Stream.of(args)).toArray(), VI));
+    private void themLoi(Map<String, String> f, String truong, String maThongBao, Object... thamSo) {
+        String nhan = messages.getMessage("field." + truong, null, VI);
+        f.put(truong, messages.getMessage(maThongBao, Stream.concat(Stream.of(nhan), Stream.of(thamSo)).toArray(), VI));
     }
 
-    private static boolean isBlank(String s) { return s == null || s.isEmpty(); }
+    private static boolean laRong(String s) { return s == null || s.isEmpty(); }
 
     public record LoginResult(JwtService.IssuedToken token, NguoiDungInfo user) {}
 }

@@ -2,9 +2,10 @@
 
 Dự án học tập: cổng dịch vụ công gồm 2 phân hệ (người dân, cán bộ) cho 3 thủ tục: đăng ký tạm trú, đăng ký thường trú, cấp giấy phép lái xe.
 
-> **Trạng thái hiện tại:** repository mới chỉ có **khung dự án** và **cấu trúc SQL tạm thời**.
-> - Backend và frontend mới là ứng dụng rỗng chạy được, chưa có chức năng nghiệp vụ.
-> - `database/migrations/V1__init_schema.sql` (lược đồ) và `V2__seed_data.sql` (dữ liệu mẫu) là bản tạm, có thể thay đổi khi chốt thiết kế.
+> **Trạng thái hiện tại:**
+> - Người dân: đăng ký, đăng nhập.
+> - Cán bộ: đăng nhập, xem danh sách tài khoản người dân. API xem chi tiết và duyệt/từ chối tài khoản đã có, chưa có màn hình.
+> - Chưa có: nộp hồ sơ, xử lý hồ sơ cho 3 thủ tục.
 
 ## Cấu trúc
 
