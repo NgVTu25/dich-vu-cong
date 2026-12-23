@@ -21,26 +21,26 @@ public final class Params {
         }
     }
 
-    public static int intParam(String raw, int def, int min, int max, String key, String label,
-                               Map<String, String> fields, MessageSource messages) {
-        if (raw == null || raw.isBlank()) return def;
+    public static int layThamSoNguyen(String giaTriTho, int macDinh, int toiThieu, int toiDa, String tenThamSo, String nhan,
+                               Map<String, String> loiTruong, MessageSource messages) {
+        if (giaTriTho == null || giaTriTho.isBlank()) return macDinh;
         try {
-            int v = Integer.parseInt(raw.trim());
-            if (v >= min && v <= max) return v;
+            int giaTri = Integer.parseInt(giaTriTho.trim());
+            if (giaTri >= toiThieu && giaTri <= toiDa) return giaTri;
         } catch (NumberFormatException ignored) {
         }
-        fields.put(key, messages.getMessage("MSG-E002", new Object[] {label}, VI));
-        return def;
+        loiTruong.put(tenThamSo, messages.getMessage("MSG-E002", new Object[] {nhan}, VI));
+        return macDinh;
     }
 
-    public static <E extends Enum<E>> E enumParam(String raw, E def, Class<E> type, String key,
-                                                  String label, Map<String, String> fields, MessageSource messages) {
-        if (raw == null || raw.isBlank()) return def;
+    public static <E extends Enum<E>> E layThamSoEnum(String giaTriTho, E macDinh, Class<E> kieu, String tenThamSo,
+                                                  String nhan, Map<String, String> loiTruong, MessageSource messages) {
+        if (giaTriTho == null || giaTriTho.isBlank()) return macDinh;
         try {
-            return Enum.valueOf(type, raw.trim());
+            return Enum.valueOf(kieu, giaTriTho.trim());
         } catch (IllegalArgumentException ignored) {
         }
-        fields.put(key, messages.getMessage("MSG-E002", new Object[] {label}, VI));
-        return def;
+        loiTruong.put(tenThamSo, messages.getMessage("MSG-E002", new Object[] {nhan}, VI));
+        return macDinh;
     }
 }
