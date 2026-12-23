@@ -38,37 +38,37 @@ class ThuTucApiTest {
     @Autowired TthcProperties props;
     @Autowired NguoiDungRepository users;
 
-    ResultActions danhSach() throws Exception { return mvc.perform(get("/api/procedures")); }
+    ResultActions danhSach() throws Exception { return mvc.perform(get("/api/thu-tuc")); }
 
-    ResultActions chiTiet(String maThuTuc) throws Exception { return mvc.perform(get("/api/procedures/{code}", maThuTuc)); }
+    ResultActions chiTiet(String maThuTuc) throws Exception { return mvc.perform(get("/api/thu-tuc/{maThuTuc}", maThuTuc)); }
 
     @Test
     void UT_155_list_withoutToken_returnsActiveProceduresOnly_withoutForm() throws Exception {
         danhSach()
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].code", contains("GPLX", "TAM_TRU", "TAM_VANG")))
-                .andExpect(jsonPath("$[*].formSchema").doesNotExist())
-                .andExpect(jsonPath("$[*].legalBasis").doesNotExist())
-                .andExpect(jsonPath("$[*].description").doesNotExist());
+                .andExpect(jsonPath("$[*].maThuTuc", contains("GPLX", "TAM_TRU", "TAM_VANG")))
+                .andExpect(jsonPath("$[*].bieuMau").doesNotExist())
+                .andExpect(jsonPath("$[*].canCuPhapLy").doesNotExist())
+                .andExpect(jsonPath("$[*].moTa").doesNotExist());
     }
 
     @Test
     void UT_156_list_returnsGuidanceOfEachProcedure() throws Exception {
         danhSach()
-                .andExpect(jsonPath("$[0].name").value("Cấp đổi, cấp lại giấy phép lái xe"))
-                .andExpect(jsonPath("$[0].nationalCode").value("1.002809"))
-                .andExpect(jsonPath("$[0].processingDays").value(5))
-                .andExpect(jsonPath("$[0].requiredDocuments", hasSize(4)))
-                .andExpect(jsonPath("$[1].name").value("Đăng ký tạm trú"))
-                .andExpect(jsonPath("$[1].nationalCode").value("1.004194"))
-                .andExpect(jsonPath("$[1].field").value("Đăng ký, quản lý cư trú"))
-                .andExpect(jsonPath("$[1].agency").value("Công an cấp xã nơi đăng ký tạm trú"))
-                .andExpect(jsonPath("$[1].processingDays").value(3))
-                .andExpect(jsonPath("$[1].requiredDocuments", hasSize(3)))
-                .andExpect(jsonPath("$[2].nationalCode", nullValue()))
-                .andExpect(jsonPath("$[2].processingDays").value(1))
-                .andExpect(jsonPath("$[2].fee").value("Miễn lệ phí"))
-                .andExpect(jsonPath("$[2].requiredDocuments", hasSize(0)));
+                .andExpect(jsonPath("$[0].tenThuTuc").value("Cấp đổi, cấp lại giấy phép lái xe"))
+                .andExpect(jsonPath("$[0].maQuocGia").value("1.002809"))
+                .andExpect(jsonPath("$[0].soNgayXuLy").value(5))
+                .andExpect(jsonPath("$[0].giayToYeuCau", hasSize(4)))
+                .andExpect(jsonPath("$[1].tenThuTuc").value("Đăng ký tạm trú"))
+                .andExpect(jsonPath("$[1].maQuocGia").value("1.004194"))
+                .andExpect(jsonPath("$[1].linhVuc").value("Đăng ký, quản lý cư trú"))
+                .andExpect(jsonPath("$[1].coQuanGiaiQuyet").value("Công an cấp xã nơi đăng ký tạm trú"))
+                .andExpect(jsonPath("$[1].soNgayXuLy").value(3))
+                .andExpect(jsonPath("$[1].giayToYeuCau", hasSize(3)))
+                .andExpect(jsonPath("$[2].maQuocGia", nullValue()))
+                .andExpect(jsonPath("$[2].soNgayXuLy").value(1))
+                .andExpect(jsonPath("$[2].lePhi").value("Miễn lệ phí"))
+                .andExpect(jsonPath("$[2].giayToYeuCau", hasSize(0)));
     }
 
     @Test
@@ -82,30 +82,30 @@ class ThuTucApiTest {
     void UT_158_detail_withoutToken_returnsGuidanceAndForm() throws Exception {
         chiTiet("TAM_TRU")
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value("TAM_TRU"))
-                .andExpect(jsonPath("$.nationalCode").value("1.004194"))
-                .andExpect(jsonPath("$.requiredDocuments[0].code").value("CT01"))
-                .andExpect(jsonPath("$.formSchema.components[0].key").value("panelCoQuanThucHien"))
-                .andExpect(jsonPath("$.legalBasis", notNullValue()))
-                .andExpect(jsonPath("$.description", notNullValue()))
+                .andExpect(jsonPath("$.maThuTuc").value("TAM_TRU"))
+                .andExpect(jsonPath("$.maQuocGia").value("1.004194"))
+                .andExpect(jsonPath("$.giayToYeuCau[0].maGiayTo").value("CT01"))
+                .andExpect(jsonPath("$.bieuMau.components[0].key").value("panelCoQuanThucHien"))
+                .andExpect(jsonPath("$.canCuPhapLy", notNullValue()))
+                .andExpect(jsonPath("$.moTa", notNullValue()))
                 .andExpect(jsonPath("$.id").doesNotExist())
-                .andExpect(jsonPath("$.version").doesNotExist())
-                .andExpect(jsonPath("$.prefillMapping").doesNotExist());
+                .andExpect(jsonPath("$.phienBan").doesNotExist())
+                .andExpect(jsonPath("$.anhXaDienSan").doesNotExist());
     }
 
     @Test
     void UT_159_detail_returnsDocumentRulesAsStored() throws Exception {
         chiTiet("GPLX")
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.requiredDocuments[0].code").value("ANH_CHAN_DUNG_3X4"))
-                .andExpect(jsonPath("$.requiredDocuments[0].fileTypes", contains("jpg", "jpeg", "png")))
-                .andExpect(jsonPath("$.requiredDocuments[0].maxSizeKb").value(700))
-                .andExpect(jsonPath("$.requiredDocuments[1].code").value("GIAY_PHEP_LAI_XE"))
-                .andExpect(jsonPath("$.requiredDocuments[1].note").value("Bắt buộc khi chọn Cấp đổi GPLX"));
+                .andExpect(jsonPath("$.giayToYeuCau[0].maGiayTo").value("ANH_CHAN_DUNG_3X4"))
+                .andExpect(jsonPath("$.giayToYeuCau[0].loaiTep", contains("jpg", "jpeg", "png")))
+                .andExpect(jsonPath("$.giayToYeuCau[0].dungLuongToiDaKb").value(700))
+                .andExpect(jsonPath("$.giayToYeuCau[1].maGiayTo").value("GIAY_PHEP_LAI_XE"))
+                .andExpect(jsonPath("$.giayToYeuCau[1].ghiChu").value("Bắt buộc khi chọn Cấp đổi GPLX"));
         chiTiet("TAM_VANG")
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.nationalCode", nullValue()))
-                .andExpect(jsonPath("$.requiredDocuments", hasSize(0)));
+                .andExpect(jsonPath("$.maQuocGia", nullValue()))
+                .andExpect(jsonPath("$.giayToYeuCau", hasSize(0)));
     }
 
     @ParameterizedTest
@@ -118,7 +118,7 @@ class ThuTucApiTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/api/procedures", "/api/procedures/TAM_TRU"})
+    @ValueSource(strings = {"/api/thu-tuc", "/api/thu-tuc/TAM_TRU"})
     void UT_161_tokenIsStillCheckedWhenSent(String duongDan) throws Exception {
         var khoaKhac = new TthcProperties.Jwt("another-secret-0123456789-abcdefghij", props.jwt().issuer(), 60);
         mvc.perform(get(duongDan).header("Authorization", bearer(props.jwt()))).andExpect(status().isOk());

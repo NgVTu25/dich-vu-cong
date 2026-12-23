@@ -35,7 +35,7 @@ class ThuTucDbFailureTest {
     @MockitoBean ThuTucRepository thuTucRepository;
 
     @ParameterizedTest
-    @ValueSource(strings = {"/api/procedures", "/api/procedures/TAM_TRU"})
+    @ValueSource(strings = {"/api/thu-tuc", "/api/thu-tuc/TAM_TRU"})
     void UT_162_dbError_returnsE999WithoutDetails(String duongDan) throws Exception {
         kiemTra(duongDan, new QueryTimeoutException("loi-bi-mat"), 503);
         kiemTra(duongDan, new DataAccessResourceFailureException("loi-bi-mat"), 500);

@@ -7,11 +7,11 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import vn.tthc.citizen.service.ThuTucService;
-import vn.tthc.citizen.web.ThuTucDtos.ProcedureDetail;
-import vn.tthc.citizen.web.ThuTucDtos.ProcedureRow;
+import vn.tthc.citizen.web.ThuTucDtos.ThuTucChiTiet;
+import vn.tthc.citizen.web.ThuTucDtos.ThuTucTomTat;
 
 @RestController
-@RequestMapping("/api/procedures")
+@RequestMapping("/api/thu-tuc")
 public class ThuTucController {
 
     private final ThuTucService thuTucService;
@@ -19,8 +19,8 @@ public class ThuTucController {
     public ThuTucController(ThuTucService thuTucService) { this.thuTucService = thuTucService; }
 
     @GetMapping
-    public List<ProcedureRow> layDanhSach() { return thuTucService.layDanhSach(); }
+    public List<ThuTucTomTat> layDanhSach() { return thuTucService.layDanhSach(); }
 
-    @GetMapping("/{code}")
-    public ProcedureDetail layChiTiet(@PathVariable("code") String maThuTuc) { return thuTucService.layChiTiet(maThuTuc); }
+    @GetMapping("/{maThuTuc}")
+    public ThuTucChiTiet layChiTiet(@PathVariable String maThuTuc) { return thuTucService.layChiTiet(maThuTuc); }
 }

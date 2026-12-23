@@ -7,8 +7,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.tthc.citizen.repo.ThuTucRepository;
 import vn.tthc.citizen.web.ApiException;
-import vn.tthc.citizen.web.ThuTucDtos.ProcedureDetail;
-import vn.tthc.citizen.web.ThuTucDtos.ProcedureRow;
+import vn.tthc.citizen.web.ThuTucDtos.ThuTucChiTiet;
+import vn.tthc.citizen.web.ThuTucDtos.ThuTucTomTat;
 
 @Service
 @Transactional(readOnly = true, timeout = 3)
@@ -18,11 +18,11 @@ public class ThuTucService {
 
     public ThuTucService(ThuTucRepository thuTucRepository) { this.thuTucRepository = thuTucRepository; }
 
-    public List<ProcedureRow> layDanhSach() { return thuTucRepository.layDanhSachDangApDung(); }
+    public List<ThuTucTomTat> layDanhSach() { return thuTucRepository.layDanhSachDangApDung(); }
 
-    public ProcedureDetail layChiTiet(String maThuTuc) {
+    public ThuTucChiTiet layChiTiet(String maThuTuc) {
         return thuTucRepository.findByMaThuTucAndDangApDungTrue(maThuTuc)
-                .map(ProcedureDetail::tuThuTuc)
+                .map(ThuTucChiTiet::tao)
                 .orElseThrow(() -> ApiException.tao(HttpStatus.NOT_FOUND, "MSG-E010", "thủ tục"));
     }
 }
