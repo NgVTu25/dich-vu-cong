@@ -55,6 +55,9 @@ public class ThuTuc {
     @Column(name = "DANG_AP_DUNG", nullable = false)
     private boolean dangApDung;
 
+    @Column(name = "PHIEN_BAN", nullable = false)
+    private int phienBan;
+
     protected ThuTuc() {
     }
 
@@ -69,4 +72,5 @@ public class ThuTuc {
     public String getMoTa() { return moTa; }
     public String getBieuMauJson() { return bieuMauJson; }
     public String getGiayToYeuCau() { return giayToYeuCau; }
+    public int getPhienBan() { return phienBan; }
 }
