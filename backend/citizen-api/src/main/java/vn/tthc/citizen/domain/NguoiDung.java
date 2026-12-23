@@ -58,7 +58,7 @@ public class NguoiDung {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "TRANG_THAI", nullable = false)
-    private NguoiDungStatus trangThai = NguoiDungStatus.ACTIVE;
+    private TrangThaiNguoiDung trangThai = TrangThaiNguoiDung.ACTIVE;
 
     @Column(name = "ID_NGUOI_DUYET")
     private UUID maNguoiDuyet;
@@ -156,7 +156,7 @@ public class NguoiDung {
         return diaChiChiTiet;
     }
 
-    public NguoiDungStatus getTrangThai() {
+    public TrangThaiNguoiDung getTrangThai() {
         return trangThai;
     }
 
@@ -202,7 +202,7 @@ public class NguoiDung {
         this.soDienThoai = soDienThoai;
     }
 
-    public void setTrangThai(NguoiDungStatus trangThai) {
+    public void setTrangThai(TrangThaiNguoiDung trangThai) {
         this.trangThai = trangThai;
     }
 

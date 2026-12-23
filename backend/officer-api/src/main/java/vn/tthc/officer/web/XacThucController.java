@@ -8,27 +8,27 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import vn.tthc.officer.domain.VaiTro;
-import vn.tthc.officer.security.NguoiDungInfo;
+import vn.tthc.officer.security.ThongTinNguoiDung;
 import vn.tthc.officer.security.XacThucService;
 
 @RestController
-@RequestMapping("/api/auth")
+@RequestMapping("/api/xac-thuc")
 public class XacThucController {
 
     private final XacThucService xacThucService;
 
     public XacThucController(XacThucService xacThucService) { this.xacThucService = xacThucService; }
 
-    @PostMapping("/login")
-    public LoginResponse dangNhap(@RequestBody LoginRequest req) {
-        XacThucService.LoginResult r =
-                xacThucService.dangNhap(req.username(), req.password(), Set.of(VaiTro.OFFICER, VaiTro.ADMIN));
-        return new LoginResponse(r.token().value(), r.token().expiresAt().toString(), r.user());
+    @PostMapping("/dang-nhap")
+    public KetQuaDangNhap dangNhap(@RequestBody YeuCauDangNhap yeuCau) {
+        XacThucService.PhienDangNhap phien =
+                xacThucService.dangNhap(yeuCau.tenDangNhap(), yeuCau.matKhau(), Set.of(VaiTro.OFFICER, VaiTro.ADMIN));
+        return new KetQuaDangNhap(phien.token().value(), phien.token().expiresAt().toString(), phien.nguoiDung());
     }
 
-    @GetMapping("/me")
-    public NguoiDungInfo layThongTinCaNhan() { return xacThucService.layThongTinCaNhan(); }
+    @GetMapping("/toi")
+    public ThongTinNguoiDung layThongTinCaNhan() { return xacThucService.layThongTinCaNhan(); }
 
-    public record LoginRequest(String username, String password) {}
-    public record LoginResponse(String accessToken, String expiresAt, NguoiDungInfo user) {}
+    public record YeuCauDangNhap(String tenDangNhap, String matKhau) {}
+    public record KetQuaDangNhap(String token, String hetHanLuc, ThongTinNguoiDung nguoiDung) {}
 }

@@ -1,25 +1,25 @@
 /* Bảng tổng hợp và chi tiết kết quả đối chiếu thông tin với dữ liệu dân cư. */
-import type { VerificationItem, VerificationResultKind, VerificationSummary } from "@/lib/types";
+import type { KetQuaDoiChieu, MucDoiChieu, TongHopDoiChieu } from "@/lib/types";
 
-const RESULT_STYLE: Record<VerificationResultKind, { label: string; row: string; badge: string }> = {
+const HIEN_THI_KET_QUA: Record<KetQuaDoiChieu, { label: string; row: string; badge: string }> = {
   MATCH: { label: "Khớp", row: "", badge: "font-semibold text-[#166534]" },
   MISMATCH: { label: "Lệch", row: "bg-[#FEF2F2]", badge: "font-semibold text-[#B91C1C]" },
   EMPTY: { label: "Không khai", row: "", badge: "text-[#475569]" },
   NOT_FOUND: { label: "Không có dữ liệu", row: "bg-[#FEFCE8]", badge: "font-medium text-[#92400E]" },
 };
 
-export function VerificationSummaryLine({ summary }: { summary: VerificationSummary }) {
+export function DongTongHop({ tongHop }: { tongHop: TongHopDoiChieu }) {
   return (
     <p
       className="rounded border border-[#D8E0EA] bg-[#F8FAFC] px-3.5 py-2 text-sm font-medium text-[#172030] tabular-nums"
       data-testid="verification-summary"
     >
-      Khớp {summary.match} · Lệch {summary.mismatch} · Không khai {summary.empty} · Không có dữ liệu {summary.notFound}
+      Khớp {tongHop.khop} · Lệch {tongHop.lech} · Không khai {tongHop.rong} · Không có dữ liệu {tongHop.khongCoDuLieu}
     </p>
   );
 }
 
-export function VerificationTable({ items }: { items: VerificationItem[] }) {
+export function BangDoiChieu({ mucDoiChieu }: { mucDoiChieu: MucDoiChieu[] }) {
   return (
     <div className="overflow-x-auto rounded border border-[#D8E0EA] bg-white">
       <table className="w-full text-sm" data-testid="verification-table">
@@ -32,25 +32,25 @@ export function VerificationTable({ items }: { items: VerificationItem[] }) {
           </tr>
         </thead>
         <tbody className="divide-y divide-[#D8E0EA]">
-          {items.length === 0 ? (
+          {mucDoiChieu.length === 0 ? (
             <tr>
               <td colSpan={4} className="px-3 py-3 text-center text-[#475569]">
                 Không có mục đối chiếu.
               </td>
             </tr>
           ) : (
-            items.map((item) => (
+            mucDoiChieu.map((muc) => (
               <tr
-                key={`${item.subject}.${item.key}`}
-                className={RESULT_STYLE[item.result].row}
+                key={`${muc.doiTuong}.${muc.khoa}`}
+                className={HIEN_THI_KET_QUA[muc.ketQua].row}
                 data-testid="verification-row"
-                data-result={item.result}
+                data-result={muc.ketQua}
               >
-                <td className="px-3 py-2 font-medium text-[#172030]">{item.label}</td>
-                <td className="px-3 py-2 text-[#172030]">{item.submitted ?? "—"}</td>
-                <td className="px-3 py-2 text-[#172030]">{item.registry ?? "—"}</td>
-                <td className={`px-3 py-2 whitespace-nowrap ${RESULT_STYLE[item.result].badge}`}>
-                  {RESULT_STYLE[item.result].label}
+                <td className="px-3 py-2 font-medium text-[#172030]">{muc.nhan}</td>
+                <td className="px-3 py-2 text-[#172030]">{muc.giaTriKhai ?? "—"}</td>
+                <td className="px-3 py-2 text-[#172030]">{muc.giaTriDanCu ?? "—"}</td>
+                <td className={`px-3 py-2 whitespace-nowrap ${HIEN_THI_KET_QUA[muc.ketQua].badge}`}>
+                  {HIEN_THI_KET_QUA[muc.ketQua].label}
                 </td>
               </tr>
             ))

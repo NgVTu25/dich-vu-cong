@@ -1,15 +1,15 @@
 /* Test đăng nhập và phiên làm việc của cán bộ. */
 import { expect, test, type Page, type Route } from "@playwright/test";
 
-const USER = { id: "1", username: "canbo1", fullName: "Lê Văn Cường", role: "OFFICER", agency: "Công an phường Ba Đình" };
-const ok = (r: Route) => r.fulfill({ json: { accessToken: "token-e2e", expiresAt: "2099-01-01T00:00:00Z", user: USER } });
+const USER = { id: "1", tenDangNhap: "canbo1", hoTen: "Lê Văn Cường", vaiTro: "OFFICER", donVi: "Công an phường Ba Đình" };
+const ok = (r: Route) => r.fulfill({ json: { token: "token-e2e", hetHanLuc: "2099-01-01T00:00:00Z", nguoiDung: USER } });
 const token = (page: Page) => page.evaluate(() => localStorage.getItem("tthc.officer.token"));
 const header = (page: Page) => page.getByRole("banner");
 
 async function login(page: Page, respond: (r: Route) => Promise<void> = ok) {
-  await page.route("**/api/auth/login", respond);
+  await page.route("**/api/xac-thuc/dang-nhap", respond);
   await page.goto("/dang-nhap");
-  await page.getByLabel("Tên đăng nhập").fill(USER.username);
+  await page.getByLabel("Tên đăng nhập").fill(USER.tenDangNhap);
   await page.getByLabel("Mật khẩu").fill("mat-khau-gia-lap");
   await page.getByRole("button", { name: "Đăng nhập" }).click();
 }
@@ -17,7 +17,7 @@ async function login(page: Page, respond: (r: Route) => Promise<void> = ok) {
 test("UT-S33 đăng nhập thành công lưu token, đăng xuất xóa token", async ({ page }) => {
   await login(page);
   await expect(page).toHaveURL("/");
-  await expect(page.getByRole("main")).toContainText(`Xin chào ${USER.fullName} (${USER.role} · ${USER.agency}).`);
+  await expect(page.getByRole("main")).toContainText(`Xin chào ${USER.hoTen} (${USER.vaiTro} · ${USER.donVi}).`);
   expect(await token(page)).toBe("token-e2e");
   await header(page).getByRole("button", { name: "Đăng xuất" }).click();
   await expect(page).toHaveURL("/dang-nhap");
@@ -42,14 +42,14 @@ for (const [title, status, message] of failures) {
 test("Tải lại trang giữ phiên bằng Bearer token; /me trả 401 thì xóa token", async ({ page }) => {
   let expired = false;
   const sent: (string | undefined)[] = [];
-  await page.route("**/api/auth/me", (r) => {
+  await page.route("**/api/xac-thuc/toi", (r) => {
     sent.push(r.request().headers().authorization);
     return expired ? r.fulfill({ status: 401, json: {} }) : r.fulfill({ json: USER });
   });
   await login(page);
   await expect(page).toHaveURL("/");
   await page.reload();
-  await expect(header(page)).toContainText(USER.fullName);
+  await expect(header(page)).toContainText(USER.hoTen);
   expect(new Set(sent)).toEqual(new Set(["Bearer token-e2e"]));
   expired = true;
   await page.reload();
@@ -60,7 +60,7 @@ test("Tải lại trang giữ phiên bằng Bearer token; /me trả 401 thì xó
 test("Lỗi mạng khi tải lại trang không làm mất token", async ({ page }) => {
   await login(page);
   await expect(page).toHaveURL("/");
-  await page.route("**/api/auth/me", (r) => r.abort());
+  await page.route("**/api/xac-thuc/toi", (r) => r.abort());
   await page.reload();
   await expect(header(page).getByRole("link", { name: "Đăng nhập" })).toBeVisible();
   expect(await token(page)).toBe("token-e2e");

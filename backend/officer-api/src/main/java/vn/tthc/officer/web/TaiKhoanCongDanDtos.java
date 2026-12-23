@@ -5,29 +5,29 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
-import vn.tthc.officer.web.DoiChieuDtos.Item;
-import vn.tthc.officer.web.DoiChieuDtos.Summary;
+import vn.tthc.officer.web.DoiChieuDtos.MucDoiChieu;
+import vn.tthc.officer.web.DoiChieuDtos.TongHopDoiChieu;
 
 public final class TaiKhoanCongDanDtos {
 
     private TaiKhoanCongDanDtos() {}
 
-    public record AccountRow(UUID id, String fullName, String citizenId, String phone, String email, Instant createdAt,
-                             String status, boolean inRegistry) {}
+    public record TaiKhoanTomTat(UUID id, String hoTen, String soCccd, String soDienThoai, String email, Instant ngayTao,
+                                 String trangThai, boolean coDuLieuDanCu) {}
 
-    public record Account(UUID id, String fullName, String citizenId, String phone, String email, Integer provinceCode,
-                          String provinceName, Integer wardCode, String wardName, String addressDetail,
-                          Instant createdAt, String status, String reviewedByName, Instant reviewedAt,
-                          String reviewNote) {}
+    public record TaiKhoan(UUID id, String hoTen, String soCccd, String soDienThoai, String email, Integer maTinh,
+                           String tenTinh, Integer maXa, String tenXa, String diaChiChiTiet,
+                           Instant ngayTao, String trangThai, String tenNguoiDuyet, Instant ngayDuyet,
+                           String ghiChuDuyet) {}
 
-    public record Registry(String citizenId, String fullName, LocalDate dateOfBirth, String gender, String nationality,
-                           String ethnicity, String placeOfOrigin, String permanentAddress, String currentAddress,
-                           String householdHeadCitizenId, String householdHeadName, String relationToHead) {}
+    public record DuLieuDanCu(String soCccd, String hoTen, LocalDate ngaySinh, String gioiTinh, String quocTich,
+                              String danToc, String queQuan, String diaChiThuongTru, String noiOHienTai,
+                              String soCccdChuHo, String hoTenChuHo, String quanHeVoiChuHo) {}
 
-    public record AccountDetail(Account account, Registry registry, Summary summary, List<Item> items,
-                                boolean basicInfoMatched, List<String> basicInfoMismatches) {}
+    public record TaiKhoanChiTiet(TaiKhoan taiKhoan, DuLieuDanCu duLieuDanCu, TongHopDoiChieu tongHop, List<MucDoiChieu> mucDoiChieu,
+                                  boolean khopThongTinCoBan, List<String> truongLech) {}
 
-    public record AutoRejectAccountsResponse(int checkedCount, int rejectedCount, List<String> rejectedCitizenIds) {}
+    public record KetQuaTuDongTuChoi(int soDaKiemTra, int soBiTuChoi, List<String> soCccdBiTuChoi) {}
 
-    public record ReviewRequest(String decision, String note) {}
+    public record YeuCauXetDuyet(String quyetDinh, String ghiChu) {}
 }

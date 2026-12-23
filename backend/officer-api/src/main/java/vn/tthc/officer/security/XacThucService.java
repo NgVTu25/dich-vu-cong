@@ -12,7 +12,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.tthc.officer.domain.NguoiDung;
-import vn.tthc.officer.domain.NguoiDungStatus;
+import vn.tthc.officer.domain.TrangThaiNguoiDung;
 import vn.tthc.officer.domain.VaiTro;
 import vn.tthc.officer.repo.NguoiDungRepository;
 import vn.tthc.officer.web.ApiException;
@@ -37,13 +37,13 @@ public class XacThucService {
     }
 
     @Transactional(readOnly = true)
-    public LoginResult dangNhap(String tenDangNhap, String matKhau, Set<VaiTro> vaiTroChoPhep) {
+    public PhienDangNhap dangNhap(String tenDangNhap, String matKhau, Set<VaiTro> vaiTroChoPhep) {
         Map<String, String> loiTruong = new LinkedHashMap<>();
         if (tenDangNhap == null || tenDangNhap.isBlank()) {
-            loiTruong.put("username", messages.getMessage("MSG-E001", new Object[] {"Tên đăng nhập"}, VI));
+            loiTruong.put("tenDangNhap", messages.getMessage("MSG-E001", new Object[] {"Tên đăng nhập"}, VI));
         }
         if (matKhau == null || matKhau.isBlank()) {
-            loiTruong.put("password", messages.getMessage("MSG-E001", new Object[] {"Mật khẩu"}, VI));
+            loiTruong.put("matKhau", messages.getMessage("MSG-E001", new Object[] {"Mật khẩu"}, VI));
         }
         if (!loiTruong.isEmpty()) throw ApiException.duLieuKhongHopLe(loiTruong);
 
@@ -53,18 +53,18 @@ public class XacThucService {
         if (!vaiTroChoPhep.contains(nguoiDung.getVaiTro())) {
             throw ApiException.khongCoQuyen("Tài khoản không có quyền truy cập phân hệ này");
         }
-        if (nguoiDung.getTrangThai() != NguoiDungStatus.ACTIVE) {
+        if (nguoiDung.getTrangThai() != TrangThaiNguoiDung.ACTIVE) {
             log.info("login.blocked userId={} status={}", nguoiDung.getMaNguoiDung(), nguoiDung.getTrangThai());
             throw ApiException.khongCoQuyen("Tài khoản không hoạt động");
         }
-        return new LoginResult(jwtService.phatHanh(nguoiDung), NguoiDungInfo.tuNguoiDung(nguoiDung));
+        return new PhienDangNhap(jwtService.phatHanh(nguoiDung), ThongTinNguoiDung.tuNguoiDung(nguoiDung));
     }
 
     @Transactional(readOnly = true)
-    public NguoiDungInfo layThongTinCaNhan() {
-        return nguoiDungRepository.findById(CurrentUser.layMaNguoiDung()).map(NguoiDungInfo::tuNguoiDung)
+    public ThongTinNguoiDung layThongTinCaNhan() {
+        return nguoiDungRepository.findById(CurrentUser.layMaNguoiDung()).map(ThongTinNguoiDung::tuNguoiDung)
                 .orElseThrow(() -> ApiException.chuaXacThuc("Tài khoản không còn tồn tại"));
     }
 
-    public record LoginResult(JwtService.IssuedToken token, NguoiDungInfo user) {}
+    public record PhienDangNhap(JwtService.IssuedToken token, ThongTinNguoiDung nguoiDung) {}
 }

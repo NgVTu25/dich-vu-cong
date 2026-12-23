@@ -17,11 +17,11 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.tthc.citizen.domain.NguoiDung;
-import vn.tthc.citizen.domain.NguoiDungStatus;
+import vn.tthc.citizen.domain.TrangThaiNguoiDung;
 import vn.tthc.citizen.domain.VaiTro;
 import vn.tthc.citizen.repo.NguoiDungRepository;
 import vn.tthc.citizen.web.ApiException;
-import vn.tthc.citizen.web.XacThucController.RegisterRequest;
+import vn.tthc.citizen.web.XacThucController.YeuCauDangKy;
 
 @Service
 public class XacThucService {
@@ -52,10 +52,10 @@ public class XacThucService {
     }
 
     @Transactional(readOnly = true)
-    public LoginResult dangNhap(String tenDangNhap, String matKhau, Set<VaiTro> vaiTroChoPhep) {
+    public PhienDangNhap dangNhap(String tenDangNhap, String matKhau, Set<VaiTro> vaiTroChoPhep) {
         Map<String, String> loiTruong = new LinkedHashMap<>();
-        if (tenDangNhap == null || tenDangNhap.isBlank()) themLoi(loiTruong, "username", "MSG-E001");
-        if (matKhau == null || matKhau.isBlank()) themLoi(loiTruong, "password", "MSG-E001");
+        if (tenDangNhap == null || tenDangNhap.isBlank()) themLoi(loiTruong, "tenDangNhap", "MSG-E001");
+        if (matKhau == null || matKhau.isBlank()) themLoi(loiTruong, "matKhau", "MSG-E001");
         if (!loiTruong.isEmpty()) throw ApiException.duLieuKhongHopLe(loiTruong);
 
         NguoiDung nguoiDung = nguoiDungRepository.findByTenDangNhap(tenDangNhap.trim().toLowerCase(Locale.ROOT))
@@ -64,43 +64,43 @@ public class XacThucService {
         if (!vaiTroChoPhep.contains(nguoiDung.getVaiTro())) {
             throw ApiException.khongCoQuyen("Tài khoản không có quyền truy cập phân hệ này");
         }
-        if (nguoiDung.getTrangThai() == NguoiDungStatus.PENDING) {
+        if (nguoiDung.getTrangThai() == TrangThaiNguoiDung.PENDING) {
             log.info("login.blocked userId={} status=PENDING", nguoiDung.getMaNguoiDung());
             throw ApiException.tao(HttpStatus.FORBIDDEN, "MSG-E017");
         }
-        if (nguoiDung.getTrangThai() == NguoiDungStatus.REJECTED) {
+        if (nguoiDung.getTrangThai() == TrangThaiNguoiDung.REJECTED) {
             log.info("login.blocked userId={} status=REJECTED", nguoiDung.getMaNguoiDung());
             throw ApiException.tao(HttpStatus.FORBIDDEN, "MSG-E018", nguoiDung.getGhiChuDuyet());
         }
-        return new LoginResult(jwtService.phatHanh(nguoiDung), NguoiDungInfo.tuNguoiDung(nguoiDung));
+        return new PhienDangNhap(jwtService.phatHanh(nguoiDung), ThongTinNguoiDung.tuNguoiDung(nguoiDung));
     }
 
     @Transactional(timeout = 3)
-    public NguoiDungInfo dangKy(RegisterRequest req) {
-        Map<String, String> loiTruong = kiemTraDuLieu(req);
+    public ThongTinNguoiDung dangKy(YeuCauDangKy yeuCau) {
+        Map<String, String> loiTruong = kiemTraDuLieu(yeuCau);
         if (!loiTruong.isEmpty()) throw ApiException.duLieuKhongHopLe(loiTruong);
         if (nguoiDungRepository.existsBySoCanCuocCongDanOrTenDangNhapOrEmailIgnoreCase(
-                req.citizenId(), req.citizenId(), req.email())) {
-            throw taoLoiTrungTaiKhoan(req.citizenId());
+                yeuCau.soCccd(), yeuCau.soCccd(), yeuCau.email())) {
+            throw taoLoiTrungTaiKhoan(yeuCau.soCccd());
         }
         NguoiDung nguoiDung = new NguoiDung(
-                req.citizenId(), passwordEncoder.encode(req.password()), req.fullName(), VaiTro.CITIZEN);
-        nguoiDung.setSoCanCuocCongDan(req.citizenId());
-        nguoiDung.setTrangThai(NguoiDungStatus.PENDING);
-        nguoiDung.setEmail(req.email());
-        nguoiDung.setSoDienThoai(req.phone());
-        nguoiDung.setDiaChi(req.provinceCode(), req.provinceName(), req.wardCode(), req.wardName(), req.addressDetail());
+                yeuCau.soCccd(), passwordEncoder.encode(yeuCau.matKhau()), yeuCau.hoTen(), VaiTro.CITIZEN);
+        nguoiDung.setSoCanCuocCongDan(yeuCau.soCccd());
+        nguoiDung.setTrangThai(TrangThaiNguoiDung.PENDING);
+        nguoiDung.setEmail(yeuCau.email());
+        nguoiDung.setSoDienThoai(yeuCau.soDienThoai());
+        nguoiDung.setDiaChi(yeuCau.maTinh(), yeuCau.tenTinh(), yeuCau.maXa(), yeuCau.tenXa(), yeuCau.diaChiChiTiet());
         try {
             nguoiDungRepository.saveAndFlush(nguoiDung);
         } catch (DataIntegrityViolationException e) {
             // 23505 = trùng khóa; lỗi dữ liệu khác để ApiExceptionHandler ghi log và trả 500.
             if (e.getMostSpecificCause() instanceof SQLException loiSql && "23505".equals(loiSql.getSQLState())) {
-                throw taoLoiTrungTaiKhoan(req.citizenId());
+                throw taoLoiTrungTaiKhoan(yeuCau.soCccd());
             }
             throw e;
         }
         log.info("register.success userId={}", nguoiDung.getMaNguoiDung());
-        return NguoiDungInfo.tuNguoiDung(nguoiDung);
+        return ThongTinNguoiDung.tuNguoiDung(nguoiDung);
     }
 
     private ApiException taoLoiTrungTaiKhoan(String soCanCuocCongDan) {
@@ -114,28 +114,30 @@ public class XacThucService {
     }
 
     @Transactional(readOnly = true)
-    public NguoiDungInfo layThongTinCaNhan() {
-        return nguoiDungRepository.findById(CurrentUser.layMaNguoiDung()).map(NguoiDungInfo::tuNguoiDung)
+    public ThongTinNguoiDung layThongTinCaNhan() {
+        return nguoiDungRepository.findById(CurrentUser.layMaNguoiDung()).map(ThongTinNguoiDung::tuNguoiDung)
                 .orElseThrow(() -> ApiException.chuaXacThuc("Tài khoản không còn tồn tại"));
     }
 
-    private Map<String, String> kiemTraDuLieu(RegisterRequest r) {
+    private Map<String, String> kiemTraDuLieu(YeuCauDangKy r) {
         Map<String, String> f = new LinkedHashMap<>();
-        if (kiemTraBatBuoc(f, "fullName", r.fullName())) kiemTraDoDai(f, "fullName", r.fullName(), HO_TEN_TOI_DA);
-        if (kiemTraBatBuoc(f, "citizenId", r.citizenId())) {
-            kiemTraDinhDang(f, "citizenId", r.citizenId(), DINH_DANG_CCCD);
+        if (kiemTraBatBuoc(f, "hoTen", r.hoTen())) kiemTraDoDai(f, "hoTen", r.hoTen(), HO_TEN_TOI_DA);
+        if (kiemTraBatBuoc(f, "soCccd", r.soCccd())) {
+            kiemTraDinhDang(f, "soCccd", r.soCccd(), DINH_DANG_CCCD);
         }
-        if (kiemTraBatBuoc(f, "phone", r.phone())) kiemTraDinhDang(f, "phone", r.phone(), DINH_DANG_SO_DIEN_THOAI);
+        if (kiemTraBatBuoc(f, "soDienThoai", r.soDienThoai())) {
+            kiemTraDinhDang(f, "soDienThoai", r.soDienThoai(), DINH_DANG_SO_DIEN_THOAI);
+        }
         if (kiemTraBatBuoc(f, "email", r.email()) && kiemTraDoDai(f, "email", r.email(), EMAIL_TOI_DA)) {
             kiemTraDinhDang(f, "email", r.email(), DINH_DANG_EMAIL);
         }
-        if (kiemTraBatBuoc(f, "password", r.password()) && !DINH_DANG_MAT_KHAU.matcher(r.password()).matches()) {
-            themLoi(f, "password", "MSG-E003");
+        if (kiemTraBatBuoc(f, "matKhau", r.matKhau()) && !DINH_DANG_MAT_KHAU.matcher(r.matKhau()).matches()) {
+            themLoi(f, "matKhau", "MSG-E003");
         }
-        kiemTraDiaDanh(f, "provinceCode", r.provinceCode(), r.provinceName());
-        kiemTraDiaDanh(f, "wardCode", r.wardCode(), r.wardName());
-        if (kiemTraBatBuoc(f, "addressDetail", r.addressDetail())) {
-            kiemTraDoDai(f, "addressDetail", r.addressDetail(), DIA_CHI_TOI_DA);
+        kiemTraDiaDanh(f, "maTinh", r.maTinh(), r.tenTinh());
+        kiemTraDiaDanh(f, "maXa", r.maXa(), r.tenXa());
+        if (kiemTraBatBuoc(f, "diaChiChiTiet", r.diaChiChiTiet())) {
+            kiemTraDoDai(f, "diaChiChiTiet", r.diaChiChiTiet(), DIA_CHI_TOI_DA);
         }
         return f;
     }
@@ -168,5 +170,5 @@ public class XacThucService {
 
     private static boolean laRong(String s) { return s == null || s.isEmpty(); }
 
-    public record LoginResult(JwtService.IssuedToken token, NguoiDungInfo user) {}
+    public record PhienDangNhap(JwtService.IssuedToken token, ThongTinNguoiDung nguoiDung) {}
 }

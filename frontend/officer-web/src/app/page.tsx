@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { useAuth } from "@/components/AuthProvider";
 
-export default function HomePage() {
+export default function TrangChu() {
   const { user, loading } = useAuth();
 
   return (
@@ -15,8 +15,8 @@ export default function HomePage() {
       <h1 className="font-official mt-1 text-2xl font-bold text-[#172030]">Phân hệ cán bộ</h1>
       {!loading && user ? (
         <div className="mt-4 rounded border border-[#86EFAC] bg-[#F0FDF4] p-4 text-sm text-[#166534]">
-          Xin chào <strong>{user.fullName}</strong> ({user.role}
-          {user.agency ? ` · ${user.agency}` : ""}).
+          Xin chào <strong>{user.hoTen}</strong> ({user.vaiTro}
+          {user.donVi ? ` · ${user.donVi}` : ""}).
         </div>
       ) : (
         <div className="mt-4 space-y-4">

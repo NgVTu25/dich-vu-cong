@@ -1,4 +1,4 @@
-/* Trang đăng nhập công dân (POST /api/auth/login qua AuthProvider). */
+/* Trang đăng nhập công dân (POST /api/xac-thuc/dang-nhap qua AuthProvider). */
 "use client";
 
 import Link from "next/link";
@@ -9,12 +9,12 @@ import { Alert, Button, Field, Notice } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import { msg } from "@/lib/messages";
 
-function RegisteredNotice() {
+function ThongBaoDaDangKy() {
   const sp = useSearchParams();
-  return sp.get("registered") === "1" ? <Notice>{msg("MSG-I005")}</Notice> : null;
+  return sp.get("daDangKy") === "1" ? <Notice>{msg("MSG-I005")}</Notice> : null;
 }
 
-export default function LoginPage() {
+export default function TrangDangNhap() {
   const { login } = useAuth();
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -26,7 +26,7 @@ export default function LoginPage() {
     setSubmitting(true);
     setError(null);
     try {
-      await login(String(form.get("username") ?? ""), String(form.get("password") ?? ""));
+      await login(String(form.get("tenDangNhap") ?? ""), String(form.get("matKhau") ?? ""));
       router.push("/");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : msg("MSG-E999"));
@@ -44,11 +44,11 @@ export default function LoginPage() {
       </div>
       <form onSubmit={onSubmit} className="space-y-4">
         <Suspense fallback={null}>
-          <RegisteredNotice />
+          <ThongBaoDaDangKy />
         </Suspense>
         {error && <Alert>{error}</Alert>}
-        <Field label="Tên đăng nhập" name="username" required autoComplete="username" />
-        <Field label="Mật khẩu" name="password" type="password" required autoComplete="current-password" />
+        <Field label="Tên đăng nhập" name="tenDangNhap" required autoComplete="username" />
+        <Field label="Mật khẩu" name="matKhau" type="password" required autoComplete="current-password" />
         <Button type="submit" disabled={submitting} className="w-full">
           {submitting ? "Đang đăng nhập..." : "Đăng nhập"}
         </Button>

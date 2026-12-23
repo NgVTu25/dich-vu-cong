@@ -1,8 +1,8 @@
 /* Trang duyệt tài khoản người dân theo định danh (SCR-OFF-005). */
 import { Suspense } from "react";
-import { AccountReview } from "./AccountReview";
+import { XetDuyetTaiKhoan } from "./XetDuyetTaiKhoan";
 
-export default function AccountReviewPage({ params }: { params: Promise<{ id: string }> }) {
+export default function TrangXetDuyetTaiKhoan({ params }: { params: Promise<{ id: string }> }) {
   return (
     <Suspense
       fallback={
@@ -11,7 +11,7 @@ export default function AccountReviewPage({ params }: { params: Promise<{ id: st
         </p>
       }
     >
-      <AccountReview params={params} />
+      <XetDuyetTaiKhoan params={params} />
     </Suspense>
   );
 }

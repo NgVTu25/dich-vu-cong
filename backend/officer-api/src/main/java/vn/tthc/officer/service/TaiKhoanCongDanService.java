@@ -18,17 +18,17 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.namedparam.SqlParameterSource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import vn.tthc.officer.domain.NguoiDungStatus;
+import vn.tthc.officer.domain.TrangThaiNguoiDung;
 import vn.tthc.officer.security.CurrentUser;
 import vn.tthc.officer.web.ApiException;
-import vn.tthc.officer.web.DoiChieuDtos.Item;
-import vn.tthc.officer.web.DoiChieuDtos.Summary;
-import vn.tthc.officer.web.PageResult;
-import vn.tthc.officer.web.TaiKhoanCongDanDtos.Account;
-import vn.tthc.officer.web.TaiKhoanCongDanDtos.AccountDetail;
-import vn.tthc.officer.web.TaiKhoanCongDanDtos.AccountRow;
-import vn.tthc.officer.web.TaiKhoanCongDanDtos.AutoRejectAccountsResponse;
-import vn.tthc.officer.web.TaiKhoanCongDanDtos.Registry;
+import vn.tthc.officer.web.DoiChieuDtos.MucDoiChieu;
+import vn.tthc.officer.web.DoiChieuDtos.TongHopDoiChieu;
+import vn.tthc.officer.web.KetQuaTrang;
+import vn.tthc.officer.web.TaiKhoanCongDanDtos.DuLieuDanCu;
+import vn.tthc.officer.web.TaiKhoanCongDanDtos.KetQuaTuDongTuChoi;
+import vn.tthc.officer.web.TaiKhoanCongDanDtos.TaiKhoan;
+import vn.tthc.officer.web.TaiKhoanCongDanDtos.TaiKhoanChiTiet;
+import vn.tthc.officer.web.TaiKhoanCongDanDtos.TaiKhoanTomTat;
 
 @Service
 public class TaiKhoanCongDanService {
@@ -45,33 +45,33 @@ public class TaiKhoanCongDanService {
     }
 
     @Transactional(readOnly = true, timeout = 5)
-    public PageResult<AccountRow> layDanhSach(NguoiDungStatus trangThai, int trang, int kichThuoc) {
+    public KetQuaTrang<TaiKhoanTomTat> layDanhSach(TrangThaiNguoiDung trangThai, int trang, int kichThuoc) {
         Map<String, Object> thamSo = Map.of("trangThai", trangThai.name(), "kichThuoc", kichThuoc,
                 "viTriBatDau", (long) trang * kichThuoc);
-        List<AccountRow> danhSach = jdbc.query("""
+        List<TaiKhoanTomTat> danhSach = jdbc.query("""
                 SELECT u.ID, u.HO_TEN, u.SO_CCCD, u.SO_DIEN_THOAI, u.EMAIL, u.NGAY_TAO, u.TRANG_THAI,
                        (r.SO_CCCD IS NOT NULL) AS co_du_lieu_dan_cu
                   FROM NGUOI_DUNG u
                   LEFT JOIN CONG_DAN r ON r.SO_CCCD = u.SO_CCCD
                  WHERE u.VAI_TRO = 'CITIZEN' AND u.TRANG_THAI = :trangThai
                  ORDER BY u.NGAY_TAO ASC, u.ID
-                 LIMIT :kichThuoc OFFSET :viTriBatDau""", thamSo, (rs, i) -> new AccountRow(
+                 LIMIT :kichThuoc OFFSET :viTriBatDau""", thamSo, (rs, i) -> new TaiKhoanTomTat(
                 layUuid(rs, "id"), rs.getString("ho_ten"), rs.getString("so_cccd"), rs.getString("so_dien_thoai"),
                 rs.getString("email"), layThoiDiem(rs, "ngay_tao"), rs.getString("trang_thai"),
                 rs.getBoolean("co_du_lieu_dan_cu")));
         Long tongSo = jdbc.queryForObject(
                 "SELECT count(*) FROM NGUOI_DUNG WHERE VAI_TRO = 'CITIZEN' AND TRANG_THAI = :trangThai",
                 thamSo, Long.class);
-        return PageResult.tao(danhSach, trang, kichThuoc, tongSo == null ? 0 : tongSo);
+        return KetQuaTrang.tao(danhSach, trang, kichThuoc, tongSo == null ? 0 : tongSo);
     }
 
     @Transactional(readOnly = true, timeout = 5)
-    public AccountDetail layChiTiet(UUID id) {
-        List<Account> danhSach = jdbc.query("""
+    public TaiKhoanChiTiet layChiTiet(UUID id) {
+        List<TaiKhoan> danhSach = jdbc.query("""
                 SELECT u.*, rv.HO_TEN AS TEN_NGUOI_DUYET
                   FROM NGUOI_DUNG u
                   LEFT JOIN NGUOI_DUNG rv ON rv.ID = u.ID_NGUOI_DUYET
-                 WHERE u.ID = :id AND u.VAI_TRO = 'CITIZEN'""", Map.of("id", id), (rs, i) -> new Account(
+                 WHERE u.ID = :id AND u.VAI_TRO = 'CITIZEN'""", Map.of("id", id), (rs, i) -> new TaiKhoan(
                 layUuid(rs, "id"), rs.getString("ho_ten"), rs.getString("so_cccd"), rs.getString("so_dien_thoai"),
                 rs.getString("email"), laySoNguyen(rs, "ma_tinh"), rs.getString("ten_tinh"),
                 laySoNguyen(rs, "ma_xa"), rs.getString("ten_xa"), rs.getString("dia_chi_chi_tiet"),
@@ -80,9 +80,9 @@ public class TaiKhoanCongDanService {
         if (danhSach.isEmpty()) {
             throw ApiException.tao(HttpStatus.NOT_FOUND, "MSG-E010", "tài khoản");
         }
-        Account taiKhoan = danhSach.get(0);
+        TaiKhoan taiKhoan = danhSach.get(0);
         Map<String, Object> banGhiDanCu = null;
-        if (taiKhoan.citizenId() != null) {
+        if (taiKhoan.soCccd() != null) {
             List<Map<String, Object>> danhSachDanCu = jdbc.queryForList("""
                     SELECT r.*,
                            h.SO_CCCD_CHU_HO,
@@ -97,34 +97,34 @@ public class TaiKhoanCongDanService {
                         ON ch.SO_CCCD = h.SO_CCCD_CHU_HO
                      WHERE r.SO_CCCD = :soCccd
                      ORDER BY CASE WHEN h.ID IS NOT NULL THEN 0 ELSE 1 END, tv.NGAY_VAO_HO DESC
-                     LIMIT 1""", Map.of("soCccd", taiKhoan.citizenId()));
+                     LIMIT 1""", Map.of("soCccd", taiKhoan.soCccd()));
             if (!danhSachDanCu.isEmpty()) {
                 banGhiDanCu = danhSachDanCu.get(0);
             }
         }
-        List<Item> mucDoiChieu = taoDanhSachDoiChieu(taiKhoan, banGhiDanCu);
+        List<MucDoiChieu> mucDoiChieu = taoDanhSachDoiChieu(taiKhoan, banGhiDanCu);
         var ketQuaCoBan = kiemTraThongTinCoBan.kiemTraTaiKhoan(
-                taiKhoan.citizenId(), taiKhoan.fullName(), taiKhoan.phone(),
+                taiKhoan.soCccd(), taiKhoan.hoTen(), taiKhoan.soDienThoai(),
                 banGhiDanCu == null ? null : (String) banGhiDanCu.get("so_cccd"),
                 banGhiDanCu == null ? null : (String) banGhiDanCu.get("ho_ten"),
                 banGhiDanCu == null ? null : (String) banGhiDanCu.get("so_dien_thoai"));
-        return new AccountDetail(taiKhoan, banGhiDanCu == null ? null : taoThongTinDanCu(banGhiDanCu), Summary.tao(mucDoiChieu), mucDoiChieu,
+        return new TaiKhoanChiTiet(taiKhoan, banGhiDanCu == null ? null : taoThongTinDanCu(banGhiDanCu), TongHopDoiChieu.tao(mucDoiChieu), mucDoiChieu,
                 ketQuaCoBan.khop(), ketQuaCoBan.truongLech());
     }
 
     @Transactional(timeout = 5)
-    public AccountDetail xetDuyet(UUID id, String quyetDinh, String ghiChu) {
-        AccountDetail chiTiet = layChiTiet(id);
-        if (!NguoiDungStatus.PENDING.name().equals(chiTiet.account().status())) {
+    public TaiKhoanChiTiet xetDuyet(UUID id, String quyetDinh, String ghiChu) {
+        TaiKhoanChiTiet chiTiet = layChiTiet(id);
+        if (!TrangThaiNguoiDung.PENDING.name().equals(chiTiet.taiKhoan().trangThai())) {
             throw ApiException.tao(HttpStatus.CONFLICT, "MSG-E019");
         }
         boolean pheDuyet = "APPROVE".equals(quyetDinh);
-        if (pheDuyet && !chiTiet.basicInfoMatched()) {
-            throw ApiException.tao(HttpStatus.BAD_REQUEST, "MSG-E021", String.join(", ", chiTiet.basicInfoMismatches()));
+        if (pheDuyet && !chiTiet.khopThongTinCoBan()) {
+            throw ApiException.tao(HttpStatus.BAD_REQUEST, "MSG-E021", String.join(", ", chiTiet.truongLech()));
         }
         UUID nguoiDuyet = CurrentUser.layMaNguoiDung();
         Map<String, Object> thamSo = new HashMap<>();
-        thamSo.put("trangThaiMoi", (pheDuyet ? NguoiDungStatus.ACTIVE : NguoiDungStatus.REJECTED).name());
+        thamSo.put("trangThaiMoi", (pheDuyet ? TrangThaiNguoiDung.ACTIVE : TrangThaiNguoiDung.REJECTED).name());
         thamSo.put("maNguoiDuyet", nguoiDuyet);
         thamSo.put("thoiDiem", Timestamp.from(Instant.now()));
         thamSo.put("ghiChu", ghiChu);
@@ -143,7 +143,7 @@ public class TaiKhoanCongDanService {
     }
 
     @Transactional(timeout = 10)
-    public AutoRejectAccountsResponse tuDongTuChoiKhongKhop() {
+    public KetQuaTuDongTuChoi tuDongTuChoiKhongKhop() {
         // Khóa dòng để không ghi đè quyết định của cán bộ khác đang duyệt.
         List<Map<String, Object>> danhSachChoDuyet = jdbc.queryForList("""
                 SELECT u.ID, u.SO_CCCD, u.HO_TEN, u.SO_DIEN_THOAI,
@@ -181,43 +181,43 @@ public class TaiKhoanCongDanService {
 
         log.info("account.auto_reject checked={} rejected={} by={}",
                 danhSachChoDuyet.size(), cccdBiTuChoi.size(), maCanBo);
-        return new AutoRejectAccountsResponse(
+        return new KetQuaTuDongTuChoi(
                 danhSachChoDuyet.size(), cccdBiTuChoi.size(), cccdBiTuChoi);
     }
 
-    private static List<Item> taoDanhSachDoiChieu(Account taiKhoan, Map<String, Object> banGhiDanCu) {
+    private static List<MucDoiChieu> taoDanhSachDoiChieu(TaiKhoan taiKhoan, Map<String, Object> banGhiDanCu) {
         return List.of(
-                taoMucDoiChieu("fullName", "Họ và tên", "TEXT", taiKhoan.fullName(), null, banGhiDanCu, "ho_ten", null),
-                taoMucDoiChieu("phone", "Số điện thoại", "CODE", taiKhoan.phone(), null, banGhiDanCu, "so_dien_thoai", null),
+                taoMucDoiChieu("hoTen", "Họ và tên", "TEXT", taiKhoan.hoTen(), null, banGhiDanCu, "ho_ten", null),
+                taoMucDoiChieu("soDienThoai", "Số điện thoại", "CODE", taiKhoan.soDienThoai(), null, banGhiDanCu, "so_dien_thoai", null),
                 taoMucDoiChieu("email", "Email", "TEXT", taiKhoan.email(), null, banGhiDanCu, "email", null),
-                taoMucDoiChieu("provinceCode", "Tỉnh/Thành phố", "CODE", chuyenThanhChuoi(taiKhoan.provinceCode()),
-                        ghepMaVaTen(taiKhoan.provinceCode(), taiKhoan.provinceName()), banGhiDanCu, "ma_tinh_hien_tai",
+                taoMucDoiChieu("maTinh", "Tỉnh/Thành phố", "CODE", chuyenThanhChuoi(taiKhoan.maTinh()),
+                        ghepMaVaTen(taiKhoan.maTinh(), taiKhoan.tenTinh()), banGhiDanCu, "ma_tinh_hien_tai",
                         banGhiDanCu == null ? null : ghepMaVaTen(banGhiDanCu.get("ma_tinh_hien_tai"), (String) banGhiDanCu.get("ten_tinh_hien_tai"))),
-                taoMucDoiChieu("wardCode", "Phường/Xã", "CODE", chuyenThanhChuoi(taiKhoan.wardCode()),
-                        ghepMaVaTen(taiKhoan.wardCode(), taiKhoan.wardName()), banGhiDanCu, "ma_xa_hien_tai",
+                taoMucDoiChieu("maXa", "Phường/Xã", "CODE", chuyenThanhChuoi(taiKhoan.maXa()),
+                        ghepMaVaTen(taiKhoan.maXa(), taiKhoan.tenXa()), banGhiDanCu, "ma_xa_hien_tai",
                         banGhiDanCu == null ? null : ghepMaVaTen(banGhiDanCu.get("ma_xa_hien_tai"), (String) banGhiDanCu.get("ten_xa_hien_tai"))),
-                taoMucDoiChieu("addressDetail", "Địa chỉ chi tiết", "ADDRESS_TEXT", taiKhoan.addressDetail(), null, banGhiDanCu,
+                taoMucDoiChieu("diaChiChiTiet", "Địa chỉ chi tiết", "ADDRESS_TEXT", taiKhoan.diaChiChiTiet(), null, banGhiDanCu,
                         "dia_chi_hien_tai", null));
     }
 
-    private static Item taoMucDoiChieu(String ma, String nhan, String kieu, String giaTriKhaiTho, String giaTriKhaiHienThi,
+    private static MucDoiChieu taoMucDoiChieu(String khoa, String nhan, String kieu, String giaTriKhaiTho, String giaTriKhaiHienThi,
                              Map<String, Object> banGhiDanCu, String cotDanCu, String giaTriDanCuHienThi) {
         if (GiaTriDanCu.laRong(giaTriKhaiTho)) {
-            return new Item(DOI_TUONG, ma, nhan, kieu, null, null, "EMPTY");
+            return new MucDoiChieu(DOI_TUONG, khoa, nhan, kieu, null, null, "EMPTY");
         }
         String giaTriKhai = giaTriKhaiHienThi != null ? giaTriKhaiHienThi : giaTriKhaiTho.trim();
         if (banGhiDanCu == null) {
-            return new Item(DOI_TUONG, ma, nhan, kieu, giaTriKhai, null, "NOT_FOUND");
+            return new MucDoiChieu(DOI_TUONG, khoa, nhan, kieu, giaTriKhai, null, "NOT_FOUND");
         }
         String giaTriDanCuTho = chuyenThanhChuoi(banGhiDanCu.get(cotDanCu));
         String giaTriDanCu = giaTriDanCuHienThi != null ? giaTriDanCuHienThi : (GiaTriDanCu.laRong(giaTriDanCuTho) ? "—" : giaTriDanCuTho);
         String ketQua = GiaTriDanCu.giongNhau(kieu, giaTriKhaiTho, giaTriDanCuTho) ? "MATCH" : "MISMATCH";
-        return new Item(DOI_TUONG, ma, nhan, kieu, giaTriKhai, giaTriDanCu, ketQua);
+        return new MucDoiChieu(DOI_TUONG, khoa, nhan, kieu, giaTriKhai, giaTriDanCu, ketQua);
     }
 
-    private static Registry taoThongTinDanCu(Map<String, Object> banGhi) {
+    private static DuLieuDanCu taoThongTinDanCu(Map<String, Object> banGhi) {
         java.sql.Date ngaySinh = (java.sql.Date) banGhi.get("ngay_sinh");
-        return new Registry(
+        return new DuLieuDanCu(
                 (String) banGhi.get("so_cccd"), (String) banGhi.get("ho_ten"),
                 ngaySinh == null ? null : ngaySinh.toLocalDate(), (String) banGhi.get("gioi_tinh"), (String) banGhi.get("quoc_tich"),
                 (String) banGhi.get("dan_toc"), (String) banGhi.get("que_quan"),
