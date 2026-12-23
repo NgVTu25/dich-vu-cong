@@ -62,7 +62,7 @@ class LuuTruS3ServiceIT {
     }
 
     private static LuuTruS3Service newService(String targetEndpoint, String secretKey) {
-        return new LuuTruS3Service(new TthcProperties(new TthcProperties.Storage(
+        return new LuuTruS3Service(new TthcProperties(null, null, null, new TthcProperties.Storage(
                 targetEndpoint, cfg.region(), cfg.accessKey(), secretKey, cfg.bucket())));
     }
 

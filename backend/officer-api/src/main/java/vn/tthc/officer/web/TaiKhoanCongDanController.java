@@ -19,40 +19,41 @@ import vn.tthc.officer.web.TaiKhoanCongDanDtos.AutoRejectAccountsResponse;
 import vn.tthc.officer.web.TaiKhoanCongDanDtos.ReviewRequest;
 
 @RestController
-@RequestMapping("/api/citizen-accounts")
+@RequestMapping("/api/tai-khoan-cong-dan")
 public class TaiKhoanCongDanController {
 
-    private final TaiKhoanCongDanService accounts;
+    private final TaiKhoanCongDanService taiKhoanCongDanService;
     private final MessageSource messages;
 
-    public TaiKhoanCongDanController(TaiKhoanCongDanService accounts, MessageSource messages) {
-        this.accounts = accounts;
+    public TaiKhoanCongDanController(TaiKhoanCongDanService taiKhoanCongDanService, MessageSource messages) {
+        this.taiKhoanCongDanService = taiKhoanCongDanService;
         this.messages = messages;
     }
 
     @GetMapping
-    public PageResult<AccountRow> list(@RequestParam(required = false) String status,
-                                       @RequestParam(required = false) String page,
-                                       @RequestParam(required = false) String size) {
-        Map<String, String> fields = new LinkedHashMap<>();
-        NguoiDungStatus st = Params.enumParam(status, NguoiDungStatus.PENDING, NguoiDungStatus.class,
-                "status", "Trạng thái", fields, messages);
-        int p = Params.intParam(page, 0, 0, Integer.MAX_VALUE, "page", "Trang", fields, messages);
-        int s = Params.intParam(size, 20, 1, 100, "size", "Số dòng", fields, messages);
-        if (!fields.isEmpty()) {
-            throw ApiException.duLieuKhongHopLe(fields);
+    public PageResult<AccountRow> layDanhSach(
+            @RequestParam(name = "status", required = false) String trangThaiTho,
+            @RequestParam(name = "page", required = false) String trangTho,
+            @RequestParam(name = "size", required = false) String kichThuocTho) {
+        Map<String, String> loiTruong = new LinkedHashMap<>();
+        NguoiDungStatus trangThai = Params.layThamSoEnum(trangThaiTho, NguoiDungStatus.PENDING, NguoiDungStatus.class,
+                "status", "Trạng thái", loiTruong, messages);
+        int trang = Params.layThamSoNguyen(trangTho, 0, 0, Integer.MAX_VALUE, "page", "Trang", loiTruong, messages);
+        int kichThuoc = Params.layThamSoNguyen(kichThuocTho, 20, 1, 100, "size", "Số dòng", loiTruong, messages);
+        if (!loiTruong.isEmpty()) {
+            throw ApiException.duLieuKhongHopLe(loiTruong);
         }
-        return accounts.list(st, p, s);
+        return taiKhoanCongDanService.layDanhSach(trangThai, trang, kichThuoc);
     }
 
     @GetMapping("/{id}")
     public AccountDetail get(@PathVariable String id) {
-        return accounts.get(Params.uuid(id, "tài khoản"));
+        return taiKhoanCongDanService.get(Params.uuid(id, "tài khoản"));
     }
 
     @PostMapping("/auto-reject-mismatch")
     public AutoRejectAccountsResponse autoRejectMismatch() {
-        return accounts.autoRejectMismatch();
+        return taiKhoanCongDanService.autoRejectMismatch();
     }
 
     @PostMapping("/{id}/review")
@@ -73,6 +74,6 @@ public class TaiKhoanCongDanController {
         if (!fields.isEmpty()) {
             throw ApiException.duLieuKhongHopLe(fields);
         }
-        return accounts.review(uuid, decision, note);
+        return taiKhoanCongDanService.review(uuid, decision, note);
     }
 }

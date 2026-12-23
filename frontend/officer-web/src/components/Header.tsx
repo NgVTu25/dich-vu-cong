@@ -20,6 +20,7 @@ export function Header() {
           <Link href="/" className="rounded px-2.5 py-1.5 hover:bg-[#0F2342]">Trang chủ</Link>
           {!loading && (user ? (
             <>
+              <Link href="/tai-khoan" className="rounded px-2.5 py-1.5 hover:bg-[#0F2342]">Duyệt tài khoản</Link>
               <span className="rounded bg-[#0F2342] px-2.5 py-1 text-xs">{user.fullName}</span>
               <button
                 type="button"
