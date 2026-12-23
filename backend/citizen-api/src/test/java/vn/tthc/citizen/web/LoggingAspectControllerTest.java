@@ -54,13 +54,13 @@ class LoggingAspectControllerTest {
     }
 
     @Test
-    void ghiLogLoiCuaController(CapturedOutput out) {
+    void UT_152_controllerThrows_logsCallFailed(CapturedOutput out) {
         assertThatThrownBy(() -> taoProxy(new MauController()).boom()).isInstanceOf(IllegalStateException.class);
         assertThat(out.getAll()).contains("call.failed method=MauController.boom()", "error=IllegalStateException");
     }
 
     @Test
-    void khongBatLopNgoaiServiceVaController(CapturedOutput out) {
+    void UT_153_plainClass_notLogged(CapturedOutput out) {
         assertThatThrownBy(() -> taoProxy(new LopThuong()).boom()).isInstanceOf(IllegalStateException.class);
         assertThat(out.getAll()).doesNotContain("call.failed");
     }
