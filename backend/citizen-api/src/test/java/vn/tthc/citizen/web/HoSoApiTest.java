@@ -328,7 +328,7 @@ class HoSoApiTest {
     }
 
     @Test
-    void upload_overFiveFilesOfOneDocument_returns400UntilOneIsDeleted() throws Exception {
+    void UT_170_upload_overFiveFilesOfOneDocument_returns400UntilOneIsDeleted() throws Exception {
         String id = taoNhap(congDan1, "TAM_TRU");
         String idTep = themTep(id, "CT01");
         for (int i = 0; i < 4; i++) themTep(id, "CT01");
@@ -345,7 +345,7 @@ class HoSoApiTest {
     }
 
     @Test
-    void upload_twoAtOnceWithOneSlotLeft_acceptsOnlyOne() throws Exception {
+    void UT_171_upload_twoAtOnceWithOneSlotLeft_acceptsOnlyOne() throws Exception {
         String id = taoNhap(congDan1, "TAM_TRU");
         for (int i = 0; i < 4; i++) themTep(id, "CT01");
         CyclicBarrier cungLuc = new CyclicBarrier(2);
