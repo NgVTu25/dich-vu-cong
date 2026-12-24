@@ -7,6 +7,7 @@ const MESSAGES = {
   "MSG-E007": "{0} không được vượt quá {1} ký tự.",
   "MSG-E008": "Vui lòng chọn {0}.",
   "MSG-E009": "Không tải được danh sách {0}, vui lòng thử lại.",
+  "MSG-E013": "Tệp không được vượt quá {0}.",
   "MSG-E999": "Hệ thống đang bận, vui lòng thử lại sau.",
   "MSG-I005": "Đăng ký thành công. Tài khoản sẽ được cán bộ duyệt trước khi đăng nhập.",
 } as const;

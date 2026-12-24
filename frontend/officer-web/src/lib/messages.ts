@@ -2,6 +2,7 @@
 const MESSAGES = {
   "MSG-E001": "Vui lòng nhập {0}.",
   "MSG-E007": "{0} không được vượt quá {1} ký tự.",
+  "MSG-E013": "Tệp không được vượt quá {0}.",
   "MSG-E999": "Hệ thống đang bận, vui lòng thử lại sau.",
   "MSG-I004": "Không có dữ liệu dân cư của {0}.",
   "MSG-I006": "Đã duyệt tài khoản.",

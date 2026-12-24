@@ -33,6 +33,18 @@ test.describe("Chuyển tiếp API qua Next.js", () => {
     expect(JSON.stringify(res.headers())).not.toContain(BACKEND.host);
   });
 
+  test("Request đúng 12 MB được chuyển đủ; lớn hơn thì trả 413 MSG-E013 và không gọi backend", async ({ request }) => {
+    const gui = (soByte: number) =>
+      request.post("/api/ho-so", { headers: { "Content-Type": "text/plain" }, data: "a".repeat(soByte) });
+    expect((await gui(12 * 1024 * 1024)).status()).toBe(409);
+    expect(seen[0].body.length).toBe(12 * 1024 * 1024);
+
+    const res = await gui(12 * 1024 * 1024 + 1);
+    expect(res.status()).toBe(413);
+    expect(await res.json()).toEqual({ code: "MSG-E013", message: "Tệp không được vượt quá 10 MB." });
+    expect(seen).toHaveLength(1);
+  });
+
   test("Danh mục tỉnh/xã: thêm lại dấu / cuối cho danh sách tỉnh, tự thêm depth=2 cho xã", async ({ request }) => {
     await request.get("/tinh-thanh");
     await request.get("/tinh-thanh/1");
