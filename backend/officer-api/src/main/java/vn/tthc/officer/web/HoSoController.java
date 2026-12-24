@@ -1,4 +1,4 @@
-/** API hồ sơ phía cán bộ: API-OFF-001, 002, 004 (F-OFF-002, F-OFF-004). */
+/** API hồ sơ phía cán bộ: API-OFF-001, 002, 004, 008 (F-OFF-002, F-OFF-003, F-OFF-004). */
 package vn.tthc.officer.web;
 
 import java.nio.charset.StandardCharsets;
@@ -11,11 +11,13 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.tthc.officer.domain.TrangThaiHoSo;
 import vn.tthc.officer.service.TraCuuHoSoService;
+import vn.tthc.officer.service.XuLyHoSoService;
 import vn.tthc.officer.web.HoSoDtos.HoSoChiTiet;
 import vn.tthc.officer.web.HoSoDtos.HoSoTomTat;
 
@@ -26,10 +28,12 @@ public class HoSoController {
     private static final String MOI_TRANG_THAI = "ALL";
 
     private final TraCuuHoSoService traCuuHoSoService;
+    private final XuLyHoSoService xuLyHoSoService;
     private final MessageSource messages;
 
-    public HoSoController(TraCuuHoSoService traCuuHoSoService, MessageSource messages) {
+    public HoSoController(TraCuuHoSoService traCuuHoSoService, XuLyHoSoService xuLyHoSoService, MessageSource messages) {
         this.traCuuHoSoService = traCuuHoSoService;
+        this.xuLyHoSoService = xuLyHoSoService;
         this.messages = messages;
     }
 
@@ -53,6 +57,11 @@ public class HoSoController {
     @GetMapping("/{id}")
     public HoSoChiTiet layChiTiet(@PathVariable String id) {
         return traCuuHoSoService.layChiTiet(Params.layThamSoUuid(id, "hồ sơ"));
+    }
+
+    @PostMapping("/{id}/tiep-nhan")
+    public HoSoChiTiet tiepNhan(@PathVariable String id) {
+        return xuLyHoSoService.tiepNhan(Params.layThamSoUuid(id, "hồ sơ"));
     }
 
     @GetMapping("/{id}/tep/{idTep}")
