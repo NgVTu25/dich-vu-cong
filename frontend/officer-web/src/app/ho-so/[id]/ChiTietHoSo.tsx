@@ -8,10 +8,10 @@ import { useRequireAuth } from "@/components/AuthProvider";
 import { BieuMauLazy } from "@/components/BieuMauLazy";
 import { NhanGiayTo } from "@/components/NhanGiayTo";
 import { NhanTrangThai } from "@/components/NhanTrangThai";
-import { Alert } from "@/components/ui";
+import { Alert, Button, Notice } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import { formatDate, formatDateTime, formatSize } from "@/lib/format";
-import { layHoSo, NHAN_THAO_TAC, NHAN_TRANG_THAI_HO_SO, taiTepVe } from "@/lib/ho-so";
+import { layHoSo, NHAN_THAO_TAC, NHAN_TRANG_THAI_HO_SO, taiTepVe, tiepNhanHoSo } from "@/lib/ho-so";
 import { msg } from "@/lib/messages";
 import type { HoSoChiTiet, ThongTinTep } from "@/lib/types";
 
@@ -22,6 +22,8 @@ export function ChiTietHoSo({ params }: { params: Promise<{ id: string }> }) {
   const user = useRequireAuth();
   const [hoSo, setHoSo] = useState<HoSoChiTiet | null>(null);
   const [loi, setLoi] = useState<string | null>(null);
+  const [thongBao, setThongBao] = useState<string | null>(null);
+  const [dangGui, setDangGui] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -34,6 +36,7 @@ export function ChiTietHoSo({ params }: { params: Promise<{ id: string }> }) {
       // Next.js giữ trang đã rời ở dạng ẩn, nên phải tự xóa để lần mở sau tải lại hồ sơ mới nhất.
       setHoSo(null);
       setLoi(null);
+      setThongBao(null);
     };
   }, [user, id]);
 
@@ -42,10 +45,28 @@ export function ChiTietHoSo({ params }: { params: Promise<{ id: string }> }) {
     taiTepVe(id, tep).catch((e) => setLoi(layThongBaoLoi(e)));
   };
 
+  async function khiTiepNhan() {
+    setLoi(null);
+    setDangGui(true);
+    try {
+      const daTiepNhan = await tiepNhanHoSo(id);
+      if (!daTiepNhan) return;
+      setHoSo(daTiepNhan);
+      setThongBao(msg("MSG-I008"));
+    } catch (e) {
+      setLoi(layThongBaoLoi(e));
+      // 409: cán bộ khác đã tiếp nhận trước; tải lại không được thì giữ nguyên thông báo lỗi.
+      if (e instanceof ApiError && e.status === 409) await layHoSo(id).then(setHoSo).catch(() => {});
+    } finally {
+      setDangGui(false);
+    }
+  }
+
   const tieuDe = "mb-3 text-base font-bold text-[#16325C]";
   return (
     <article className="space-y-5">
       <Link href="/ho-so" className="inline-block text-sm font-medium text-[#16325C] hover:underline">← Danh sách hồ sơ</Link>
+      {thongBao && <Notice>{thongBao}</Notice>}
       {loi && <Alert>{loi}</Alert>}
       {!hoSo && !loi && <p role="status" className="text-sm text-[#475569]">Đang tải...</p>}
       {hoSo && (
@@ -64,6 +85,9 @@ export function ChiTietHoSo({ params }: { params: Promise<{ id: string }> }) {
               {hoSo.tenCanBoXuLy && <><dt>Cán bộ phụ trách</dt><dd>{hoSo.tenCanBoXuLy}</dd></>}
               {hoSo.ghiChuCanBo && <><dt>Ghi chú cán bộ</dt><dd className="whitespace-pre-wrap">{hoSo.ghiChuCanBo}</dd></>}
             </dl>
+            {hoSo.trangThai === "SUBMITTED" && (
+              <Button type="button" className="mt-4" disabled={dangGui} onClick={khiTiepNhan}>Tiếp nhận xử lý</Button>
+            )}
           </div>
 
           <section className="gov-sheet p-5">

@@ -6,14 +6,15 @@ import { useEffect, useState } from "react";
 import { useRequireAuth } from "@/components/AuthProvider";
 import { NhanTrangThai } from "@/components/NhanTrangThai";
 import { Pager } from "@/components/Pager";
-import { Alert } from "@/components/ui";
+import { Alert, Button, Notice } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import { formatDate, formatDateTime, layHomNay } from "@/lib/format";
-import { layDanhSachHoSo, NHAN_TRANG_THAI_HO_SO } from "@/lib/ho-so";
+import { layDanhSachHoSo, NHAN_TRANG_THAI_HO_SO, tiepNhanHoSo } from "@/lib/ho-so";
 import { msg } from "@/lib/messages";
 import type { HoSoTomTat, KetQuaTrang, TrangThaiHoSo } from "@/lib/types";
 
 const BO_LOC: (TrangThaiHoSo | "ALL")[] = ["ALL", "SUBMITTED", "IN_REVIEW", "NEED_SUPPLEMENT", "APPROVED", "REJECTED"];
+const layThongBaoLoi = (e: unknown) => (e instanceof ApiError ? e.message : msg("MSG-E999"));
 const DA_KET_THUC: TrangThaiHoSo[] = ["APPROVED", "REJECTED"];
 
 const laQuaHan = (h: HoSoTomTat) => !!h.hanGiaiQuyet && h.hanGiaiQuyet < layHomNay() && !DA_KET_THUC.includes(h.trangThai);
@@ -23,18 +24,44 @@ export default function TrangHoSo() {
   const [trangThai, setTrangThai] = useState<TrangThaiHoSo | "ALL">("SUBMITTED");
   const [trang, setTrang] = useState(0);
   const [ketQua, setKetQua] = useState<{ khoa: string; duLieu?: KetQuaTrang<HoSoTomTat>; loi?: string } | null>(null);
-  const khoa = `${trangThai}:${trang}`;
+  const [lanTai, setLanTai] = useState(0);
+  const [thaoTac, setThaoTac] = useState<{ thongBao?: string; loi?: string }>({});
+  const [dangGui, setDangGui] = useState(false);
+  const khoa = `${trangThai}:${trang}:${lanTai}`;
 
   useEffect(() => {
     if (!user) return;
     let daHuy = false;
     layDanhSachHoSo(trangThai, trang)
-      .then((duLieu) => !daHuy && setKetQua({ khoa, duLieu }))
-      .catch((e) => !daHuy && setKetQua({ khoa, loi: e instanceof ApiError ? e.message : msg("MSG-E999") }));
+      .then((duLieu) => {
+        if (daHuy) return;
+        // Trang cuối vừa hết hồ sơ sau khi tiếp nhận thì lùi về trang còn dữ liệu.
+        if (trang > 0 && duLieu.danhSach.length === 0) setTrang(Math.max(0, duLieu.tongSoTrang - 1));
+        else setKetQua({ khoa, duLieu });
+      })
+      .catch((e) => !daHuy && setKetQua({ khoa, loi: layThongBaoLoi(e) }));
     return () => {
       daHuy = true;
     };
   }, [user, trangThai, trang, khoa]);
+
+  // Next.js giữ trang đã rời ở dạng ẩn, nên phải tự xóa thông báo cũ.
+  useEffect(() => () => setThaoTac({}), []);
+
+  async function khiTiepNhan(id: string) {
+    setThaoTac({});
+    setDangGui(true);
+    try {
+      if (!(await tiepNhanHoSo(id))) return;
+      setThaoTac({ thongBao: msg("MSG-I008") });
+      setLanTai((n) => n + 1);
+    } catch (e) {
+      setThaoTac({ loi: layThongBaoLoi(e) });
+      if (e instanceof ApiError && e.status === 409) setLanTai((n) => n + 1);
+    } finally {
+      setDangGui(false);
+    }
+  }
 
   if (!user) return <p role="status" className="text-sm text-[#475569]">Đang tải...</p>;
 
@@ -55,6 +82,7 @@ export default function TrangHoSo() {
             onChange={(e) => {
               setTrangThai(e.target.value as TrangThaiHoSo | "ALL");
               setTrang(0);
+              setThaoTac({});
             }}
           >
             {BO_LOC.map((t) => <option key={t} value={t}>{t === "ALL" ? "Tất cả" : NHAN_TRANG_THAI_HO_SO[t]}</option>)}
@@ -62,6 +90,8 @@ export default function TrangHoSo() {
         </label>
       </div>
 
+      {thaoTac.thongBao && <Notice>{thaoTac.thongBao}</Notice>}
+      {thaoTac.loi && <Alert>{thaoTac.loi}</Alert>}
       {loi && <Alert>{loi}</Alert>}
       {!duLieu && !loi && <p role="status" className="gov-sheet p-5 text-sm text-[#475569]">Đang tải...</p>}
       {duLieu?.danhSach.length === 0 && <p className="gov-sheet p-5 text-sm text-[#475569]">Không có hồ sơ.</p>}
@@ -71,7 +101,7 @@ export default function TrangHoSo() {
             <thead className="border-b border-[#D8E0EA] bg-[#F1F5F9] text-left text-xs font-bold uppercase tracking-wide text-[#475569]">
               <tr>
                 <th>Mã hồ sơ</th><th>Thủ tục</th><th>Người nộp</th><th>Ngày nộp</th>
-                <th>Hạn giải quyết</th><th>Trạng thái</th><th>Cán bộ xử lý</th>
+                <th>Hạn giải quyết</th><th>Trạng thái</th><th>Tiếp nhận / Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#D8E0EA]">
@@ -90,7 +120,20 @@ export default function TrangHoSo() {
                     {formatDate(h.hanGiaiQuyet)}{laQuaHan(h) && " (quá hạn)"}
                   </td>
                   <td><NhanTrangThai trangThai={h.trangThai} /></td>
-                  <td>{h.tenCanBoXuLy ?? "Chưa tiếp nhận"}</td>
+                  <td className="whitespace-nowrap">
+                    <div>{h.trangThai === "SUBMITTED" ? "Chưa tiếp nhận" : "Đã tiếp nhận"}</div>
+                    {h.tenCanBoXuLy && <div className="text-xs text-[#475569]">{h.tenCanBoXuLy}</div>}
+                    <div className="mt-1.5 flex items-center gap-3">
+                      {h.trangThai === "SUBMITTED" && (
+                        <Button type="button" className="px-2.5 py-1 text-xs" disabled={dangGui} onClick={() => khiTiepNhan(h.id)}>
+                          Tiếp nhận
+                        </Button>
+                      )}
+                      <Link href={`/ho-so/${h.id}`} className="font-semibold text-[#16325C] hover:underline">
+                        {h.trangThai === "IN_REVIEW" ? "Xử lý" : "Xem"}
+                      </Link>
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>
