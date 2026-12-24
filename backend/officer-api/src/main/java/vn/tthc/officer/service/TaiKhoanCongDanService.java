@@ -247,7 +247,7 @@ public class TaiKhoanCongDanService {
         return giaTri == null ? null : giaTri.toString();
     }
 
-    private static Instant layThoiDiem(ResultSet rs, String tenCot) throws SQLException {
+    static Instant layThoiDiem(ResultSet rs, String tenCot) throws SQLException {
         Timestamp thoiDiem = rs.getTimestamp(tenCot);
         return thoiDiem == null ? null : thoiDiem.toInstant();
     }
