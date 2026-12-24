@@ -1,0 +1,86 @@
+/* Thành phần hồ sơ và tệp đính kèm của từng loại giấy tờ. */
+import { AnhXemTruoc } from "@/components/AnhXemTruoc";
+import { NhanGiayTo } from "@/components/NhanGiayTo";
+import { formatSize } from "@/lib/format";
+import type { GiayToYeuCau, ThongTinTep } from "@/lib/types";
+
+const LOAI_TEP_MAC_DINH = ["pdf", "jpg", "jpeg", "png"];
+
+type Props = {
+  giayToYeuCau: GiayToYeuCau[];
+  tepDinhKem: ThongTinTep[];
+  idHoSo: string | null;
+  khoa: boolean;
+  loi: Record<string, string>;
+  onTaiLen: (maGiayTo: string, tep: File) => void;
+  onXoa: (tep: ThongTinTep) => void;
+  onTaiVe: (tep: ThongTinTep) => void;
+};
+
+export function DanhSachGiayTo({ giayToYeuCau, tepDinhKem, idHoSo, khoa, loi, onTaiLen, onXoa, onTaiVe }: Props) {
+  if (giayToYeuCau.length === 0) {
+    return <p className="gov-sheet px-4 py-3 text-sm text-[#57534E]">Thủ tục này không yêu cầu giấy tờ đính kèm.</p>;
+  }
+  return (
+    <ul className="gov-sheet divide-y divide-[#E2DCD0]" data-testid="document-list">
+      {giayToYeuCau.map((g) => {
+        const loaiTep = g.loaiTep ?? LOAI_TEP_MAC_DINH;
+        return (
+          <li key={g.maGiayTo} className="space-y-2.5 p-4 text-sm" data-testid={`doc-row-${g.maGiayTo}`}>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex-1">
+                <span className="font-semibold">{g.tenGiayTo}</span> <NhanGiayTo giayTo={g} />
+                <p className="mt-0.5 text-xs text-[#57534E]">
+                  Định dạng {loaiTep.join(", ").toUpperCase()}, tối đa {g.dungLuongToiDaKb ? `${g.dungLuongToiDaKb} KB` : "10 MB"}
+                </p>
+              </div>
+              <label className="cursor-pointer rounded border border-[#A61C1C] px-3 py-1.5 text-xs font-semibold text-[#8B1515] focus-within:ring-2 focus-within:ring-[#A61C1C]/40 hover:bg-[#FAF5EF] has-disabled:pointer-events-none has-disabled:opacity-60">
+                Chọn tệp
+                <input
+                  type="file"
+                  className="sr-only"
+                  aria-label={`Chọn tệp ${g.tenGiayTo}`}
+                  data-testid={`file-input-${g.maGiayTo}`}
+                  accept={loaiTep.map((duoi) => `.${duoi}`).join(",")}
+                  disabled={khoa}
+                  onChange={(e) => {
+                    const tep = e.target.files?.[0];
+                    e.target.value = "";
+                    if (tep) onTaiLen(g.maGiayTo, tep);
+                  }}
+                />
+              </label>
+            </div>
+            {tepDinhKem.filter((t) => t.maGiayTo === g.maGiayTo).map((t) => (
+              <div key={t.id} className="space-y-2 rounded border border-[#E2DCD0] bg-[#FAF7F2] px-3 py-2 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span>
+                    <button type="button" className="font-medium text-[#8B1515] hover:underline" onClick={() => onTaiVe(t)}>
+                      {t.tenTep}
+                    </button>{" "}
+                    <span className="tabular-nums text-[#57534E]">({formatSize(t.dungLuong)})</span>
+                  </span>
+                  <button
+                    type="button"
+                    disabled={khoa}
+                    aria-label={`Xóa ${t.tenTep}`}
+                    className="font-medium text-[#57534E] hover:text-[#A61C1C]"
+                    onClick={() => onXoa(t)}
+                  >
+                    Xóa
+                  </button>
+                </div>
+                {idHoSo && t.loaiTep.startsWith("image/") && <AnhXemTruoc idHoSo={idHoSo} tep={t} />}
+              </div>
+            ))}
+            {loi[g.maGiayTo] && (
+              <p role="alert" className="text-xs font-medium text-[#B91C1C]" data-testid={`doc-error-${g.maGiayTo}`}>
+                {loi[g.maGiayTo]}
+              </p>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

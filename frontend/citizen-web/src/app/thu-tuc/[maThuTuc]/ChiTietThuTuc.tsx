@@ -29,6 +29,8 @@ export function ChiTietThuTuc({ params }: { params: Promise<{ maThuTuc: string }
       });
     return () => {
       daHuy = true;
+      // Next.js giữ trang đã rời ở dạng ẩn, nên phải tự xóa lỗi của lần xem trước.
+      setLoi(null);
     };
   }, [loading, maThuTuc, lanTai]);
 
@@ -53,7 +55,7 @@ export function ChiTietThuTuc({ params }: { params: Promise<{ maThuTuc: string }
         <div className="space-y-3">
           <Alert>{loi.noiDung}</Alert>
           {loi.thuLai && (
-            <Button type="button" onClick={() => { setLoi(null); setLanTai(lanTai + 1); }}>Thử lại</Button>
+            <Button type="button" onClick={() => setLanTai(lanTai + 1)}>Thử lại</Button>
           )}
         </div>
       )}
@@ -83,7 +85,15 @@ export function ChiTietThuTuc({ params }: { params: Promise<{ maThuTuc: string }
               </ul>
             )}
           </section>
-          {!user && (
+          {user ? (
+            <Link
+              href={`/thu-tuc/${encodeURIComponent(maThuTuc)}/nop-ho-so`}
+              data-testid="start-submit"
+              className="inline-block rounded border border-[#8B1515] bg-[#A61C1C] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#851414]"
+            >
+              Nộp hồ sơ trực tuyến
+            </Link>
+          ) : (
             <p className="gov-sheet p-5 text-sm">
               Vui lòng{" "}
               <Link href="/dang-nhap" className="font-semibold text-[#A61C1C] underline">đăng nhập</Link>{" "}
