@@ -5,7 +5,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -16,13 +15,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.MessageSource;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import vn.tthc.citizen.domain.GiayToYeuCau;
 import vn.tthc.citizen.domain.HoSo;
 import vn.tthc.citizen.domain.LichSuHoSo;
 import vn.tthc.citizen.domain.ThuTuc;
@@ -37,6 +35,7 @@ import vn.tthc.citizen.web.HoSoDtos.HoSoChiTiet;
 import vn.tthc.citizen.web.HoSoDtos.HoSoTomTat;
 import vn.tthc.citizen.web.HoSoDtos.KetQuaTrang;
 import vn.tthc.citizen.web.HoSoDtos.ThongTinTep;
+import vn.tthc.citizen.web.HoSoDtos.YeuCauLietKe;
 
 @Service
 public class HoSoService {
@@ -81,7 +80,7 @@ public class HoSoService {
         if (!fields.isEmpty()) throw ApiException.duLieuKhongHopLe(fields);
 
         ThuTuc thuTuc = thuTucRepository.findByMaThuTucAndDangApDungTrue(maThuTuc.trim())
-                .orElseThrow(() -> ApiException.tao(HttpStatus.NOT_FOUND, "MSG-E010", "thủ tục"));
+                .orElseThrow(this::khongThayThuTuc);
         UUID idNguoiDung = CurrentUser.layMaNguoiDung();
         Instant thoiDiem = clock.instant();
         HoSo hoSo = hoSoRepository.save(
@@ -106,6 +105,7 @@ public class HoSoService {
     @Transactional(timeout = 5)
     public HoSoChiTiet nop(UUID id) {
         HoSo hoSo = khoaHoSoNhap(id);
+        if (!hoSo.getThuTuc().isDangApDung()) throw khongThayThuTuc();
         kiemTraDuGiayTo(hoSo);
 
         UUID idNguoiDung = CurrentUser.layMaNguoiDung();
@@ -121,17 +121,9 @@ public class HoSoService {
 
     /** Chỉ hồ sơ của người đang đăng nhập; tham số null là không lọc. */
     @Transactional(readOnly = true, timeout = 5)
-    public KetQuaTrang<HoSoTomTat> layDanhSachCuaToi(TrangThaiHoSo trangThai, String maThuTuc, String maHoSo,
-                                                     int trang, int kichThuoc) {
-        UUID idNguoiDung = CurrentUser.layMaNguoiDung();
-        List<Specification<HoSo>> dieuKien = new ArrayList<>();
-        dieuKien.add((h, q, cb) -> cb.equal(h.get("idNguoiNop"), idNguoiDung));
-        if (trangThai != null) dieuKien.add((h, q, cb) -> cb.equal(h.get("trangThai"), trangThai));
-        if (maThuTuc != null) dieuKien.add((h, q, cb) -> cb.equal(h.get("thuTuc").get("maThuTuc"), maThuTuc));
-        if (maHoSo != null) dieuKien.add((h, q, cb) -> cb.equal(h.get("maHoSo"), maHoSo));
-        var thuTuSapXep = Sort.by(Sort.Order.desc("ngayTao"), Sort.Order.asc("id"));
-        return KetQuaTrang.tao(hoSoRepository.findAll(Specification.allOf(dieuKien),
-                PageRequest.of(trang, kichThuoc, thuTuSapXep)).map(HoSoTomTat::tao));
+    public KetQuaTrang<HoSoTomTat> layDanhSachCuaToi(YeuCauLietKe yeuCau) {
+        return KetQuaTrang.tao(hoSoRepository.layDanhSach(CurrentUser.layMaNguoiDung(), yeuCau.getTrangThai(),
+                yeuCau.getMaThuTuc(), yeuCau.getMaHoSo(), PageRequest.of(yeuCau.getTrang(), yeuCau.getKichThuoc())));
     }
 
     @Transactional(readOnly = true, timeout = 5)
@@ -156,10 +148,9 @@ public class HoSoService {
     private void kiemTraDuGiayTo(HoSo hoSo) {
         Set<String> daDinhKem = tepHoSoRepository.layMaGiayToDaDinhKem(hoSo.getId());
         Map<String, String> giayToThieu = new LinkedHashMap<>();
-        for (JsonNode giayTo : mapper.readTree(hoSo.getThuTuc().getGiayToYeuCau())) {
-            String maGiayTo = giayTo.path("maGiayTo").asString();
-            if (giayTo.path("batBuoc").asBoolean() && !daDinhKem.contains(maGiayTo)) {
-                giayToThieu.put(maGiayTo, layThongBao("MSG-E016", giayTo.path("tenGiayTo").asString()));
+        for (GiayToYeuCau giayTo : docGiayToYeuCau(hoSo.getThuTuc())) {
+            if (giayTo.batBuoc() && !daDinhKem.contains(giayTo.maGiayTo())) {
+                giayToThieu.put(giayTo.maGiayTo(), layThongBao("MSG-E016", giayTo.tenGiayTo()));
             }
         }
         if (!giayToThieu.isEmpty()) {
@@ -167,6 +158,12 @@ public class HoSoService {
             throw ApiException.taoKemLoiTruong(HttpStatus.BAD_REQUEST, "MSG-E015", giayToThieu);
         }
     }
+
+    List<GiayToYeuCau> docGiayToYeuCau(ThuTuc thuTuc) {
+        return List.of(mapper.readValue(thuTuc.getGiayToYeuCau(), GiayToYeuCau[].class));
+    }
+
+    private ApiException khongThayThuTuc() { return ApiException.tao(HttpStatus.NOT_FOUND, "MSG-E010", "thủ tục"); }
 
     private ApiException khongThayHoSo() { return ApiException.tao(HttpStatus.NOT_FOUND, "MSG-E010", "hồ sơ"); }
 

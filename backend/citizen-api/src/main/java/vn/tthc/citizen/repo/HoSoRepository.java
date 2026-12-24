@@ -7,22 +7,29 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.domain.Specification;
-import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import vn.tthc.citizen.domain.HoSo;
+import vn.tthc.citizen.domain.TrangThaiHoSo;
+import vn.tthc.citizen.web.HoSoDtos.HoSoTomTat;
 
-public interface HoSoRepository extends JpaRepository<HoSo, UUID>, JpaSpecificationExecutor<HoSo> {
+public interface HoSoRepository extends JpaRepository<HoSo, UUID> {
 
-    /** Lấy kèm thủ tục trong cùng câu lệnh, tránh thêm một truy vấn cho mỗi thủ tục. */
-    @Override
-    @EntityGraph(attributePaths = "thuTuc")
-    Page<HoSo> findAll(Specification<HoSo> dieuKien, Pageable trang);
+    /** Chỉ lấy cột cần hiển thị, vì biểu mẫu và tờ khai nặng hàng chục KB mỗi dòng. Tham số null là không lọc. */
+    @Query("""
+            select new vn.tthc.citizen.web.HoSoDtos$HoSoTomTat(h.id, h.maHoSo, t.maThuTuc, t.tenThuTuc, h.trangThai,
+                   h.ngayNop, h.hanGiaiQuyet, h.ngayTao, h.ngaySua)
+              from HoSo h join h.thuTuc t
+             where h.idNguoiNop = :idNguoiNop
+               and (:trangThai is null or h.trangThai = :trangThai)
+               and (:maThuTuc is null or t.maThuTuc = :maThuTuc)
+               and (:maHoSo is null or h.maHoSo = :maHoSo)
+             order by h.ngayTao desc, h.id""")
+    Page<HoSoTomTat> layDanhSach(@Param("idNguoiNop") UUID idNguoiNop, @Param("trangThai") TrangThaiHoSo trangThai,
+                                 @Param("maThuTuc") String maThuTuc, @Param("maHoSo") String maHoSo, Pageable trang);
 
     Optional<HoSo> findByIdAndIdNguoiNop(UUID id, UUID idNguoiNop);
 

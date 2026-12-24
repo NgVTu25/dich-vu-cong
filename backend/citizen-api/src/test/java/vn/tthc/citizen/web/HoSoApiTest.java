@@ -1,4 +1,4 @@
-/* API hồ sơ của người dân trên PostgreSQL thật (UT-025..UT-051, UT-053..UT-058); kho lưu trữ được giả lập. */
+/* API hồ sơ của người dân trên PostgreSQL thật (UT-025..UT-051, UT-053..UT-058, UT-172..UT-176); kho lưu trữ được giả lập. */
 package vn.tthc.citizen.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -30,7 +30,10 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Executors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -483,6 +486,69 @@ class HoSoApiTest {
                 .andExpect(jsonPath("$.fields.trangThai").value("Trạng thái không đúng định dạng."))
                 .andExpect(jsonPath("$.fields.trang").exists())
                 .andExpect(jsonPath("$.fields.kichThuoc").exists());
+    }
+
+    @Test
+    void UT_172_submit_twiceAtOnce_acceptsOnlyOne() throws Exception {
+        String id = taoNhap(congDan1, "TAM_VANG");
+        Callable<Integer> nopMotLan = () -> nop(congDan1, id).andReturn().getResponse().getStatus();
+        try (var luong = Executors.newFixedThreadPool(2)) {
+            var lanMot = luong.submit(nopMotLan);
+            var lanHai = luong.submit(nopMotLan);
+            assertThat(List.of(lanMot.get(), lanHai.get())).containsExactlyInAnyOrder(200, 409);
+        }
+        xem(congDan1, id).andExpect(jsonPath("$.lichSu[*].thaoTac", contains("CREATE", "SUBMIT")));
+    }
+
+    @Test
+    void UT_173_submit_dueDateSkipsHolidayFromDatabase() throws Exception {
+        jdbc.update("""
+                INSERT INTO NGAY_NGHI_LE (NGAY_NGHI, TEN_NGAY_NGHI, NGUOI_TAO, NGUOI_SUA)
+                VALUES (?::date, 'Ngày nghỉ thử', gen_random_uuid(), gen_random_uuid())""", hanSau(1));
+        try {
+            nop(congDan1, taoNhap(congDan1, "TAM_VANG")).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.hanGiaiQuyet").value(hanSau(2)));
+        } finally {
+            jdbc.update("DELETE FROM NGAY_NGHI_LE");
+        }
+    }
+
+    @Test
+    void UT_174_submit_procedureNoLongerActive_returns404() throws Exception {
+        String id = taoNhap(congDan1, "TAM_VANG");
+        jdbc.update("UPDATE THU_TUC SET DANG_AP_DUNG = FALSE WHERE MA_THU_TUC = 'TAM_VANG'");
+        try {
+            nop(congDan1, id).andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.message").value("Không tìm thấy thủ tục."));
+        } finally {
+            jdbc.update("UPDATE THU_TUC SET DANG_AP_DUNG = TRUE WHERE MA_THU_TUC = 'TAM_VANG'");
+        }
+        xem(congDan1, id).andExpect(jsonPath("$.trangThai").value("DRAFT"));
+    }
+
+    @Test
+    void UT_175_list_hugePageOrInvalidCode_returns400() throws Exception {
+        lietKe(congDan1, "trang=2147483647&kichThuoc=100").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.trang").value("Trang không đúng định dạng."));
+        mvc.perform(get("/api/ho-so").param("maHoSo", "a\0b").param("maThuTuc", "a\0b").header("Authorization", congDan1))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.maHoSo").value("Mã hồ sơ không đúng định dạng."))
+                .andExpect(jsonPath("$.fields.maThuTuc").value("Mã thủ tục không đúng định dạng."));
+        lietKe(congDan1, "trang=&kichThuoc=&trangThai=&maHoSo=&maThuTuc=").andExpect(status().isOk())
+                .andExpect(jsonPath("$.trang").value(0)).andExpect(jsonPath("$.kichThuoc").value(20));
+    }
+
+    @Test
+    void UT_176_submit_documentConfigWithoutRequiredFlag_isNotSkipped() throws Exception {
+        String id = taoNhap(congDan1, "TAM_VANG");
+        jdbc.update("""
+                UPDATE THU_TUC SET GIAY_TO_YEU_CAU = '[{"maGiayTo":"A","tenGiayTo":"Giấy A"}]' WHERE MA_THU_TUC = 'TAM_VANG'""");
+        try {
+            nop(congDan1, id).andExpect(status().isInternalServerError());
+        } finally {
+            jdbc.update("UPDATE THU_TUC SET GIAY_TO_YEU_CAU = '[]' WHERE MA_THU_TUC = 'TAM_VANG'");
+        }
+        xem(congDan1, id).andExpect(jsonPath("$.trangThai").value("DRAFT"));
     }
 
     @Test
