@@ -108,6 +108,12 @@ function KeKhai({ maThuTuc }: { maThuTuc: string }) {
 
   const ganLoiGiayTo = (maGiayTo: string, noiDung: string) => setLoiGiayTo((cu) => ({ ...cu, [maGiayTo]: noiDung }));
 
+  /** Hết phiên thì báo ở cuối trang, nơi có liên kết đăng nhập lại. */
+  function baoLoiGiayTo(maGiayTo: string, e: unknown) {
+    if (e instanceof ApiError && e.status === 401) throw e;
+    ganLoiGiayTo(maGiayTo, layThongBaoLoi(e));
+  }
+
   const khiLuuNhap = () => thucHien(async () => {
     await luuToKhai();
     setThongBao(msg("MSG-I003"));
@@ -119,7 +125,7 @@ function KeKhai({ maThuTuc }: { maThuTuc: string }) {
       const tepMoi = await taiTepLen(idHoSo ?? (await luuToKhai()), maGiayTo, tep);
       setTepDinhKem((cu) => [...cu, tepMoi]);
     } catch (e) {
-      ganLoiGiayTo(maGiayTo, layThongBaoLoi(e));
+      baoLoiGiayTo(maGiayTo, e);
     }
   });
 
@@ -128,7 +134,7 @@ function KeKhai({ maThuTuc }: { maThuTuc: string }) {
       await xoaTep(idHoSo!, tep.id);
       setTepDinhKem((cu) => cu.filter((t) => t.id !== tep.id));
     } catch (e) {
-      ganLoiGiayTo(tep.maGiayTo, layThongBaoLoi(e));
+      baoLoiGiayTo(tep.maGiayTo, e);
     }
   });
 
@@ -202,7 +208,15 @@ function KeKhai({ maThuTuc }: { maThuTuc: string }) {
         />
       </section>
 
-      {loi && <Alert>{loi}</Alert>}
+      {loi && (
+        <Alert>
+          {loi}
+          {loi === msg("MSG-E025") && (
+            // Mở thẻ mới để tờ khai chưa lưu ở thẻ này không bị mất.
+            <> <Link href="/dang-nhap" target="_blank" className="font-semibold underline">Đăng nhập ở thẻ mới</Link></>
+          )}
+        </Alert>
+      )}
       {thongBao && <Notice>{thongBao}</Notice>}
       <div className="gov-sheet flex flex-wrap items-center justify-end gap-3 px-5 py-4">
         <button
