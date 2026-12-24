@@ -33,7 +33,10 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -322,6 +325,41 @@ class HoSoApiTest {
                 .andExpect(jsonPath("$.code").value("MSG-E011"));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM TEP_HO_SO WHERE ID_HO_SO = ?::uuid", Integer.class, id)).isZero();
         verify(luuTru).xoa(any());
+    }
+
+    @Test
+    void upload_overFiveFilesOfOneDocument_returns400UntilOneIsDeleted() throws Exception {
+        String id = taoNhap(congDan1, "TAM_TRU");
+        String idTep = themTep(id, "CT01");
+        for (int i = 0; i < 4; i++) themTep(id, "CT01");
+
+        taiLen(congDan1, id, "CT01", "a.pdf", PDF).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MSG-E026"))
+                .andExpect(jsonPath("$.message").value("Mỗi loại giấy tờ chỉ được đính kèm tối đa 5 tệp."));
+        assertThat(demTep(id)).isEqualTo(5);
+        verify(luuTru).xoa(any());
+
+        themTep(id, "CHO_O_HOP_PHAP");
+        xoaTep(congDan1, id, idTep).andExpect(status().isNoContent());
+        themTep(id, "CT01");
+    }
+
+    @Test
+    void upload_twoAtOnceWithOneSlotLeft_acceptsOnlyOne() throws Exception {
+        String id = taoNhap(congDan1, "TAM_TRU");
+        for (int i = 0; i < 4; i++) themTep(id, "CT01");
+        CyclicBarrier cungLuc = new CyclicBarrier(2);
+        doAnswer(goi -> {
+            cungLuc.await(10, TimeUnit.SECONDS);
+            return null;
+        }).when(luuTru).ghi(any(), any(), any());
+
+        Callable<Integer> taiMotTep = () -> taiLen(congDan1, id, "CT01", "a.pdf", PDF).andReturn().getResponse().getStatus();
+        try (var luong = Executors.newFixedThreadPool(2)) {
+            assertThat(luong.invokeAll(List.of(taiMotTep, taiMotTep))).extracting(Future::get)
+                    .containsExactlyInAnyOrder(201, 400);
+        }
+        assertThat(demTep(id)).isEqualTo(5);
     }
 
     @Test
