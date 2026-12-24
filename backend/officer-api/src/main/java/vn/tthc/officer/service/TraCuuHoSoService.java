@@ -1,10 +1,8 @@
 /** Tra cứu hồ sơ phía cán bộ (F-OFF-002, F-OFF-004). Mọi câu đọc đều loại hồ sơ DRAFT. */
 package vn.tthc.officer.service;
 
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Timestamp;
-import java.time.Instant;
+import static vn.tthc.officer.service.TaiKhoanCongDanService.layThoiDiem;
+
 import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
@@ -115,10 +113,5 @@ public class TraCuuHoSoService {
         byte[] noiDung = luuTruS3Service.doc(tep.khoaLuuTru());
         log.info("document.downloaded applicationId={} documentId={} by={}", id, idTep, CurrentUser.layMaNguoiDung());
         return new NoiDungTep(tep.tenTep(), tep.loaiTep(), noiDung);
-    }
-
-    private static Instant layThoiDiem(ResultSet rs, String cot) throws SQLException {
-        Timestamp thoiDiem = rs.getTimestamp(cot);
-        return thoiDiem == null ? null : thoiDiem.toInstant();
     }
 }

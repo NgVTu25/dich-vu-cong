@@ -63,7 +63,6 @@ public class HoSoController {
                 .contentType(MediaType.parseMediaType(tep.loaiTep()))
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
                         .filename(tep.tenTep(), StandardCharsets.UTF_8).build().toString())
-                .header("X-Content-Type-Options", "nosniff")
                 .body(tep.noiDung());
     }
 }
