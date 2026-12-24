@@ -86,6 +86,14 @@ public class HoSo {
         capNhatNgaySua(nguoiSua, thoiDiem);
     }
 
+    public void nop(String maHoSo, LocalDate hanGiaiQuyet, UUID nguoiSua, Instant thoiDiem) {
+        this.maHoSo = maHoSo;
+        this.hanGiaiQuyet = hanGiaiQuyet;
+        this.ngayNop = thoiDiem;
+        this.trangThai = TrangThaiHoSo.SUBMITTED;
+        capNhatNgaySua(nguoiSua, thoiDiem);
+    }
+
     public void capNhatNgaySua(UUID nguoiSua, Instant thoiDiem) {
         this.nguoiSua = nguoiSua;
         this.ngaySua = thoiDiem;

@@ -1,8 +1,12 @@
-/* API hồ sơ của người dân trên PostgreSQL thật (UT-025..UT-046, UT-058); kho lưu trữ được giả lập. */
+/* API hồ sơ của người dân trên PostgreSQL thật (UT-025..UT-051, UT-053..UT-058, UT-172..UT-176); kho lưu trữ được giả lập. */
 package vn.tthc.citizen.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -21,14 +25,24 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Executors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
@@ -50,6 +64,7 @@ import vn.tthc.citizen.test.PostgresTestcontainer;
 @AutoConfigureMockMvc
 @Import(PostgresTestcontainer.class)
 @ActiveProfiles("test")
+@ExtendWith(OutputCaptureExtension.class)
 class HoSoApiTest {
 
     static final byte[] PDF = "%PDF-1.4\n%mau\n".getBytes();
@@ -120,6 +135,26 @@ class HoSoApiTest {
 
     int demTep(String id) {
         return jdbc.queryForObject("SELECT count(*) FROM TEP_HO_SO WHERE ID_HO_SO = ?::uuid", Integer.class, id);
+    }
+
+    ResultActions nop(String token, String id) throws Exception {
+        return mvc.perform(post("/api/ho-so/{id}/nop", id).header("Authorization", token));
+    }
+
+    ResultActions lietKe(String token, String thamSo) throws Exception {
+        return mvc.perform(get("/api/ho-so?" + thamSo).header("Authorization", token));
+    }
+
+    static LocalDate homNay() { return LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")); }
+
+    /** Bảng ngày nghỉ lễ chưa có dữ liệu nên chỉ bỏ thứ bảy, chủ nhật. */
+    static String hanSau(int soNgay) {
+        LocalDate ngay = homNay();
+        while (soNgay > 0) {
+            ngay = ngay.plusDays(1);
+            if (ngay.getDayOfWeek() != DayOfWeek.SATURDAY && ngay.getDayOfWeek() != DayOfWeek.SUNDAY) soNgay--;
+        }
+        return ngay.toString();
     }
 
     void danhDauDaNop(String id) {
@@ -357,6 +392,163 @@ class HoSoApiTest {
         String id = taoNhap(congDan1, "TAM_TRU");
         taiVe(congDan2, id, themTep(id, "CT01")).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("MSG-E010"));
+    }
+
+    @Test
+    void UT_047_submit_missingRequiredDocument_returnsFieldErrors() throws Exception {
+        String id = taoNhap(congDan1, "TAM_TRU");
+        themTep(id, "CT01");
+        nop(congDan1, id).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MSG-E015"))
+                .andExpect(jsonPath("$.message").value("Hồ sơ còn thiếu giấy tờ bắt buộc."))
+                .andExpect(jsonPath("$.fields.CHO_O_HOP_PHAP", containsString("Vui lòng đính kèm")))
+                .andExpect(jsonPath("$.fields.CT01").doesNotExist())
+                .andExpect(jsonPath("$.fields.Y_KIEN_GIAM_HO").doesNotExist());
+        xem(congDan1, id).andExpect(jsonPath("$.trangThai").value("DRAFT")).andExpect(jsonPath("$.maHoSo", nullValue()));
+    }
+
+    @Test
+    void UT_048_UT_049_UT_057_submit_setsCodeAndDueDate_onlyOnce() throws Exception {
+        String id = taoNhap(congDan1, "TAM_TRU");
+        themTep(id, "CT01");
+        themTep(id, "CHO_O_HOP_PHAP");
+        String maHoSo = docJson(nop(congDan1, id).andExpect(status().isOk())
+                .andExpect(jsonPath("$.trangThai").value("SUBMITTED"))
+                .andExpect(jsonPath("$.ngayNop").isNotEmpty())
+                .andExpect(jsonPath("$.hanGiaiQuyet").value(hanSau(3)))
+                .andExpect(jsonPath("$.lichSu[1].trangThaiTruoc").value("DRAFT"))
+                .andExpect(jsonPath("$.lichSu[1].trangThaiSau").value("SUBMITTED"))).get("maHoSo").asString();
+        assertThat(maHoSo).matches("HS-" + homNay().format(DateTimeFormatter.BASIC_ISO_DATE) + "-\\d{6}");
+
+        nop(congDan1, id).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("MSG-E011"));
+        xem(congDan1, id).andExpect(status().isOk())
+                .andExpect(jsonPath("$.maHoSo").value(maHoSo))
+                .andExpect(jsonPath("$.giayToYeuCau", hasSize(3)))
+                .andExpect(jsonPath("$.tepDinhKem[*].maGiayTo", contains("CT01", "CHO_O_HOP_PHAP")))
+                .andExpect(jsonPath("$.lichSu[*].thaoTac", contains("CREATE", "SUBMIT")));
+    }
+
+    @Test
+    void UT_050_UT_051_submit_withoutDocuments_codesIncrease() throws Exception {
+        int[] soThuTu = new int[2];
+        for (int i = 0; i < 2; i++) {
+            String maHoSo = docJson(nop(congDan1, taoNhap(congDan1, "TAM_VANG")).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.hanGiaiQuyet").value(hanSau(1)))).get("maHoSo").asString();
+            soThuTu[i] = Integer.parseInt(maHoSo.substring(maHoSo.lastIndexOf('-') + 1));
+        }
+        assertThat(soThuTu[1]).isEqualTo(soThuTu[0] + 1);
+    }
+
+    @Test
+    void UT_053_submit_logsWithoutPersonalData(CapturedOutput output) throws Exception {
+        String id = docJson(tao(congDan1, "{\"maThuTuc\":\"TAM_VANG\",\"duLieuToKhai\":{\"soDinhDanh\":\"001090009999\"}}"))
+                .get("id").asString();
+        luu(congDan1, id, "{\"duLieuToKhai\":{\"soDinhDanh\":\"001090009999\"}}");
+        nop(congDan1, id).andExpect(status().isOk());
+        assertThat(output).contains("application.submitted id=" + id).doesNotContain("001090009999");
+    }
+
+    @Test
+    void submit_otherOwner_returns404() throws Exception {
+        nop(congDan2, taoNhap(congDan1, "TAM_VANG")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void UT_054_list_onlyMine_newestFirst_paged() throws Exception {
+        String cuaNguoiKhac = taoNhap(congDan1, "TAM_TRU");
+        for (int i = 0; i < 2; i++) taoNhap(congDan2, "TAM_TRU");
+        String moiNhat = taoNhap(congDan2, "TAM_TRU");
+        lietKe(congDan2, "kichThuoc=2").andExpect(status().isOk())
+                .andExpect(jsonPath("$.danhSach", hasSize(2)))
+                .andExpect(jsonPath("$.danhSach[0].id").value(moiNhat))
+                .andExpect(jsonPath("$.danhSach[0].tenThuTuc").value("Đăng ký tạm trú"));
+        lietKe(congDan2, "kichThuoc=2&trang=1").andExpect(jsonPath("$.trang").value(1))
+                .andExpect(jsonPath("$.danhSach[0].id", not(moiNhat)));
+        lietKe(congDan2, "kichThuoc=100").andExpect(content().string(not(containsString(cuaNguoiKhac))));
+    }
+
+    @Test
+    void UT_055_list_filters() throws Exception {
+        String idNhap = taoNhap(congDan2, "TAM_TRU");
+        String idDaNop = taoNhap(congDan2, "TAM_VANG");
+        String maHoSo = docJson(nop(congDan2, idDaNop)).get("maHoSo").asString();
+        lietKe(congDan2, "trangThai=SUBMITTED").andExpect(jsonPath("$.danhSach[*].trangThai", not(hasItem("DRAFT"))));
+        lietKe(congDan2, "maThuTuc=TAM_TRU&trangThai=DRAFT&kichThuoc=1")
+                .andExpect(jsonPath("$.danhSach[0].id").value(idNhap));
+        lietKe(congDan2, "maHoSo=" + maHoSo).andExpect(jsonPath("$.tongSo").value(1))
+                .andExpect(jsonPath("$.danhSach[0].id").value(idDaNop));
+    }
+
+    @Test
+    void UT_056_list_invalidParams_returnsFieldErrors() throws Exception {
+        lietKe(congDan1, "trangThai=ABC&trang=-1&kichThuoc=101").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MSG-E006"))
+                .andExpect(jsonPath("$.fields.trangThai").value("Trạng thái không đúng định dạng."))
+                .andExpect(jsonPath("$.fields.trang").exists())
+                .andExpect(jsonPath("$.fields.kichThuoc").exists());
+    }
+
+    @Test
+    void UT_172_submit_twiceAtOnce_acceptsOnlyOne() throws Exception {
+        String id = taoNhap(congDan1, "TAM_VANG");
+        Callable<Integer> nopMotLan = () -> nop(congDan1, id).andReturn().getResponse().getStatus();
+        try (var luong = Executors.newFixedThreadPool(2)) {
+            var lanMot = luong.submit(nopMotLan);
+            var lanHai = luong.submit(nopMotLan);
+            assertThat(List.of(lanMot.get(), lanHai.get())).containsExactlyInAnyOrder(200, 409);
+        }
+        xem(congDan1, id).andExpect(jsonPath("$.lichSu[*].thaoTac", contains("CREATE", "SUBMIT")));
+    }
+
+    @Test
+    void UT_173_submit_dueDateSkipsHolidayFromDatabase() throws Exception {
+        jdbc.update("""
+                INSERT INTO NGAY_NGHI_LE (NGAY_NGHI, TEN_NGAY_NGHI, NGUOI_TAO, NGUOI_SUA)
+                VALUES (?::date, 'Ngày nghỉ thử', gen_random_uuid(), gen_random_uuid())""", hanSau(1));
+        try {
+            nop(congDan1, taoNhap(congDan1, "TAM_VANG")).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.hanGiaiQuyet").value(hanSau(2)));
+        } finally {
+            jdbc.update("DELETE FROM NGAY_NGHI_LE");
+        }
+    }
+
+    @Test
+    void UT_174_submit_procedureNoLongerActive_returns404() throws Exception {
+        String id = taoNhap(congDan1, "TAM_VANG");
+        jdbc.update("UPDATE THU_TUC SET DANG_AP_DUNG = FALSE WHERE MA_THU_TUC = 'TAM_VANG'");
+        try {
+            nop(congDan1, id).andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.message").value("Không tìm thấy thủ tục."));
+        } finally {
+            jdbc.update("UPDATE THU_TUC SET DANG_AP_DUNG = TRUE WHERE MA_THU_TUC = 'TAM_VANG'");
+        }
+        xem(congDan1, id).andExpect(jsonPath("$.trangThai").value("DRAFT"));
+    }
+
+    @Test
+    void UT_175_list_hugePageOrInvalidCode_returns400() throws Exception {
+        lietKe(congDan1, "trang=2147483647&kichThuoc=100").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.trang").value("Trang không đúng định dạng."));
+        mvc.perform(get("/api/ho-so").param("maHoSo", "a\0b").param("maThuTuc", "a\0b").header("Authorization", congDan1))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.maHoSo").value("Mã hồ sơ không đúng định dạng."))
+                .andExpect(jsonPath("$.fields.maThuTuc").value("Mã thủ tục không đúng định dạng."));
+        lietKe(congDan1, "trang=&kichThuoc=&trangThai=&maHoSo=&maThuTuc=").andExpect(status().isOk())
+                .andExpect(jsonPath("$.trang").value(0)).andExpect(jsonPath("$.kichThuoc").value(20));
+    }
+
+    @Test
+    void UT_176_submit_documentConfigWithoutRequiredFlag_isNotSkipped() throws Exception {
+        String id = taoNhap(congDan1, "TAM_VANG");
+        jdbc.update("""
+                UPDATE THU_TUC SET GIAY_TO_YEU_CAU = '[{"maGiayTo":"A","tenGiayTo":"Giấy A"}]' WHERE MA_THU_TUC = 'TAM_VANG'""");
+        try {
+            nop(congDan1, id).andExpect(status().isInternalServerError());
+        } finally {
+            jdbc.update("UPDATE THU_TUC SET GIAY_TO_YEU_CAU = '[]' WHERE MA_THU_TUC = 'TAM_VANG'");
+        }
+        xem(congDan1, id).andExpect(jsonPath("$.trangThai").value("DRAFT"));
     }
 
     @Test

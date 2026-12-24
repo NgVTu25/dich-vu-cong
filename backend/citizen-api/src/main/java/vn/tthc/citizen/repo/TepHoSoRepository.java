@@ -3,8 +3,11 @@ package vn.tthc.citizen.repo;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import vn.tthc.citizen.domain.TepHoSo;
 
 public interface TepHoSoRepository extends JpaRepository<TepHoSo, UUID> {
@@ -12,4 +15,7 @@ public interface TepHoSoRepository extends JpaRepository<TepHoSo, UUID> {
     Optional<TepHoSo> findByIdAndIdHoSo(UUID id, UUID idHoSo);
 
     List<TepHoSo> findByIdHoSoOrderByNgayTaiAscIdAsc(UUID idHoSo);
+
+    @Query("select distinct t.maGiayTo from TepHoSo t where t.idHoSo = :idHoSo")
+    Set<String> layMaGiayToDaDinhKem(@Param("idHoSo") UUID idHoSo);
 }

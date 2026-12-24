@@ -1,16 +1,20 @@
-/* API hồ sơ của người dân, cần JWT vai trò CITIZEN: API-CIT-002..006, API-CIT-009. */
+/* API hồ sơ của người dân, cần JWT vai trò CITIZEN: API-CIT-002..009. */
 package vn.tthc.citizen.web;
 
+import jakarta.validation.Valid;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
+import org.springframework.beans.propertyeditors.StringTrimmerEditor;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -23,7 +27,10 @@ import org.springframework.web.multipart.MultipartFile;
 import vn.tthc.citizen.service.HoSoService;
 import vn.tthc.citizen.service.TepHoSoService;
 import vn.tthc.citizen.web.HoSoDtos.HoSoChiTiet;
+import vn.tthc.citizen.web.HoSoDtos.HoSoTomTat;
+import vn.tthc.citizen.web.HoSoDtos.KetQuaTrang;
 import vn.tthc.citizen.web.HoSoDtos.ThongTinTep;
+import vn.tthc.citizen.web.HoSoDtos.YeuCauLietKe;
 import vn.tthc.citizen.web.HoSoDtos.YeuCauSuaHoSo;
 import vn.tthc.citizen.web.HoSoDtos.YeuCauTaoHoSo;
 
@@ -39,6 +46,9 @@ public class HoSoController {
         this.tepHoSoService = tepHoSoService;
     }
 
+    @GetMapping
+    public KetQuaTrang<HoSoTomTat> layDanhSach(@Valid YeuCauLietKe yeuCau) { return hoSoService.layDanhSachCuaToi(yeuCau); }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public HoSoChiTiet taoNhap(@RequestBody YeuCauTaoHoSo yeuCau) {
@@ -52,6 +62,9 @@ public class HoSoController {
 
     @GetMapping("/{id}")
     public HoSoChiTiet layChiTiet(@PathVariable String id) { return hoSoService.layChiTiet(docId(id, "hồ sơ")); }
+
+    @PostMapping("/{id}/nop")
+    public HoSoChiTiet nop(@PathVariable String id) { return hoSoService.nop(docId(id, "hồ sơ")); }
 
     @PostMapping(path = "/{id}/tep", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
@@ -77,6 +90,10 @@ public class HoSoController {
                 .header("X-Content-Type-Options", "nosniff")
                 .body(tep.noiDung());
     }
+
+    /** Bỏ khoảng trắng hai đầu; chuỗi rỗng coi như không có. */
+    @InitBinder("yeuCauLietKe")
+    void chuanHoaChuoi(WebDataBinder binder) { binder.registerCustomEditor(String.class, new StringTrimmerEditor(true)); }
 
     /** ID sai định dạng trả 404 như không tồn tại. */
     private static UUID docId(String id, String doiTuong) {

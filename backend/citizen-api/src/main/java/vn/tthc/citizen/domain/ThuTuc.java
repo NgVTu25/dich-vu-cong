@@ -72,5 +72,6 @@ public class ThuTuc {
     public String getMoTa() { return moTa; }
     public String getBieuMauJson() { return bieuMauJson; }
     public String getGiayToYeuCau() { return giayToYeuCau; }
+    public boolean isDangApDung() { return dangApDung; }
     public int getPhienBan() { return phienBan; }
 }
