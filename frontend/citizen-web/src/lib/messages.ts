@@ -9,6 +9,7 @@ const MESSAGES = {
   "MSG-E009": "Không tải được danh sách {0}, vui lòng thử lại.",
   "MSG-E999": "Hệ thống đang bận, vui lòng thử lại sau.",
   "MSG-W001": "Tờ khai có thay đổi chưa lưu. Bạn có chắc muốn rời trang?",
+  "MSG-E025": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
   "MSG-I002": "Nộp hồ sơ thành công. Mã hồ sơ: {0}. Hạn giải quyết: {1}.",
   "MSG-I003": "Đã lưu nháp hồ sơ.",
   "MSG-I005": "Đăng ký thành công. Tài khoản sẽ được cán bộ duyệt trước khi đăng nhập.",
