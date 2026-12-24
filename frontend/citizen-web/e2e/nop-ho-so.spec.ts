@@ -104,6 +104,19 @@ test("UT-S13 tải ảnh: tự tạo nháp, xem trước, phóng to; tệp sai l
   expect(daGoi.map((d) => d.split(" {")[0])).toEqual(["POST /api/ho-so", "POST /api/ho-so/h1/tep", "POST /api/ho-so/h1/tep"]);
 });
 
+test("UT-S75 đủ 5 tệp thì khóa nút chọn của loại giấy tờ đó; xóa bớt thì chọn lại được", async ({ page }) => {
+  const tepDinhKem = [1, 2, 3, 4, 5].map((i) => (
+    { id: `t${i}`, maGiayTo: "CT01", tenTep: `trang-${i}.pdf`, loaiTep: "application/pdf", dungLuong: 1024, ngayTai: "" }));
+  await moTrang(page, { nhap: hoSo({ tepDinhKem }) });
+  const dongCt01 = page.getByTestId("doc-row-CT01");
+  await expect(dongCt01).toContainText("Đã đủ 5 tệp");
+  await expect(page.getByTestId("file-input-CT01")).toBeDisabled();
+  await expect(page.getByTestId("file-input-CHO_O_HOP_PHAP")).toBeEnabled();
+  await page.getByRole("button", { name: "Xóa trang-5.pdf" }).click();
+  await expect(page.getByTestId("file-input-CT01")).toBeEnabled();
+  await expect(dongCt01).not.toContainText("Đã đủ 5 tệp");
+});
+
 test("Tờ khai thiếu ô bắt buộc thì không gọi API", async ({ page }) => {
   const daGoi = await moTrang(page);
   await nut(page, "Nộp hồ sơ").click();

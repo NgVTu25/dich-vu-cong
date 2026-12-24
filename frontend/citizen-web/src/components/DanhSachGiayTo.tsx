@@ -5,6 +5,7 @@ import { formatSize } from "@/lib/format";
 import type { GiayToYeuCau, ThongTinTep } from "@/lib/types";
 
 const LOAI_TEP_MAC_DINH = ["pdf", "jpg", "jpeg", "png"];
+const SO_TEP_TOI_DA = 5; // bằng SO_TEP_TOI_DA của citizen-api, nơi kiểm tra thật
 
 type Props = {
   giayToYeuCau: GiayToYeuCau[];
@@ -25,24 +26,26 @@ export function DanhSachGiayTo({ giayToYeuCau, tepDinhKem, idHoSo, khoa, loi, on
     <ul className="gov-sheet divide-y divide-[#E2DCD0]" data-testid="document-list">
       {giayToYeuCau.map((g) => {
         const loaiTep = g.loaiTep ?? LOAI_TEP_MAC_DINH;
+        const tepCuaGiayTo = tepDinhKem.filter((t) => t.maGiayTo === g.maGiayTo);
+        const daDu = tepCuaGiayTo.length >= SO_TEP_TOI_DA;
         return (
           <li key={g.maGiayTo} className="space-y-2.5 p-4 text-sm" data-testid={`doc-row-${g.maGiayTo}`}>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex-1">
                 <span className="font-semibold">{g.tenGiayTo}</span> <NhanGiayTo giayTo={g} />
                 <p className="mt-0.5 text-xs text-[#57534E]">
-                  Định dạng {loaiTep.join(", ").toUpperCase()}, tối đa {g.dungLuongToiDaKb ? `${g.dungLuongToiDaKb} KB` : "10 MB"}
+                  Định dạng {loaiTep.join(", ").toUpperCase()}, tối đa {g.dungLuongToiDaKb ? `${g.dungLuongToiDaKb} KB` : "10 MB"} mỗi tệp, nhiều nhất {SO_TEP_TOI_DA} tệp
                 </p>
               </div>
               <label className="cursor-pointer rounded border border-[#A61C1C] px-3 py-1.5 text-xs font-semibold text-[#8B1515] focus-within:ring-2 focus-within:ring-[#A61C1C]/40 hover:bg-[#FAF5EF] has-disabled:pointer-events-none has-disabled:opacity-60">
-                Chọn tệp
+                {daDu ? `Đã đủ ${SO_TEP_TOI_DA} tệp` : "Chọn tệp"}
                 <input
                   type="file"
                   className="sr-only"
                   aria-label={`Chọn tệp ${g.tenGiayTo}`}
                   data-testid={`file-input-${g.maGiayTo}`}
                   accept={loaiTep.map((duoi) => `.${duoi}`).join(",")}
-                  disabled={khoa}
+                  disabled={khoa || daDu}
                   onChange={(e) => {
                     const tep = e.target.files?.[0];
                     e.target.value = "";
@@ -51,7 +54,7 @@ export function DanhSachGiayTo({ giayToYeuCau, tepDinhKem, idHoSo, khoa, loi, on
                 />
               </label>
             </div>
-            {tepDinhKem.filter((t) => t.maGiayTo === g.maGiayTo).map((t) => (
+            {tepCuaGiayTo.map((t) => (
               <div key={t.id} className="space-y-2 rounded border border-[#E2DCD0] bg-[#FAF7F2] px-3 py-2 text-xs">
                 <div className="flex items-center justify-between gap-2">
                   <span>
