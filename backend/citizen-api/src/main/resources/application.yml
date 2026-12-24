@@ -13,6 +13,11 @@ spring:
     hikari:
       pool-name: citizen-pool
       maximum-pool-size: ${DB_POOL_SIZE:10}
+  # Lớn hơn giới hạn 10 MB một chút để API tự kiểm tra và trả đúng thông báo.
+  servlet:
+    multipart:
+      max-file-size: 11MB
+      max-request-size: 12MB
   jpa:
     open-in-view: false
     hibernate:

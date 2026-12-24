@@ -17,6 +17,7 @@ import org.springframework.transaction.TransactionTimedOutException;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import vn.tthc.citizen.service.LuuTruS3Exception;
 
 @RestControllerAdvice
@@ -37,6 +38,11 @@ public class ApiExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     ResponseEntity<Map<String, Object>> xuLyDuLieuKhongDocDuoc() {
         return taoPhanHoiTheoMa(HttpStatus.BAD_REQUEST, "MSG-E006");
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    ResponseEntity<Map<String, Object>> xuLyTepQuaLon() {
+        return xuLyLoiNghiepVu(ApiException.tao(HttpStatus.BAD_REQUEST, "MSG-E013", "10 MB"));
     }
 
     @ExceptionHandler(LuuTruS3Exception.class)

@@ -1,0 +1,175 @@
+/*
+ * Tải lên, xóa, tải về tệp đính kèm (F-CIT-005). Không tin tên tệp và Content-Type của trình duyệt: loại tệp xác định
+ * bằng byte đầu tệp, khóa trên kho lưu trữ là UUID.
+ */
+package vn.tthc.citizen.service;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import vn.tthc.citizen.domain.HoSo;
+import vn.tthc.citizen.domain.TepHoSo;
+import vn.tthc.citizen.repo.HoSoRepository;
+import vn.tthc.citizen.repo.TepHoSoRepository;
+import vn.tthc.citizen.security.CurrentUser;
+import vn.tthc.citizen.web.ApiException;
+import vn.tthc.citizen.web.HoSoDtos.ThongTinTep;
+
+@Service
+public class TepHoSoService {
+
+    private static final List<String> DUOI_TEP_MAC_DINH = List.of("pdf", "jpg", "jpeg", "png");
+    private static final long DUNG_LUONG_TOI_DA_MAC_DINH = 10L * 1024 * 1024;
+    private static final int DO_DAI_TEN_TOI_DA = 255;
+    private static final Logger log = LoggerFactory.getLogger(TepHoSoService.class);
+
+    private final HoSoService hoSoService;
+    private final HoSoRepository hoSoRepository;
+    private final TepHoSoRepository tepHoSoRepository;
+    private final LuuTruS3Service luuTruS3Service;
+    private final ObjectMapper mapper;
+    private final Clock clock;
+
+    public TepHoSoService(HoSoService hoSoService, HoSoRepository hoSoRepository,
+                          TepHoSoRepository tepHoSoRepository, LuuTruS3Service luuTruS3Service, ObjectMapper mapper,
+                          Clock clock) {
+        this.hoSoService = hoSoService;
+        this.hoSoRepository = hoSoRepository;
+        this.tepHoSoRepository = tepHoSoRepository;
+        this.luuTruS3Service = luuTruS3Service;
+        this.mapper = mapper;
+        this.clock = clock;
+    }
+
+    public record NoiDungTep(String tenTep, String loaiTep, byte[] noiDung) {}
+
+    enum DinhDangTep {
+        PDF("application/pdf", new int[] {0x25, 0x50, 0x44, 0x46, 0x2D}, "pdf"),
+        JPEG("image/jpeg", new int[] {0xFF, 0xD8, 0xFF}, "jpg", "jpeg"),
+        PNG("image/png", new int[] {0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A}, "png");
+
+        final String loaiTep;
+        final int[] byteDau;
+        final List<String> duoiTep;
+
+        DinhDangTep(String loaiTep, int[] byteDau, String... duoiTep) {
+            this.loaiTep = loaiTep;
+            this.byteDau = byteDau;
+            this.duoiTep = List.of(duoiTep);
+        }
+
+        /** Trả null khi nội dung không phải PDF, JPEG hay PNG. */
+        static DinhDangTep nhanDien(byte[] noiDung) {
+            return Arrays.stream(values()).filter(d -> d.khopByteDau(noiDung)).findFirst().orElse(null);
+        }
+
+        private boolean khopByteDau(byte[] noiDung) {
+            if (noiDung.length < byteDau.length) return false;
+            for (int i = 0; i < byteDau.length; i++) {
+                if ((noiDung[i] & 0xFF) != byteDau[i]) return false;
+            }
+            return true;
+        }
+    }
+
+    @Transactional(timeout = 40)
+    public ThongTinTep taiLen(UUID idHoSo, String maGiayTo, String tenGoc, byte[] noiDung) {
+        HoSo hoSo = hoSoService.timHoSoCuaToi(idHoSo);
+        HoSoService.kiemTraLaNhap(hoSo);
+        if (maGiayTo == null || maGiayTo.isBlank()) throw loiTep("MSG-E008", "thành phần hồ sơ");
+        JsonNode giayTo = mapper.readTree(hoSo.getThuTuc().getGiayToYeuCau()).valueStream()
+                .filter(g -> maGiayTo.trim().equals(g.path("maGiayTo").asString()))
+                .findFirst().orElseThrow(() -> loiTep("MSG-E014"));
+        if (noiDung == null || noiDung.length == 0) throw loiTep("MSG-E008", "tệp");
+
+        DinhDangTep dinhDang = DinhDangTep.nhanDien(noiDung);
+        String tenTep = chuanHoaTen(tenGoc);
+        if (tenTep.isEmpty() && dinhDang != null) tenTep = "tep." + dinhDang.duoiTep.getFirst();
+        List<String> duoiChoPhep = giayTo.path("loaiTep").isArray()
+                ? giayTo.get("loaiTep").valueStream().map(JsonNode::asString).toList() : DUOI_TEP_MAC_DINH;
+        String duoiTep = tenTep.substring(tenTep.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
+        if (dinhDang == null || !duoiChoPhep.contains(duoiTep) || !dinhDang.duoiTep.contains(duoiTep)) {
+            throw loiTep("MSG-E012", String.join(", ", duoiChoPhep).toUpperCase(Locale.ROOT));
+        }
+        boolean coGioiHanRieng = giayTo.hasNonNull("dungLuongToiDaKb");
+        long dungLuongToiDa = coGioiHanRieng ? giayTo.get("dungLuongToiDaKb").asLong() * 1024 : DUNG_LUONG_TOI_DA_MAC_DINH;
+        if (noiDung.length > dungLuongToiDa) {
+            throw loiTep("MSG-E013", coGioiHanRieng ? dungLuongToiDa / 1024 + " KB" : "10 MB");
+        }
+
+        UUID idNguoiDung = CurrentUser.layMaNguoiDung();
+        Instant thoiDiem = clock.instant();
+        TepHoSo tep = TepHoSo.tao(idHoSo, maGiayTo.trim(), tenTep, dinhDang.loaiTep, dinhDang.duoiTep.getFirst(),
+                noiDung.length, idNguoiDung, thoiDiem);
+        luuTruS3Service.ghi(tep.getKhoaLuuTru(), noiDung, tep.getLoaiTep());
+        try {
+            // Hồ sơ có thể vừa được nộp trong lúc ghi lên kho, nên kiểm tra lại ngay trước khi lưu.
+            if (hoSoRepository.capNhatNgaySuaNeuLaNhap(idHoSo, idNguoiDung, thoiDiem) == 0) {
+                throw ApiException.tao(HttpStatus.CONFLICT, "MSG-E011");
+            }
+            tepHoSoRepository.saveAndFlush(tep);
+        } catch (DataAccessException | ApiException e) {
+            xoaTrenKho(tep);
+            throw e;
+        }
+        log.info("document.uploaded applicationId={} documentId={} size={}", idHoSo, tep.getId(), noiDung.length);
+        return ThongTinTep.tao(tep);
+    }
+
+    @Transactional(timeout = 40)
+    public void xoa(UUID idHoSo, UUID idTep) {
+        HoSo hoSo = hoSoService.khoaHoSoNhap(idHoSo);
+        TepHoSo tep = timTep(idHoSo, idTep);
+        tepHoSoRepository.delete(tep);
+        hoSo.capNhatNgaySua(CurrentUser.layMaNguoiDung(), clock.instant());
+        tepHoSoRepository.flush();
+        xoaTrenKho(tep);
+        log.info("document.deleted applicationId={} documentId={}", idHoSo, idTep);
+    }
+
+    /** Không mở transaction để không giữ kết nối CSDL trong lúc đọc kho lưu trữ. */
+    public NoiDungTep taiVe(UUID idHoSo, UUID idTep) {
+        hoSoService.timHoSoCuaToi(idHoSo);
+        TepHoSo tep = timTep(idHoSo, idTep);
+        return new NoiDungTep(tep.getTenTep(), tep.getLoaiTep(), luuTruS3Service.doc(tep.getKhoaLuuTru()));
+    }
+
+    private TepHoSo timTep(UUID idHoSo, UUID idTep) {
+        return tepHoSoRepository.findByIdAndIdHoSo(idTep, idHoSo)
+                .orElseThrow(() -> ApiException.tao(HttpStatus.NOT_FOUND, "MSG-E010", "tệp đính kèm"));
+    }
+
+    /** Kho lỗi thì chỉ còn tệp mồ côi, không làm hỏng thao tác của người dân. */
+    private void xoaTrenKho(TepHoSo tep) {
+        try {
+            luuTruS3Service.xoa(tep.getKhoaLuuTru());
+        } catch (LuuTruS3Exception e) {
+            log.warn("document.cleanup.failed documentId={}", tep.getId());
+        }
+    }
+
+    private static ApiException loiTep(String code, Object... args) {
+        return ApiException.tao(HttpStatus.BAD_REQUEST, code, args);
+    }
+
+    /** Bỏ đường dẫn, cắt còn 255 ký tự nhưng giữ đuôi tệp. */
+    private static String chuanHoaTen(String tenGoc) {
+        if (tenGoc == null) return "";
+        String ten = tenGoc.substring(Math.max(tenGoc.lastIndexOf('/'), tenGoc.lastIndexOf('\\')) + 1).trim();
+        if (ten.length() <= DO_DAI_TEN_TOI_DA) return ten;
+        int viTriCham = ten.lastIndexOf('.');
+        String duoi = viTriCham >= 0 && ten.length() - viTriCham <= 10 ? ten.substring(viTriCham) : "";
+        return ten.substring(0, DO_DAI_TEN_TOI_DA - duoi.length()) + duoi;
+    }
+}

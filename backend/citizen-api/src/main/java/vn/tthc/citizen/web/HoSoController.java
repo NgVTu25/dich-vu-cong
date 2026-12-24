@@ -1,18 +1,29 @@
-/* API hồ sơ của người dân, cần JWT vai trò CITIZEN: API-CIT-002, API-CIT-003, API-CIT-009. */
+/* API hồ sơ của người dân, cần JWT vai trò CITIZEN: API-CIT-002..006, API-CIT-009. */
 package vn.tthc.citizen.web;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 import vn.tthc.citizen.service.HoSoService;
+import vn.tthc.citizen.service.TepHoSoService;
 import vn.tthc.citizen.web.HoSoDtos.HoSoChiTiet;
+import vn.tthc.citizen.web.HoSoDtos.ThongTinTep;
 import vn.tthc.citizen.web.HoSoDtos.YeuCauSuaHoSo;
 import vn.tthc.citizen.web.HoSoDtos.YeuCauTaoHoSo;
 
@@ -21,8 +32,12 @@ import vn.tthc.citizen.web.HoSoDtos.YeuCauTaoHoSo;
 public class HoSoController {
 
     private final HoSoService hoSoService;
+    private final TepHoSoService tepHoSoService;
 
-    public HoSoController(HoSoService hoSoService) { this.hoSoService = hoSoService; }
+    public HoSoController(HoSoService hoSoService, TepHoSoService tepHoSoService) {
+        this.hoSoService = hoSoService;
+        this.tepHoSoService = tepHoSoService;
+    }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -37,6 +52,31 @@ public class HoSoController {
 
     @GetMapping("/{id}")
     public HoSoChiTiet layChiTiet(@PathVariable String id) { return hoSoService.layChiTiet(docId(id, "hồ sơ")); }
+
+    @PostMapping(path = "/{id}/tep", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    public ThongTinTep taiTepLen(@PathVariable String id, @RequestParam(required = false) String maGiayTo,
+                                 @RequestParam(required = false) MultipartFile tep) throws IOException {
+        return tepHoSoService.taiLen(docId(id, "hồ sơ"), maGiayTo, tep == null ? null : tep.getOriginalFilename(),
+                tep == null ? null : tep.getBytes());
+    }
+
+    @DeleteMapping("/{id}/tep/{idTep}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void xoaTep(@PathVariable String id, @PathVariable String idTep) {
+        tepHoSoService.xoa(docId(id, "hồ sơ"), docId(idTep, "tệp đính kèm"));
+    }
+
+    @GetMapping("/{id}/tep/{idTep}")
+    public ResponseEntity<byte[]> taiTepVe(@PathVariable String id, @PathVariable String idTep) {
+        var tep = tepHoSoService.taiVe(docId(id, "hồ sơ"), docId(idTep, "tệp đính kèm"));
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(tep.loaiTep()))
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                        .filename(tep.tenTep(), StandardCharsets.UTF_8).build().toString())
+                .header("X-Content-Type-Options", "nosniff")
+                .body(tep.noiDung());
+    }
 
     /** ID sai định dạng trả 404 như không tồn tại. */
     private static UUID docId(String id, String doiTuong) {
