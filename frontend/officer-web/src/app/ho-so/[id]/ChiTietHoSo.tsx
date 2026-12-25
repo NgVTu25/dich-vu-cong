@@ -13,7 +13,7 @@ import { ApiError } from "@/lib/api";
 import { formatDate, formatDateTime, formatSize } from "@/lib/format";
 import { layHoSo, NHAN_THAO_TAC, NHAN_TRANG_THAI_HO_SO, taiTepVe } from "@/lib/ho-so";
 import { msg } from "@/lib/messages";
-import type { HoSoChiTiet, ThongTinTep } from "@/lib/types";
+import type { GiayToYeuCau, HoSoChiTiet, ThongTinTep } from "@/lib/types";
 
 const layThongBaoLoi = (e: unknown) => (e instanceof ApiError ? e.message : msg("MSG-E999"));
 
@@ -27,7 +27,11 @@ export function ChiTietHoSo({ params }: { params: Promise<{ id: string }> }) {
     if (!user) return;
     let daHuy = false;
     layHoSo(id)
-      .then((ketQua) => !daHuy && setHoSo(ketQua))
+      .then((ketQua) => {
+        if (daHuy) return;
+        setHoSo(ketQua);
+        setLoi(null); // lỗi đến muộn từ lần mở trang trước
+      })
       .catch((e) => !daHuy && setLoi(layThongBaoLoi(e)));
     return () => {
       daHuy = true;
@@ -37,10 +41,23 @@ export function ChiTietHoSo({ params }: { params: Promise<{ id: string }> }) {
     };
   }, [user, id]);
 
+  // Trang dài, thông báo nằm trên cùng còn nút bấm ở cuối trang.
+  useEffect(() => {
+    if (loi) window.scrollTo(0, 0);
+  }, [loi]);
+
   const khiTaiVe = (tep: ThongTinTep) => {
     setLoi(null);
     taiTepVe(id, tep).catch((e) => setLoi(layThongBaoLoi(e)));
   };
+
+  // Danh mục giấy tờ có thể đổi sau khi nộp; tệp mang mã cũ vẫn phải hiện để cán bộ không bỏ sót.
+  const maGiayToCu = new Set(hoSo?.tepDinhKem.map((t) => t.maGiayTo));
+  hoSo?.giayToYeuCau.forEach((g) => maGiayToCu.delete(g.maGiayTo));
+  const danhSachGiayTo: GiayToYeuCau[] = [
+    ...(hoSo?.giayToYeuCau ?? []),
+    ...[...maGiayToCu].map((ma) => ({ maGiayTo: ma, tenGiayTo: ma, batBuoc: false, ghiChu: "không còn trong danh mục" })),
+  ];
 
   const tieuDe = "mb-3 text-base font-bold text-[#16325C]";
   return (
@@ -73,9 +90,9 @@ export function ChiTietHoSo({ params }: { params: Promise<{ id: string }> }) {
 
           <section className="gov-sheet p-5 text-sm">
             <h2 className={tieuDe}>Thành phần hồ sơ</h2>
-            {hoSo.giayToYeuCau.length === 0 && <p className="text-[#475569]">Thủ tục này không yêu cầu giấy tờ đính kèm.</p>}
+            {danhSachGiayTo.length === 0 && <p className="text-[#475569]">Thủ tục này không yêu cầu giấy tờ đính kèm.</p>}
             <ul className="divide-y divide-[#D8E0EA]" data-testid="document-list">
-              {hoSo.giayToYeuCau.map((g) => {
+              {danhSachGiayTo.map((g) => {
                 const danhSachTep = hoSo.tepDinhKem.filter((t) => t.maGiayTo === g.maGiayTo);
                 return (
                   <li key={g.maGiayTo} className="space-y-2 py-3">

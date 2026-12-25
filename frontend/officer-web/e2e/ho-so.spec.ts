@@ -92,7 +92,8 @@ test("Lỗi API và mất mạng hiện thông báo; UT-S28 hồ sơ không tồ
   await expect(page.getByTestId("form-error").filter({ visible: true })).toHaveText("Hệ thống đang bận, vui lòng thử lại sau.");
 });
 
-test("Tải tệp lỗi thì báo lỗi, vẫn giữ nội dung hồ sơ", async ({ page }) => {
+test("Tải tệp lỗi thì báo lỗi và cuộn tới thông báo, vẫn giữ nội dung hồ sơ", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 300 });
   await dangNhap(page);
   await page.route("**/api/ho-so/h1", (r) => r.fulfill({ json: CHI_TIET }));
   await page.route("**/api/ho-so/h1/tep/*", (r) => r.fulfill({ status: 503, json: { message: "Hệ thống đang bận, vui lòng thử lại sau." } }));
@@ -100,5 +101,39 @@ test("Tải tệp lỗi thì báo lỗi, vẫn giữ nội dung hồ sơ", async
   await expect(page.getByText("Không tải được ảnh xem trước")).toBeVisible();
   await page.getByRole("button", { name: "Tờ khai CT01.pdf" }).click();
   await expect(page.getByTestId("form-error")).toHaveText("Hệ thống đang bận, vui lòng thử lại sau.");
+  await expect(page.getByTestId("form-error")).toBeInViewport();
   await expect(page.getByTestId("application-info")).toBeVisible();
+});
+
+test("UT-S79 tệp thuộc giấy tờ không còn trong danh mục vẫn hiện để cán bộ xem", async ({ page }) => {
+  await dangNhap(page);
+  const tepCu = { ...tep("t3", "anh-3x4-cu.pdf", "application/pdf"), maGiayTo: "ANH_3X4" };
+  await page.route("**/api/ho-so/h1", (r) => r.fulfill({ json: { ...CHI_TIET, tepDinhKem: [tepCu] } }));
+  await page.goto("/ho-so/h1");
+  const dongCu = page.getByTestId("document-list").getByRole("listitem").filter({ hasText: "ANH_3X4" });
+  await expect(dongCu).toContainText("không còn trong danh mục");
+  await expect(dongCu.getByRole("button", { name: "anh-3x4-cu.pdf" })).toBeVisible();
+});
+
+test("UT-S80 lỗi tải tệp đến sau khi đã rời trang thì không hiện lại ở lần mở sau", async ({ page }) => {
+  await dangNhap(page);
+  let traLoi = () => {};
+  const choTraLoi = new Promise<void>((xong) => (traLoi = xong));
+  await page.route("**/api/ho-so?*", (r) => r.fulfill({ json: trangKetQua([HO_SO]) }));
+  await page.route("**/api/ho-so/h1", (r) => r.fulfill({ json: { ...CHI_TIET, tepDinhKem: [CHI_TIET.tepDinhKem[0]] } }));
+  await page.route("**/api/ho-so/h1/tep/*", async (r) => {
+    await choTraLoi;
+    await r.fulfill({ status: 503, json: { message: "Hệ thống đang bận, vui lòng thử lại sau." } });
+  });
+  await page.goto("/ho-so");
+  await page.getByRole("link", { name: HO_SO.maHoSo }).click();
+  await page.getByRole("button", { name: "Tờ khai CT01.pdf" }).click();
+  await page.getByRole("link", { name: "← Danh sách hồ sơ" }).click();
+  await expect(dong(page)).toBeVisible();
+  const daNhanLoi = page.waitForResponse("**/tep/*");
+  traLoi();
+  await (await daNhanLoi).finished();
+  await page.getByRole("link", { name: HO_SO.maHoSo }).click();
+  await expect(page.getByTestId("application-info").filter({ visible: true })).toBeVisible();
+  await expect(page.getByTestId("form-error").filter({ visible: true })).toHaveCount(0);
 });
