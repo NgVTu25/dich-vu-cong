@@ -1,7 +1,5 @@
-/* Gọi REST API của citizen-api qua máy chủ Next.js (src/app/api), tự gắn Bearer token và đổi lỗi thành ApiError. */
+/* Gọi REST API của citizen-api qua máy chủ Next.js (src/app/api) và đổi lỗi thành ApiError. */
 import { msg } from "./messages";
-
-const TOKEN_KEY = "tthc.citizen.token";
 
 export class ApiError extends Error {
   constructor(
@@ -14,23 +12,11 @@ export class ApiError extends Error {
   }
 }
 
-export const tokenStore = {
-  get: () => (typeof window === "undefined" ? null : window.localStorage.getItem(TOKEN_KEY)),
-  set: (token: string) => window.localStorage.setItem(TOKEN_KEY, token),
-  clear: () => window.localStorage.removeItem(TOKEN_KEY),
-};
-
-type TuyChon = RequestInit & { auth?: boolean };
-
-async function goi(path: string, { auth = true, ...init }: TuyChon): Promise<Response> {
+async function goi(path: string, init: RequestInit): Promise<Response> {
   const headers = new Headers(init.headers);
-  const token = auth ? tokenStore.get() : null;
-  if (token) headers.set("Authorization", `Bearer ${token}`);
   if (init.body && !(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
   const res = await fetch(path, { ...init, headers });
   if (!res.ok) {
-    // Bỏ qua 401 đến muộn của phiên cũ khi người dùng đã đăng nhập lại.
-    if (res.status === 401 && token && token === tokenStore.get()) tokenStore.clear();
     const body = await res.json().catch(() => ({}));
     const macDinh = res.status === 401 ? msg("MSG-E025") : `Lỗi ${res.status}`;
     throw new ApiError(res.status, body.message ?? macDinh, body.fields, body.code);
@@ -38,7 +24,7 @@ async function goi(path: string, { auth = true, ...init }: TuyChon): Promise<Res
   return res;
 }
 
-export async function api<T>(path: string, init: TuyChon = {}): Promise<T> {
+export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await goi(path, init);
   return res.status === 204 ? (undefined as T) : res.json();
 }

@@ -28,11 +28,11 @@ test.describe("Chuyển tiếp API qua Next.js", () => {
     server.close();
   });
 
-  test("Giữ nguyên method, đường dẫn, token, body và mã lỗi; không lộ địa chỉ backend", async ({ request }) => {
-    const res = await request.post("/api/xac-thuc/dang-nhap?x=1", { headers: { Authorization: "Bearer t" }, data: { tenDangNhap: "u" } });
+  test("Giữ nguyên method, đường dẫn, body và mã lỗi; không lộ địa chỉ backend", async ({ request }) => {
+    const res = await request.post("/api/ho-so?x=1", { headers: { Origin: process.env.E2E_BASE_URL! }, data: { tenDangNhap: "u" } });
     expect(res.status()).toBe(409);
     expect(await res.json()).toEqual({ message: "từ backend" });
-    expect(seen).toEqual([{ method: "POST", url: "/api/xac-thuc/dang-nhap?x=1", authorization: "Bearer t", body: '{"tenDangNhap":"u"}' }]);
+    expect(seen).toEqual([{ method: "POST", url: "/api/ho-so?x=1", authorization: undefined, body: '{"tenDangNhap":"u"}' }]);
     expect(JSON.stringify(res.headers())).not.toContain(BACKEND.host);
   });
 
@@ -44,8 +44,9 @@ test.describe("Chuyển tiếp API qua Next.js", () => {
 
   test("Chưa đăng nhập thì gắn khóa nội bộ, đã đăng nhập thì không; bỏ khóa do trình duyệt gửi; không gửi khóa cho API tỉnh/xã", async ({ request }) => {
     await request.get("/api/thu-tuc", { headers: { "X-Internal-Key": "gia-mao" } });
-    await request.get("/api/ho-so", { headers: { "X-Internal-Key": "gia-mao", Authorization: "Bearer t" } });
+    await request.get("/api/ho-so", { headers: { "X-Internal-Key": "gia-mao", Cookie: "tthc_citizen_token=t" } });
     await request.get("/tinh-thanh/1");
+    expect(seen[1].authorization).toBe("Bearer t");
     expect(khoaNhan).toEqual([process.env.INTERNAL_API_KEY, undefined, undefined]);
   });
 });

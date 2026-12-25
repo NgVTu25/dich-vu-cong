@@ -27,7 +27,6 @@ const nut = (page: Page, name: string) => page.getByRole("button", { name, exact
 /** Ghi lại các lời gọi làm thay đổi dữ liệu, theo dạng "POST /api/ho-so {body}". */
 async function moTrang(page: Page, { nhap = null as object | null, nop = (r: Route) => r.fulfill({ json: {} }) } = {}) {
   const daGoi: string[] = [];
-  await page.addInitScript(() => localStorage.setItem("tthc.citizen.token", "token-e2e"));
   await page.route("**/api/xac-thuc/toi", (r) => r.fulfill({ json: USER }));
   await page.route("**/api/thu-tuc/TAM_TRU", (r) => r.fulfill({ json: THU_TUC }));
   await page.route(/\/api\/ho-so/, (r) => {
@@ -259,25 +258,23 @@ test("Rời trang khi tờ khai chưa lưu thì hỏi lại; đã lưu thì khô
 
 test("Phiên hết hạn khi đang kê khai: giữ tờ khai, đăng nhập ở thẻ khác rồi lưu lại được", async ({ page }) => {
   await moTrang(page);
-  const daGui: (string | undefined)[] = [];
+  let conPhien = false;
+  let soLanGui = 0;
   await page.route("**/api/ho-so", (r) => {
-    const { authorization } = r.request().headers();
-    daGui.push(authorization);
-    return authorization === "Bearer token-moi" ? r.fulfill({ json: hoSo() }) : r.fulfill({ status: 401 });
+    soLanGui++;
+    return conPhien ? r.fulfill({ json: hoSo() }) : r.fulfill({ status: 401 });
   });
   await oHoTen(page).fill("Nguyễn Văn An");
   await nut(page, "Lưu nháp").click();
   await expect(page.getByTestId("form-error")).toContainText("Phiên đăng nhập đã hết hạn.");
   await expect(page.getByTestId("form-error").getByRole("link", { name: "Đăng nhập ở thẻ mới" })).toHaveAttribute("target", "_blank");
   await expect(oHoTen(page)).toHaveValue("Nguyễn Văn An");
-  expect(await page.evaluate(() => localStorage.getItem("tthc.citizen.token"))).toBeNull();
 
   await chonTep(page, "CT01", "anh.png", "image/png");
-  await expect.poll(() => daGui.length).toBe(2);
+  await expect.poll(() => soLanGui).toBe(2);
   await expect(page.getByTestId("form-error")).toContainText("Phiên đăng nhập đã hết hạn.");
 
-  await page.evaluate(() => localStorage.setItem("tthc.citizen.token", "token-moi"));
+  conPhien = true;
   await nut(page, "Lưu nháp").click();
   await expect(page.getByTestId("form-notice")).toHaveText("Đã lưu nháp hồ sơ.");
-  expect(daGui).toEqual(["Bearer token-e2e", undefined, "Bearer token-moi"]);
 });
