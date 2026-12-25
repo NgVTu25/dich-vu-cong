@@ -18,16 +18,25 @@ import vn.tthc.citizen.security.XacThucService;
 @RequestMapping("/api/xac-thuc")
 public class XacThucController {
 
+    private static final Set<VaiTro> VAI_TRO_CHO_PHEP = Set.of(VaiTro.CITIZEN);
+
     private final XacThucService xacThucService;
 
     public XacThucController(XacThucService xacThucService) { this.xacThucService = xacThucService; }
 
     @PostMapping("/dang-nhap")
     public KetQuaDangNhap dangNhap(@RequestBody YeuCauDangNhap yeuCau) {
-        XacThucService.PhienDangNhap phien =
-                xacThucService.dangNhap(yeuCau.tenDangNhap(), yeuCau.matKhau(), Set.of(VaiTro.CITIZEN));
-        return new KetQuaDangNhap(phien.token().value(), phien.token().expiresAt().toString(), phien.nguoiDung());
+        return taoKetQua(xacThucService.dangNhap(yeuCau.tenDangNhap(), yeuCau.matKhau(), VAI_TRO_CHO_PHEP));
     }
+
+    @PostMapping("/lam-moi")
+    public KetQuaDangNhap lamMoi(@RequestBody YeuCauTokenLamMoi yeuCau) {
+        return taoKetQua(xacThucService.lamMoi(yeuCau.tokenLamMoi(), VAI_TRO_CHO_PHEP));
+    }
+
+    @PostMapping("/dang-xuat")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void dangXuat(@RequestBody YeuCauTokenLamMoi yeuCau) { xacThucService.dangXuat(yeuCau.tokenLamMoi()); }
 
     @PostMapping("/dang-ky")
     @ResponseStatus(HttpStatus.CREATED)
@@ -38,8 +47,17 @@ public class XacThucController {
     @GetMapping("/toi")
     public ThongTinNguoiDung layThongTinCaNhan() { return xacThucService.layThongTinCaNhan(); }
 
+    private static KetQuaDangNhap taoKetQua(XacThucService.PhienDangNhap phien) {
+        var tokenLamMoi = phien.tokenLamMoi();
+        return new KetQuaDangNhap(phien.token().value(), phien.token().expiresAt().toString(),
+                tokenLamMoi == null ? null : tokenLamMoi.value(),
+                tokenLamMoi == null ? null : tokenLamMoi.expiresAt().toString(), phien.nguoiDung());
+    }
+
     public record YeuCauDangNhap(String tenDangNhap, String matKhau) {}
-    public record KetQuaDangNhap(String token, String hetHanLuc, ThongTinNguoiDung nguoiDung) {}
+    public record YeuCauTokenLamMoi(String tokenLamMoi) {}
+    public record KetQuaDangNhap(String token, String hetHanLuc, String tokenLamMoi, String tokenLamMoiHetHanLuc,
+                                 ThongTinNguoiDung nguoiDung) {}
 
     public record YeuCauDangKy(String hoTen, String soCccd, String soDienThoai, String email, String matKhau,
                                Integer maTinh, String tenTinh, Integer maXa, String tenXa,
