@@ -1,4 +1,4 @@
-/** API hồ sơ phía cán bộ: API-OFF-001, 002, 004 (F-OFF-002, F-OFF-004). */
+/** API hồ sơ phía cán bộ: API-OFF-001, 002, 004, 008, 009 (F-OFF-002..F-OFF-007). */
 package vn.tthc.officer.web;
 
 import java.nio.charset.StandardCharsets;
@@ -11,13 +11,17 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.tthc.officer.domain.TrangThaiHoSo;
 import vn.tthc.officer.service.TraCuuHoSoService;
+import vn.tthc.officer.service.XuLyHoSoService;
 import vn.tthc.officer.web.HoSoDtos.HoSoChiTiet;
 import vn.tthc.officer.web.HoSoDtos.HoSoTomTat;
+import vn.tthc.officer.web.HoSoDtos.YeuCauQuyetDinh;
 
 @RestController
 @RequestMapping("/api/ho-so")
@@ -26,10 +30,12 @@ public class HoSoController {
     private static final String MOI_TRANG_THAI = "ALL";
 
     private final TraCuuHoSoService traCuuHoSoService;
+    private final XuLyHoSoService xuLyHoSoService;
     private final MessageSource messages;
 
-    public HoSoController(TraCuuHoSoService traCuuHoSoService, MessageSource messages) {
+    public HoSoController(TraCuuHoSoService traCuuHoSoService, XuLyHoSoService xuLyHoSoService, MessageSource messages) {
         this.traCuuHoSoService = traCuuHoSoService;
+        this.xuLyHoSoService = xuLyHoSoService;
         this.messages = messages;
     }
 
@@ -55,6 +61,38 @@ public class HoSoController {
         return traCuuHoSoService.layChiTiet(Params.layThamSoUuid(id, "hồ sơ"));
     }
 
+    @PostMapping("/{id}/tiep-nhan")
+    public HoSoChiTiet tiepNhan(@PathVariable String id) {
+        return xuLyHoSoService.tiepNhan(Params.layThamSoUuid(id, "hồ sơ"));
+    }
+
+    @PostMapping("/{id}/quyet-dinh")
+    public HoSoChiTiet raQuyetDinh(@PathVariable String id, @RequestBody(required = false) YeuCauQuyetDinh yeuCau) {
+        var maHoSo = Params.layThamSoUuid(id, "hồ sơ");
+        String quyetDinh = yeuCau == null || yeuCau.quyetDinh() == null ? "" : yeuCau.quyetDinh();
+        String ghiChu = yeuCau == null || yeuCau.ghiChu() == null ? "" : yeuCau.ghiChu().strip();
+        Map<String, String> loiTruong = new LinkedHashMap<>();
+        String nhanGhiChuBatBuoc = switch (quyetDinh) {
+            case "APPROVE" -> null;
+            case "REJECT" -> "Lý do từ chối";
+            case "REQUEST_SUPPLEMENT" -> "Nội dung yêu cầu bổ sung";
+            default -> {
+                loiTruong.put("quyetDinh", messages.getMessage("MSG-E008", new Object[] {"quyết định"}, Params.VI));
+                yield null;
+            }
+        };
+        if (nhanGhiChuBatBuoc != null && ghiChu.isEmpty()) {
+            loiTruong.put("ghiChu", messages.getMessage("MSG-E001", new Object[] {nhanGhiChuBatBuoc}, Params.VI));
+        } else if (ghiChu.length() > 1000) {
+            // "1000" là chuỗi: MessageFormat in số 1000 thành "1.000".
+            loiTruong.put("ghiChu", messages.getMessage("MSG-E007", new Object[] {"Ghi chú / lý do", "1000"}, Params.VI));
+        }
+        if (!loiTruong.isEmpty()) {
+            throw ApiException.duLieuKhongHopLe(loiTruong);
+        }
+        return xuLyHoSoService.raQuyetDinh(maHoSo, quyetDinh, ghiChu.isEmpty() ? null : ghiChu);
+    }
+
     @GetMapping("/{id}/tep/{idTep}")
     public ResponseEntity<byte[]> taiTep(@PathVariable String id, @PathVariable String idTep) {
         var tep = traCuuHoSoService.taiTep(Params.layThamSoUuid(id, "tệp đính kèm"),
@@ -63,7 +101,6 @@ public class HoSoController {
                 .contentType(MediaType.parseMediaType(tep.loaiTep()))
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
                         .filename(tep.tenTep(), StandardCharsets.UTF_8).build().toString())
-                .header("X-Content-Type-Options", "nosniff")
                 .body(tep.noiDung());
     }
 }

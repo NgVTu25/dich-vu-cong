@@ -62,3 +62,16 @@ test("Tải lại trang giữ phiên bằng Bearer token; /me trả 401 thì xó
   await expect(header(page).getByRole("link", { name: "Đăng nhập" })).toBeVisible();
   expect(await token(page)).toBeNull();
 });
+
+test("Token cũ hết hạn không chặn đăng nhập lại; request đăng nhập không gửi token", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("tthc.citizen.token", "token-cu"));
+  // Lỗi 502 khi mở trang: chưa biết token còn hạn hay không nên phải giữ lại.
+  await page.route("**/api/xac-thuc/toi", (r) => r.fulfill({ status: 502, json: {} }));
+  await page.goto("/dang-nhap");
+  await expect(header(page).getByRole("link", { name: "Đăng nhập" })).toBeVisible();
+  expect(await token(page)).toBe("token-cu");
+  // Backend trả 401 cho mọi request kèm token hết hạn, kể cả đường dẫn công khai.
+  await login(page, (r) => (r.request().headers().authorization ? r.fulfill({ status: 401 }) : ok(r)));
+  await expect(page).toHaveURL("/");
+  await expect(header(page)).toContainText(USER.hoTen);
+});

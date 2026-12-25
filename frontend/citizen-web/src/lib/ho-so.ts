@@ -4,11 +4,13 @@ import type { DuLieuToKhai, HoSoChiTiet, HoSoTomTat, KetQuaTrang, ThongTinTep } 
 
 const duongDan = (id: string) => `/api/ho-so/${encodeURIComponent(id)}`;
 
+export const layHoSo = (id: string) => api<HoSoChiTiet>(duongDan(id));
+
 /** Bản nháp mới nhất của thủ tục, null khi chưa có. */
 export async function timHoSoNhap(maThuTuc: string): Promise<HoSoChiTiet | null> {
   const params = new URLSearchParams({ trangThai: "DRAFT", maThuTuc, kichThuoc: "1" });
   const { danhSach } = await api<KetQuaTrang<HoSoTomTat>>(`/api/ho-so?${params}`);
-  return danhSach[0] ? api<HoSoChiTiet>(duongDan(danhSach[0].id)) : null;
+  return danhSach[0] ? layHoSo(danhSach[0].id) : null;
 }
 
 export function taoHoSoNhap(maThuTuc: string, duLieuToKhai: DuLieuToKhai) {

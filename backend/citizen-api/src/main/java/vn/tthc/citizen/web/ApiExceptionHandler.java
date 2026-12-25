@@ -15,6 +15,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.transaction.TransactionTimedOutException;
 import org.springframework.web.ErrorResponse;
+import org.springframework.validation.BindException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
@@ -33,6 +34,14 @@ public class ApiExceptionHandler {
     ResponseEntity<Map<String, Object>> xuLyLoiNghiepVu(ApiException ex) {
         String message = ex.layMaLoi() == null ? ex.getMessage() : messages.getMessage(ex.layMaLoi(), ex.layThamSo(), VI);
         return taoPhanHoi(ex.layTrangThai(), ex.layMaLoi(), message, ex.layLoiTruong());
+    }
+
+    /** Lỗi từ @Valid: nội dung lấy trong messages.properties theo tên ràng buộc (Min, Max, Pattern, typeMismatch). */
+    @ExceptionHandler(BindException.class)
+    ResponseEntity<Map<String, Object>> xuLyThamSoSai(BindException ex) {
+        Map<String, String> loiTruong = new LinkedHashMap<>();
+        ex.getFieldErrors().forEach(loi -> loiTruong.putIfAbsent(loi.getField(), messages.getMessage(loi, VI)));
+        return xuLyLoiNghiepVu(ApiException.duLieuKhongHopLe(loiTruong));
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

@@ -1,5 +1,5 @@
 /*
- * Bọc <Form> của @formio/react. Trang phải nạp qua BieuMauLazy vì Form.io cần window. options và onFormReady giữ
+ * Bọc <Form> của @formio/react. Trang phải nạp qua BieuMauLazy vì Form.io cần window. src và onFormReady giữ
  * nguyên tham chiếu vì <Form> dựng lại cả biểu mẫu khi chúng đổi.
  */
 "use client";
@@ -22,7 +22,6 @@ type Props = {
   bieuMau: Record<string, unknown>;
   /** Dữ liệu nạp một lần khi biểu mẫu dựng xong; các lần đổi sau bị bỏ qua. */
   duLieuBanDau: DuLieuToKhai;
-  chiDoc?: boolean;
   onSanSang?: (formio: BieuMauFormio) => void;
 };
 
@@ -37,10 +36,9 @@ function boDauBatBuocThua(bieuMau: Record<string, unknown>) {
   );
 }
 
-export default function BieuMau({ bieuMau, duLieuBanDau, chiDoc = false, onSanSang }: Props) {
+export default function BieuMau({ bieuMau, duLieuBanDau, onSanSang }: Props) {
   const [sanSang, setSanSang] = useState(false);
   const [dauVao] = useState({ duLieuBanDau, onSanSang });
-  const options = useMemo(() => ({ readOnly: chiDoc }), [chiDoc]);
   const src = useMemo(() => boDauBatBuocThua(bieuMau), [bieuMau]);
 
   const khiDungXong = useCallback(
@@ -59,7 +57,7 @@ export default function BieuMau({ bieuMau, duLieuBanDau, chiDoc = false, onSanSa
     <div className="formio-scope" data-testid="formio-form" data-ready={sanSang}>
       {!sanSang && <p role="status" className="mb-3 text-sm">Đang tải biểu mẫu...</p>}
       <div inert={!sanSang} className={sanSang ? "" : "opacity-50"}>
-        <Form src={src} options={options} onFormReady={khiDungXong} />
+        <Form src={src} onFormReady={khiDungXong} />
       </div>
     </div>
   );

@@ -5,9 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -143,21 +141,6 @@ class XacThucApiTest {
     }
 
     @Test
-    void corsPreflight_allowedOrigin_returnsAllowOrigin() throws Exception {
-        String origin = props.cors().allowedOrigins().get(0);
-        preflight(origin)
-                .andExpect(status().isOk())
-                .andExpect(header().string("Access-Control-Allow-Origin", origin));
-    }
-
-    @Test
-    void corsPreflight_unknownOrigin_isRejected() throws Exception {
-        preflight("http://evil.example")
-                .andExpect(status().isForbidden())
-                .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
-    }
-
-    @Test
     void me_handSignedValidToken_returns200() throws Exception {
         me(token(props.jwt().secret(), Instant.now().plus(1, ChronoUnit.HOURS))).andExpect(status().isOk());
     }
@@ -175,8 +158,8 @@ class XacThucApiTest {
 
     @Test
     void me_tokenOfOtherPortal_sameSecret_returns401() throws Exception {
-        var officer = new TthcProperties.Jwt(props.jwt().secret(), "officer-api", 60);
-        String token = new JwtService(new TthcProperties(officer, null, null, null))
+        var officer = new TthcProperties.Jwt(props.jwt().secret(), "officer-api", 60, 60);
+        String token = new JwtService(new TthcProperties(officer, null, null))
                 .phatHanh(users.findByTenDangNhap("001090000001").orElseThrow()).value();
         me(token).andExpect(status().isUnauthorized());
     }
@@ -190,13 +173,6 @@ class XacThucApiTest {
     void jwtService_requiresSecretOfAtLeast32Bytes() {
         assertThatThrownBy(() -> jwtService("x".repeat(31))).isInstanceOf(IllegalStateException.class);
         assertThatCode(() -> jwtService("x".repeat(32))).doesNotThrowAnyException();
-    }
-
-    private ResultActions preflight(String origin) throws Exception {
-        return mvc.perform(options("/api/xac-thuc/toi")
-                .header("Origin", origin)
-                .header("Access-Control-Request-Method", "GET")
-                .header("Access-Control-Request-Headers", "Authorization"));
     }
 
     private ResultActions me(String token) throws Exception {
@@ -217,6 +193,6 @@ class XacThucApiTest {
     }
 
     private static JwtService jwtService(String secret) {
-        return new JwtService(new TthcProperties(new TthcProperties.Jwt(secret, "test", 1), null, null, null));
+        return new JwtService(new TthcProperties(new TthcProperties.Jwt(secret, "test", 1, 1), null, null));
     }
 }

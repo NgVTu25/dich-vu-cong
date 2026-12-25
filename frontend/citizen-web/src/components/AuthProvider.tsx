@@ -26,7 +26,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         try {
           current = await api<ThongTinNguoiDung>("/api/xac-thuc/toi");
         } catch {
-          tokenStore.clear();
+          // api() đã xóa token khi gặp 401; lỗi khác (mạng, 502) thì giữ token cho lần tải sau.
         }
       }
       if (!cancelled) {
@@ -42,6 +42,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const res = await api<KetQuaDangNhap>("/api/xac-thuc/dang-nhap", {
       method: "POST",
       body: JSON.stringify({ tenDangNhap, matKhau }),
+      auth: false,
     });
     tokenStore.set(res.token);
     setUser(res.nguoiDung);

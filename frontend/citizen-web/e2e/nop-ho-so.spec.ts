@@ -104,6 +104,19 @@ test("UT-S13 tải ảnh: tự tạo nháp, xem trước, phóng to; tệp sai l
   expect(daGoi.map((d) => d.split(" {")[0])).toEqual(["POST /api/ho-so", "POST /api/ho-so/h1/tep", "POST /api/ho-so/h1/tep"]);
 });
 
+test("UT-S75 đủ 5 tệp thì khóa nút chọn của loại giấy tờ đó; xóa bớt thì chọn lại được", async ({ page }) => {
+  const tepDinhKem = [1, 2, 3, 4, 5].map((i) => (
+    { id: `t${i}`, maGiayTo: "CT01", tenTep: `trang-${i}.pdf`, loaiTep: "application/pdf", dungLuong: 1024, ngayTai: "" }));
+  await moTrang(page, { nhap: hoSo({ tepDinhKem }) });
+  const dongCt01 = page.getByTestId("doc-row-CT01");
+  await expect(dongCt01).toContainText("Đã đủ 5 tệp");
+  await expect(page.getByTestId("file-input-CT01")).toBeDisabled();
+  await expect(page.getByTestId("file-input-CHO_O_HOP_PHAP")).toBeEnabled();
+  await page.getByRole("button", { name: "Xóa trang-5.pdf" }).click();
+  await expect(page.getByTestId("file-input-CT01")).toBeEnabled();
+  await expect(dongCt01).not.toContainText("Đã đủ 5 tệp");
+});
+
 test("Tờ khai thiếu ô bắt buộc thì không gọi API", async ({ page }) => {
   const daGoi = await moTrang(page);
   await nut(page, "Nộp hồ sơ").click();
@@ -196,4 +209,75 @@ test("Mất mạng khi nộp thì báo MSG-E999 và cho nộp lại", async ({ p
   await nut(page, "Nộp hồ sơ").click();
   await expect(page.getByTestId("form-error")).toHaveText("Hệ thống đang bận, vui lòng thử lại sau.");
   await expect(nut(page, "Nộp hồ sơ")).toBeEnabled();
+});
+
+test("Máy chủ đã nhận hồ sơ nhưng mất phản hồi thì bấm nộp lại hiện mã hồ sơ, không báo lỗi", async ({ page }) => {
+  const daNop = hoSo({ maHoSo: "HS-20261223-000001", trangThai: "SUBMITTED", hanGiaiQuyet: "2026-12-28" });
+  let coMang = false;
+  await moTrang(page, { nop: (r) => r.abort() });
+  await page.route("**/api/ho-so/h1", (r) => {
+    if (!coMang) return r.abort();
+    if (r.request().method() === "GET") return r.fulfill({ json: daNop });
+    return r.fulfill({ status: 409, json: { code: "MSG-E011", message: "Hồ sơ không ở trạng thái cho phép thao tác này." } });
+  });
+  await oHoTen(page).fill("An");
+  await nut(page, "Nộp hồ sơ").click();
+  await expect(page.getByTestId("form-error")).toHaveText("Hệ thống đang bận, vui lòng thử lại sau.");
+  coMang = true;
+  await nut(page, "Nộp hồ sơ").click();
+  await expect(page.getByTestId("submit-success")).toContainText("Mã hồ sơ: HS-20261223-000001.");
+});
+
+test("Rời trang khi tờ khai chưa lưu thì hỏi lại; đã lưu thì không hỏi", async ({ page }) => {
+  await moTrang(page);
+  const daHoi: string[] = [];
+  let dongY = false;
+  page.on("dialog", (d) => {
+    daHoi.push(d.type());
+    return dongY ? d.accept() : d.dismiss();
+  });
+  const veChiTiet = page.getByRole("link", { name: "← Đăng ký tạm trú" });
+
+  await oHoTen(page).fill("An");
+  await veChiTiet.click();
+  await expect.poll(() => daHoi).toEqual(["confirm"]);
+  await expect(oHoTen(page)).toHaveValue("An");
+
+  await nut(page, "Lưu nháp").click();
+  await expect(page.getByTestId("form-notice")).toBeVisible();
+  await veChiTiet.click();
+  await expect(page.getByTestId("start-submit")).toBeVisible();
+  expect(daHoi).toEqual(["confirm"]);
+
+  await page.getByTestId("start-submit").click();
+  await expect(page.getByTestId("formio-form").filter({ visible: true })).toHaveAttribute("data-ready", "true");
+  dongY = true;
+  await oHoTen(page).filter({ visible: true }).fill("Bình");
+  await page.reload();
+  expect(daHoi).toEqual(["confirm", "beforeunload"]);
+});
+
+test("Phiên hết hạn khi đang kê khai: giữ tờ khai, đăng nhập ở thẻ khác rồi lưu lại được", async ({ page }) => {
+  await moTrang(page);
+  const daGui: (string | undefined)[] = [];
+  await page.route("**/api/ho-so", (r) => {
+    const { authorization } = r.request().headers();
+    daGui.push(authorization);
+    return authorization === "Bearer token-moi" ? r.fulfill({ json: hoSo() }) : r.fulfill({ status: 401 });
+  });
+  await oHoTen(page).fill("Nguyễn Văn An");
+  await nut(page, "Lưu nháp").click();
+  await expect(page.getByTestId("form-error")).toContainText("Phiên đăng nhập đã hết hạn.");
+  await expect(page.getByTestId("form-error").getByRole("link", { name: "Đăng nhập ở thẻ mới" })).toHaveAttribute("target", "_blank");
+  await expect(oHoTen(page)).toHaveValue("Nguyễn Văn An");
+  expect(await page.evaluate(() => localStorage.getItem("tthc.citizen.token"))).toBeNull();
+
+  await chonTep(page, "CT01", "anh.png", "image/png");
+  await expect.poll(() => daGui.length).toBe(2);
+  await expect(page.getByTestId("form-error")).toContainText("Phiên đăng nhập đã hết hạn.");
+
+  await page.evaluate(() => localStorage.setItem("tthc.citizen.token", "token-moi"));
+  await nut(page, "Lưu nháp").click();
+  await expect(page.getByTestId("form-notice")).toHaveText("Đã lưu nháp hồ sơ.");
+  expect(daGui).toEqual(["Bearer token-e2e", undefined, "Bearer token-moi"]);
 });

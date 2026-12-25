@@ -14,6 +14,8 @@ public interface TepHoSoRepository extends JpaRepository<TepHoSo, UUID> {
 
     Optional<TepHoSo> findByIdAndIdHoSo(UUID id, UUID idHoSo);
 
+    int countByIdHoSoAndMaGiayTo(UUID idHoSo, String maGiayTo);
+
     List<TepHoSo> findByIdHoSoOrderByNgayTaiAscIdAsc(UUID idHoSo);
 
     @Query("select distinct t.maGiayTo from TepHoSo t where t.idHoSo = :idHoSo")

@@ -16,8 +16,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
+import vn.tthc.citizen.domain.GiayToYeuCau;
 import vn.tthc.citizen.domain.HoSo;
 import vn.tthc.citizen.domain.TepHoSo;
 import vn.tthc.citizen.repo.HoSoRepository;
@@ -31,6 +30,7 @@ public class TepHoSoService {
 
     private static final List<String> DUOI_TEP_MAC_DINH = List.of("pdf", "jpg", "jpeg", "png");
     private static final long DUNG_LUONG_TOI_DA_MAC_DINH = 10L * 1024 * 1024;
+    private static final int SO_TEP_TOI_DA = 5; // cho mỗi loại giấy tờ của một hồ sơ (QA-27)
     private static final int DO_DAI_TEN_TOI_DA = 255;
     private static final Logger log = LoggerFactory.getLogger(TepHoSoService.class);
 
@@ -38,17 +38,14 @@ public class TepHoSoService {
     private final HoSoRepository hoSoRepository;
     private final TepHoSoRepository tepHoSoRepository;
     private final LuuTruS3Service luuTruS3Service;
-    private final ObjectMapper mapper;
     private final Clock clock;
 
     public TepHoSoService(HoSoService hoSoService, HoSoRepository hoSoRepository,
-                          TepHoSoRepository tepHoSoRepository, LuuTruS3Service luuTruS3Service, ObjectMapper mapper,
-                          Clock clock) {
+                          TepHoSoRepository tepHoSoRepository, LuuTruS3Service luuTruS3Service, Clock clock) {
         this.hoSoService = hoSoService;
         this.hoSoRepository = hoSoRepository;
         this.tepHoSoRepository = tepHoSoRepository;
         this.luuTruS3Service = luuTruS3Service;
-        this.mapper = mapper;
         this.clock = clock;
     }
 
@@ -88,22 +85,21 @@ public class TepHoSoService {
         HoSo hoSo = hoSoService.timHoSoCuaToi(idHoSo);
         HoSoService.kiemTraLaNhap(hoSo);
         if (maGiayTo == null || maGiayTo.isBlank()) throw loiTep("MSG-E008", "thành phần hồ sơ");
-        JsonNode giayTo = mapper.readTree(hoSo.getThuTuc().getGiayToYeuCau()).valueStream()
-                .filter(g -> maGiayTo.trim().equals(g.path("maGiayTo").asString()))
+        GiayToYeuCau giayTo = hoSoService.docGiayToYeuCau(hoSo.getThuTuc()).stream()
+                .filter(g -> g.maGiayTo().equals(maGiayTo.trim()))
                 .findFirst().orElseThrow(() -> loiTep("MSG-E014"));
         if (noiDung == null || noiDung.length == 0) throw loiTep("MSG-E008", "tệp");
 
         DinhDangTep dinhDang = DinhDangTep.nhanDien(noiDung);
         String tenTep = chuanHoaTen(tenGoc);
         if (tenTep.isEmpty() && dinhDang != null) tenTep = "tep." + dinhDang.duoiTep.getFirst();
-        List<String> duoiChoPhep = giayTo.path("loaiTep").isArray()
-                ? giayTo.get("loaiTep").valueStream().map(JsonNode::asString).toList() : DUOI_TEP_MAC_DINH;
+        List<String> duoiChoPhep = giayTo.loaiTep() != null ? giayTo.loaiTep() : DUOI_TEP_MAC_DINH;
         String duoiTep = tenTep.substring(tenTep.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
         if (dinhDang == null || !duoiChoPhep.contains(duoiTep) || !dinhDang.duoiTep.contains(duoiTep)) {
             throw loiTep("MSG-E012", String.join(", ", duoiChoPhep).toUpperCase(Locale.ROOT));
         }
-        boolean coGioiHanRieng = giayTo.hasNonNull("dungLuongToiDaKb");
-        long dungLuongToiDa = coGioiHanRieng ? giayTo.get("dungLuongToiDaKb").asLong() * 1024 : DUNG_LUONG_TOI_DA_MAC_DINH;
+        boolean coGioiHanRieng = giayTo.dungLuongToiDaKb() != null;
+        long dungLuongToiDa = coGioiHanRieng ? giayTo.dungLuongToiDaKb() * 1024L : DUNG_LUONG_TOI_DA_MAC_DINH;
         if (noiDung.length > dungLuongToiDa) {
             throw loiTep("MSG-E013", coGioiHanRieng ? dungLuongToiDa / 1024 + " KB" : "10 MB");
         }
@@ -117,6 +113,10 @@ public class TepHoSoService {
             // Hồ sơ có thể vừa được nộp trong lúc ghi lên kho, nên kiểm tra lại ngay trước khi lưu.
             if (hoSoRepository.capNhatNgaySuaNeuLaNhap(idHoSo, idNguoiDung, thoiDiem) == 0) {
                 throw ApiException.tao(HttpStatus.CONFLICT, "MSG-E011");
+            }
+            // Đếm sau khi UPDATE ở trên đã khóa dòng hồ sơ, nên hai lần tải cùng lúc không thể cùng vượt giới hạn.
+            if (tepHoSoRepository.countByIdHoSoAndMaGiayTo(idHoSo, tep.getMaGiayTo()) >= SO_TEP_TOI_DA) {
+                throw loiTep("MSG-E026", SO_TEP_TOI_DA);
             }
             tepHoSoRepository.saveAndFlush(tep);
         } catch (DataAccessException | ApiException e) {

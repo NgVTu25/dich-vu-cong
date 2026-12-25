@@ -12,7 +12,7 @@ import { DanhSachGiayTo } from "@/components/DanhSachGiayTo";
 import { Alert, Button, Notice } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { formatDate } from "@/lib/format";
-import { luuHoSoNhap, nopHoSo, taiTepLen, taiTepVe, taoHoSoNhap, timHoSoNhap, xoaTep } from "@/lib/ho-so";
+import { layHoSo, luuHoSoNhap, nopHoSo, taiTepLen, taiTepVe, taoHoSoNhap, timHoSoNhap, xoaTep } from "@/lib/ho-so";
 import { msg } from "@/lib/messages";
 import type { HoSoChiTiet, ThongTinTep, ThuTucChiTiet } from "@/lib/types";
 
@@ -48,6 +48,7 @@ function KeKhai({ maThuTuc }: { maThuTuc: string }) {
   const [daNop, setDaNop] = useState<HoSoChiTiet | null>(null);
   const formio = useRef<BieuMauFormio | null>(null);
   const dangGuiRef = useRef(false);
+  const banDaLuu = useRef<string>(undefined);
 
   useEffect(() => {
     let daHuy = false;
@@ -63,6 +64,20 @@ function KeKhai({ maThuTuc }: { maThuTuc: string }) {
       daHuy = true;
     };
   }, [maThuTuc]);
+
+  // Rời trang là xóa tờ khai, nên hỏi lại khi còn thay đổi chưa lưu.
+  // shortcut: chưa chặn nút Quay lại và Đăng xuất, làm thêm khi Next.js có cách chặn chuyển trang chung.
+  useEffect(() => {
+    if (daNop) return;
+    const hoiLai = (e: Event) => {
+      if (JSON.stringify(formio.current?.submission.data) === banDaLuu.current) return;
+      const laLienKet = e.type === "click" && (e.target as Element).closest('a[href^="/"]:not([target])');
+      if (e.type === "beforeunload" || (laLienKet && !window.confirm(msg("MSG-W001")))) e.preventDefault();
+    };
+    const suKien = ["click", "beforeunload"];
+    suKien.forEach((ten) => window.addEventListener(ten, hoiLai, true));
+    return () => suKien.forEach((ten) => window.removeEventListener(ten, hoiLai, true));
+  }, [daNop]);
 
   const layDuLieu = () => formio.current?.submission.data ?? {};
 
@@ -84,12 +99,20 @@ function KeKhai({ maThuTuc }: { maThuTuc: string }) {
   }
 
   async function luuToKhai() {
+    const banGui = JSON.stringify(layDuLieu());
     const hoSo = idHoSo ? await luuHoSoNhap(idHoSo, layDuLieu()) : await taoHoSoNhap(maThuTuc, layDuLieu());
+    banDaLuu.current = banGui;
     setIdHoSo(hoSo.id);
     return hoSo.id;
   }
 
   const ganLoiGiayTo = (maGiayTo: string, noiDung: string) => setLoiGiayTo((cu) => ({ ...cu, [maGiayTo]: noiDung }));
+
+  /** Hết phiên thì báo ở cuối trang, nơi có liên kết đăng nhập lại. */
+  function baoLoiGiayTo(maGiayTo: string, e: unknown) {
+    if (e instanceof ApiError && e.status === 401) throw e;
+    ganLoiGiayTo(maGiayTo, layThongBaoLoi(e));
+  }
 
   const khiLuuNhap = () => thucHien(async () => {
     await luuToKhai();
@@ -102,7 +125,7 @@ function KeKhai({ maThuTuc }: { maThuTuc: string }) {
       const tepMoi = await taiTepLen(idHoSo ?? (await luuToKhai()), maGiayTo, tep);
       setTepDinhKem((cu) => [...cu, tepMoi]);
     } catch (e) {
-      ganLoiGiayTo(maGiayTo, layThongBaoLoi(e));
+      baoLoiGiayTo(maGiayTo, e);
     }
   });
 
@@ -111,7 +134,7 @@ function KeKhai({ maThuTuc }: { maThuTuc: string }) {
       await xoaTep(idHoSo!, tep.id);
       setTepDinhKem((cu) => cu.filter((t) => t.id !== tep.id));
     } catch (e) {
-      ganLoiGiayTo(tep.maGiayTo, layThongBaoLoi(e));
+      baoLoiGiayTo(tep.maGiayTo, e);
     }
   });
 
@@ -122,10 +145,14 @@ function KeKhai({ maThuTuc }: { maThuTuc: string }) {
       return; // Form.io đã hiện lỗi dưới từng ô và danh sách lỗi ở đầu tờ khai.
     }
     formio.current!.setAlert(false);
-    const id = await luuToKhai();
+    let id = idHoSo;
     try {
+      id = await luuToKhai();
       setDaNop(await nopHoSo(id));
     } catch (e) {
+      // Máy chủ có thể đã nhận hồ sơ nhưng phản hồi bị mất, nên đọc lại trước khi báo lỗi.
+      const hoSo = id && (await layHoSo(id).catch(() => null));
+      if (hoSo && hoSo.trangThai !== "DRAFT") return setDaNop(hoSo);
       if (e instanceof ApiError && e.code === "MSG-E015" && e.fields) setLoiGiayTo(e.fields);
       throw e;
     }
@@ -161,6 +188,7 @@ function KeKhai({ maThuTuc }: { maThuTuc: string }) {
           duLieuBanDau={nhap?.duLieuToKhai ?? {}}
           onSanSang={(instance) => {
             formio.current = instance;
+            banDaLuu.current = JSON.stringify(instance.submission.data);
             setSanSang(true);
           }}
         />
@@ -180,7 +208,15 @@ function KeKhai({ maThuTuc }: { maThuTuc: string }) {
         />
       </section>
 
-      {loi && <Alert>{loi}</Alert>}
+      {loi && (
+        <Alert>
+          {loi}
+          {loi === msg("MSG-E025") && (
+            // Mở thẻ mới để tờ khai chưa lưu ở thẻ này không bị mất.
+            <> <Link href="/dang-nhap" target="_blank" className="font-semibold underline">Đăng nhập ở thẻ mới</Link></>
+          )}
+        </Alert>
+      )}
       {thongBao && <Notice>{thongBao}</Notice>}
       <div className="gov-sheet flex flex-wrap items-center justify-end gap-3 px-5 py-4">
         <button
