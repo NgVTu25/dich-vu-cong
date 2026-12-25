@@ -5,6 +5,9 @@ const MESSAGES = {
   "MSG-E999": "Hệ thống đang bận, vui lòng thử lại sau.",
   "MSG-I004": "Không có dữ liệu dân cư của {0}.",
   "MSG-I008": "Đã tiếp nhận xử lý hồ sơ.",
+  "MSG-I009": "Đã phê duyệt hồ sơ.",
+  "MSG-I010": "Đã từ chối hồ sơ.",
+  "MSG-I011": "Đã gửi yêu cầu bổ sung hồ sơ.",
   "MSG-I006": "Đã duyệt tài khoản.",
   "MSG-I007": "Đã từ chối tài khoản.",
 } as const;

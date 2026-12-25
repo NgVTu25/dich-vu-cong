@@ -95,6 +95,8 @@ export type TaiKhoanChiTiet = {
 
 export type TrangThaiHoSo = "SUBMITTED" | "IN_REVIEW" | "NEED_SUPPLEMENT" | "APPROVED" | "REJECTED";
 
+export type QuyetDinh = "APPROVE" | "REJECT" | "REQUEST_SUPPLEMENT";
+
 export type HoSoTomTat = {
   id: string;
   maHoSo: string;

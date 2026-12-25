@@ -11,9 +11,12 @@ import { NhanTrangThai } from "@/components/NhanTrangThai";
 import { Alert, Button, Notice } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import { formatDate, formatDateTime, formatSize } from "@/lib/format";
-import { layHoSo, NHAN_THAO_TAC, NHAN_TRANG_THAI_HO_SO, taiTepVe, tiepNhanHoSo } from "@/lib/ho-so";
-import { msg } from "@/lib/messages";
-import type { GiayToYeuCau, HoSoChiTiet, ThongTinTep } from "@/lib/types";
+import { guiQuyetDinh, layHoSo, NHAN_THAO_TAC, NHAN_TRANG_THAI_HO_SO, taiTepVe, tiepNhanHoSo } from "@/lib/ho-so";
+import { msg, type MessageId } from "@/lib/messages";
+import type { GiayToYeuCau, HoSoChiTiet, QuyetDinh, ThongTinTep } from "@/lib/types";
+import { KhoiQuyetDinh } from "./KhoiQuyetDinh";
+
+const THONG_BAO_QUYET_DINH: Record<QuyetDinh, MessageId> = { APPROVE: "MSG-I009", REJECT: "MSG-I010", REQUEST_SUPPLEMENT: "MSG-I011" };
 
 const layThongBaoLoi = (e: unknown) => (e instanceof ApiError ? e.message : msg("MSG-E999"));
 
@@ -56,17 +59,20 @@ export function ChiTietHoSo({ params }: { params: Promise<{ id: string }> }) {
     taiTepVe(id, tep).catch((e) => setLoi(layThongBaoLoi(e)));
   };
 
-  async function khiTiepNhan() {
+  /** Chạy một thao tác xử lý rồi hiện hồ sơ mới; trả lỗi của ô ghi chú, nếu có. */
+  async function xuLy(thaoTac: Promise<HoSoChiTiet | null>, maThongBao: MessageId) {
     setLoi(null);
+    setThongBao(null);
     setDangGui(true);
     try {
-      const daTiepNhan = await tiepNhanHoSo(id);
-      if (!daTiepNhan) return;
-      setHoSo(daTiepNhan);
-      setThongBao(msg("MSG-I008"));
+      const hoSoMoi = await thaoTac;
+      if (!hoSoMoi) return;
+      setHoSo(hoSoMoi);
+      setThongBao(msg(maThongBao));
     } catch (e) {
+      if (e instanceof ApiError && e.fields?.ghiChu) return e.fields.ghiChu;
       setLoi(layThongBaoLoi(e));
-      // 409: cán bộ khác đã tiếp nhận trước; tải lại không được thì giữ nguyên thông báo lỗi.
+      // 409: cán bộ khác đã xử lý trước; tải lại không được thì giữ nguyên thông báo lỗi.
       if (e instanceof ApiError && e.status === 409) await layHoSo(id).then(setHoSo).catch(() => {});
     } finally {
       setDangGui(false);
@@ -105,7 +111,7 @@ export function ChiTietHoSo({ params }: { params: Promise<{ id: string }> }) {
               {hoSo.ghiChuCanBo && <><dt>Ghi chú cán bộ</dt><dd className="whitespace-pre-wrap">{hoSo.ghiChuCanBo}</dd></>}
             </dl>
             {hoSo.trangThai === "SUBMITTED" && (
-              <Button type="button" className="mt-4" disabled={dangGui} onClick={khiTiepNhan}>Tiếp nhận xử lý</Button>
+              <Button type="button" className="mt-4" disabled={dangGui} onClick={() => xuLy(tiepNhanHoSo(id), "MSG-I008")}>Tiếp nhận xử lý</Button>
             )}
           </div>
 
@@ -138,6 +144,10 @@ export function ChiTietHoSo({ params }: { params: Promise<{ id: string }> }) {
               })}
             </ul>
           </section>
+
+          {hoSo.trangThai === "IN_REVIEW" && (
+            <KhoiQuyetDinh dangGui={dangGui} onGui={(quyetDinh, ghiChu) => xuLy(guiQuyetDinh(id, quyetDinh, ghiChu), THONG_BAO_QUYET_DINH[quyetDinh])} />
+          )}
 
           <section className="gov-sheet overflow-x-auto p-5">
             <h2 className={tieuDe}>Lịch sử xử lý</h2>

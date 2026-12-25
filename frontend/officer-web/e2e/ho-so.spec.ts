@@ -242,3 +242,87 @@ test("UT-S77 tiếp nhận hồ sơ cuối cùng của trang cuối thì lùi v�
   await expect(dong(page).getByRole("link", { name: HO_SO.maHoSo })).toHaveAttribute("href", "/ho-so/h1");
   await expect(page.getByTestId("form-notice")).toHaveText("Đã tiếp nhận xử lý hồ sơ.");
 });
+
+async function moHoSoDangXuLy(page: Page, traLoi: (body: { quyetDinh: string; ghiChu: string }) => { status?: number; json: object }) {
+  await dangNhap(page);
+  const daGui: object[] = [];
+  let hoSo: object = DA_TIEP_NHAN;
+  await page.route("**/api/ho-so/h1/tep/*", (r) => r.fulfill({ body: PNG, contentType: "image/png" }));
+  await page.route("**/api/ho-so/h1", (r) => r.fulfill({ json: hoSo }));
+  await page.route("**/api/ho-so/h1/quyet-dinh", (r) => {
+    const body = r.request().postDataJSON();
+    daGui.push(body);
+    return r.fulfill(traLoi(body));
+  });
+  await page.goto("/ho-so/h1");
+  return { daGui, doiHoSo: (moi: object) => (hoSo = moi) };
+}
+const sauQuyetDinh = (trangThai: string, thaoTac: string, ghiChu: string | null) => ({
+  ...DA_TIEP_NHAN, trangThai, ghiChuCanBo: ghiChu,
+  lichSu: [...DA_TIEP_NHAN.lichSu, { thaoTac, trangThaiTruoc: "IN_REVIEW", trangThaiSau: trangThai, tenNguoiThucHien: USER.hoTen, ghiChu, ngayTao: "2026-12-25T01:00:00Z" }],
+});
+const nut = (page: Page, name: string) => page.getByTestId("decision-form").getByRole("button", { name, exact: true });
+
+test("UT-S36 phê duyệt: hủy thì không gọi API; đồng ý thì hiện MSG-I009 và ẩn khối quyết định", async ({ page }) => {
+  const { daGui } = await moHoSoDangXuLy(page, () => ({ json: sauQuyetDinh("APPROVED", "APPROVE", null) }));
+  page.once("dialog", (d) => d.dismiss());
+  await nut(page, "Phê duyệt").click();
+  await expect(nut(page, "Phê duyệt")).toBeEnabled();
+  expect(daGui).toEqual([]);
+
+  page.once("dialog", (d) => d.accept());
+  await nut(page, "Phê duyệt").click();
+  await expect(page.getByTestId("form-notice")).toHaveText("Đã phê duyệt hồ sơ.");
+  await expect(page.getByTestId("application-info")).toContainText("Đã duyệt");
+  await expect(page.getByTestId("decision-form")).toHaveCount(0);
+  await expect(page.getByTestId("application-history")).toContainText("Phê duyệt");
+  expect(daGui).toEqual([{ quyetDinh: "APPROVE", ghiChu: "" }]);
+});
+
+for (const [ten, quyetDinh, trangThai, nhanTrangThai, batBuoc, thongBao] of [
+  ["Từ chối", "REJECT", "REJECTED", "Từ chối", "Lý do từ chối", "Đã từ chối hồ sơ."],
+  ["Yêu cầu bổ sung", "REQUEST_SUPPLEMENT", "NEED_SUPPLEMENT", "Cần bổ sung", "Nội dung yêu cầu bổ sung", "Đã gửi yêu cầu bổ sung hồ sơ."],
+]) {
+  test(`UT-S37 ${ten}: thiếu hoặc quá 1000 ký tự ghi chú thì không gọi API; đủ thì gửi`, async ({ page }) => {
+    const { daGui } = await moHoSoDangXuLy(page, (b) => ({ json: sauQuyetDinh(trangThai, quyetDinh, b.ghiChu) }));
+    const oGhiChu = page.locator('textarea[name="ghiChu"]');
+    await oGhiChu.fill("   ");
+    await nut(page, ten).click();
+    await expect(page.getByTestId("note-error")).toHaveText(`Vui lòng nhập ${batBuoc}.`);
+    await oGhiChu.fill("a".repeat(1001));
+    await nut(page, ten).click();
+    await expect(page.getByTestId("note-error")).toHaveText("Ghi chú / lý do không được vượt quá 1000 ký tự.");
+    expect(daGui).toEqual([]);
+
+    page.once("dialog", (d) => d.accept());
+    await oGhiChu.fill(` ${"b".repeat(1000)} `);
+    await nut(page, ten).click();
+    await expect(page.getByTestId("form-notice")).toHaveText(thongBao);
+    await expect(page.getByTestId("application-info")).toContainText(nhanTrangThai);
+    expect(daGui).toEqual([{ quyetDinh, ghiChu: "b".repeat(1000) }]);
+  });
+}
+
+test("UT-S81 phê duyệt bị từ chối vì lệch dữ liệu dân cư: báo MSG-E021, giữ ghi chú và khối quyết định", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 300 });
+  const message = "Không thể phê duyệt do thông tin cơ bản không khớp dữ liệu dân cư: Số điện thoại.";
+  await moHoSoDangXuLy(page, () => ({ status: 400, json: { code: "MSG-E021", message } }));
+  page.on("dialog", (d) => d.accept());
+  await page.locator('textarea[name="ghiChu"]').fill("Số điện thoại lệch");
+  await nut(page, "Phê duyệt").click();
+  await expect(page.getByTestId("form-error")).toHaveText(message);
+  await expect(page.getByTestId("form-error")).toBeInViewport();
+  await expect(page.locator('textarea[name="ghiChu"]')).toHaveValue("Số điện thoại lệch");
+  await expect(nut(page, "Yêu cầu bổ sung")).toBeEnabled();
+});
+
+test("UT-S82 cán bộ khác đã ra quyết định trước (409): báo MSG-E011 và tải lại hồ sơ", async ({ page }) => {
+  const { doiHoSo } = await moHoSoDangXuLy(page, () => ({ status: 409, json: LOI_TRANG_THAI }));
+  await expect(nut(page, "Phê duyệt")).toBeVisible();
+  doiHoSo(sauQuyetDinh("REJECTED", "REJECT", "Thiếu giấy tờ"));
+  page.once("dialog", (d) => d.accept());
+  await nut(page, "Phê duyệt").click();
+  await expect(page.getByTestId("form-error")).toHaveText(LOI_TRANG_THAI.message);
+  await expect(page.getByTestId("application-info")).toContainText("Thiếu giấy tờ");
+  await expect(page.getByTestId("decision-form")).toHaveCount(0);
+});
