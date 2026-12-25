@@ -45,6 +45,7 @@ tthc:
   security:
     allowed-roles: [CITIZEN]
     public-paths: [/api/xac-thuc/dang-nhap, /api/xac-thuc/lam-moi, /api/xac-thuc/dang-xuat, /api/xac-thuc/dang-ky, /api/thu-tuc, /api/thu-tuc/*, /actuator/health]
+    internal-key: ${INTERNAL_API_KEY} # bắt buộc, ít nhất 32 byte, phải khớp với máy chủ web; bootRun tự đặt khóa dev
   # Kết nối SeaweedFS qua S3 API (docker-compose.yml, infra/s3.json)
   storage:
     endpoint: ${S3_ENDPOINT:http://localhost:8333}

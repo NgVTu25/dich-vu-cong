@@ -33,6 +33,7 @@ tthc:
   security:
     allowed-roles: [OFFICER, ADMIN]
     public-paths: [/api/xac-thuc/dang-nhap, /api/xac-thuc/lam-moi, /api/xac-thuc/dang-xuat, /actuator/health]
+    internal-key: ${INTERNAL_API_KEY} # bắt buộc, ít nhất 32 byte, phải khớp với máy chủ web; bootRun tự đặt khóa dev
   storage:
     endpoint: ${S3_ENDPOINT:http://localhost:8333}
     region: us-east-1

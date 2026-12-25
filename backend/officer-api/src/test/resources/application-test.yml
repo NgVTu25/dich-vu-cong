@@ -10,6 +10,8 @@ testcontainers:
 tthc:
   jwt:
     secret: test-only-officer-secret-0123456789abcdef
+  security:
+    internal-key: test-only-officer-internal-key-0123456789
   # Khóa của SeaweedFS trong Testcontainers, phải khớp infra/s3.json; endpoint do test lấy từ container.
   storage:
     endpoint: http://localhost:8333

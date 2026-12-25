@@ -41,9 +41,10 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
-// Khóa JWT chỉ dùng khi chạy local; bản đóng gói thiếu JWT_SECRET thì không khởi động.
+// Khóa chỉ dùng khi chạy local; bản đóng gói thiếu JWT_SECRET hoặc INTERNAL_API_KEY thì không khởi động.
 tasks.bootRun {
     environment("JWT_SECRET", System.getenv("JWT_SECRET") ?: "dev-only-officer-secret-0123456789abcdef")
+    environment("INTERNAL_API_KEY", System.getenv("INTERNAL_API_KEY") ?: "dev-only-officer-internal-key-0123456789")
 }
 
 tasks.withType<Test> {
