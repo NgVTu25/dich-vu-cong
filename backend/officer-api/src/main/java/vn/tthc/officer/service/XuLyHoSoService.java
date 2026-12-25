@@ -73,6 +73,8 @@ public class XuLyHoSoService {
 
     /** Không có dòng nào (sai trạng thái, hoặc thủ tục không có ánh xạ) thì bỏ qua; câu UPDATE phía sau báo lỗi trạng thái. */
     private void kiemTraTruocKhiPheDuyet(UUID id) {
+        // Khóa dòng để trạng thái không đổi giữa lúc kiểm tra và câu UPDATE phía sau.
+        jdbc.query("SELECT 1 FROM HO_SO WHERE ID = :id FOR UPDATE", Map.of("id", id), rs -> { });
         jdbc.query("""
                 SELECT k.CCCD_KHAI, h.DU_LIEU_TO_KHAI ->> k.KHOA_HO_TEN AS HO_TEN_KHAI,
                        h.DU_LIEU_TO_KHAI ->> k.KHOA_SDT AS SDT_KHAI, k.KHOA_SDT IS NOT NULL AS CO_SDT,

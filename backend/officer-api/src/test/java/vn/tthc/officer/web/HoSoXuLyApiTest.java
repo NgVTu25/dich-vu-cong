@@ -1,7 +1,8 @@
-/** Kiểm thử tích hợp API xử lý hồ sơ của cán bộ (UT-125..UT-135, UT-138, UT-139). */
+/** Kiểm thử tích hợp API xử lý hồ sơ của cán bộ (UT-125..UT-135, UT-138, UT-139, UT-187). */
 package vn.tthc.officer.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.hasKey;
@@ -10,9 +11,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,6 +29,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
 import vn.tthc.officer.repo.NguoiDungRepository;
 import vn.tthc.officer.security.JwtService;
@@ -43,6 +49,7 @@ class HoSoXuLyApiTest {
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
     @Autowired JwtService jwt;
+    @Autowired TransactionTemplate giaoDich;
     @Autowired ObjectMapper json;
     @Autowired NguoiDungRepository nguoiDungRepository;
 
@@ -252,5 +259,27 @@ class HoSoXuLyApiTest {
         quyetDinh("canbo1", themHoSo("IN_REVIEW", "GPLX", """
                 {"soCccd": "001090000001", "hoTen": "Nguyễn Văn An", "soDienThoaiLienHe": "0912345601"}"""), "APPROVE", null)
                 .andExpect(status().isOk());
+    }
+
+    /** Phê duyệt gửi đúng lúc cán bộ khác đang tiếp nhận thì vẫn phải kiểm tra thông tin cơ bản. */
+    @Test
+    void UT_187_approve_waitsForRowLock_thenChecksBasicInfo() throws Exception {
+        UUID id = themHoSo("SUBMITTED", "TAM_TRU", "{}");
+        CompletableFuture<ResultActions> pheDuyet = giaoDich.execute(trangThai -> {
+            jdbc.update("UPDATE HO_SO SET TRANG_THAI = 'IN_REVIEW' WHERE ID = ?", id);
+            var ketQua = CompletableFuture.supplyAsync(() -> {
+                try {
+                    return quyetDinh("canbo1", id, "APPROVE", null);
+                } catch (Exception e) {
+                    throw new CompletionException(e);
+                }
+            });
+            // Chỉ kết thúc giao dịch khi yêu cầu phê duyệt đã đứng chờ khóa dòng hồ sơ.
+            await().atMost(Duration.ofSeconds(4)).until(() -> jdbc.queryForObject(
+                    "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE NOT granted)", Boolean.class));
+            return ketQua;
+        });
+        pheDuyet.get(10, TimeUnit.SECONDS).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("MSG-E021"));
+        kiemTraChuaXuLy(id);
     }
 }
