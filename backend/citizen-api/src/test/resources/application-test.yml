@@ -10,6 +10,8 @@ testcontainers:
 tthc:
   jwt:
     secret: test-only-citizen-secret-0123456789abcdef
+  security:
+    internal-key: test-only-citizen-internal-key-0123456789
   # Khóa phải khớp infra/s3.json; cổng của endpoint là cổng S3 bên trong container, test tự đổi sang cổng thật.
   storage:
     endpoint: http://localhost:8333
