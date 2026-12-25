@@ -4,8 +4,8 @@ spring:
 
 # Image khớp docker-compose.yml
 testcontainers:
-  postgres-image: postgres:16-alpine
-  seaweedfs-image: chrislusf/seaweedfs:latest
+  postgres-image: postgres:16.16-alpine
+  seaweedfs-image: chrislusf/seaweedfs:4.58
 
 tthc:
   jwt:
