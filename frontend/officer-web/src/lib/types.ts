@@ -92,3 +92,42 @@ export type TaiKhoanChiTiet = {
   khopThongTinCoBan: boolean;
   truongLech: string[];
 };
+
+export type TrangThaiHoSo = "SUBMITTED" | "IN_REVIEW" | "NEED_SUPPLEMENT" | "APPROVED" | "REJECTED";
+
+export type HoSoTomTat = {
+  id: string;
+  maHoSo: string;
+  maThuTuc: string;
+  tenThuTuc: string;
+  hoTenNguoiNop: string;
+  soCccdNguoiNop: string;
+  ngayNop: string;
+  hanGiaiQuyet: string | null;
+  trangThai: TrangThaiHoSo;
+  tenCanBoXuLy: string | null;
+};
+
+export type GiayToYeuCau = { maGiayTo: string; tenGiayTo: string; batBuoc: boolean; ghiChu?: string };
+
+export type ThongTinTep = { id: string; maGiayTo: string; tenTep: string; loaiTep: string; dungLuong: number; ngayTai: string };
+
+export type SuKienHoSo = {
+  thaoTac: string;
+  trangThaiTruoc: TrangThaiHoSo | "DRAFT" | null;
+  trangThaiSau: TrangThaiHoSo | "DRAFT";
+  tenNguoiThucHien: string;
+  ghiChu: string | null;
+  ngayTao: string;
+};
+
+export type DuLieuToKhai = Record<string, unknown>;
+
+export type HoSoChiTiet = HoSoTomTat & {
+  bieuMau: Record<string, unknown>;
+  giayToYeuCau: GiayToYeuCau[];
+  duLieuToKhai: DuLieuToKhai;
+  ghiChuCanBo: string | null;
+  tepDinhKem: ThongTinTep[];
+  lichSu: SuKienHoSo[];
+};

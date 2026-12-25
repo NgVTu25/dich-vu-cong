@@ -1,0 +1,103 @@
+/* Trang danh sách hồ sơ người dân đã nộp, lọc theo trạng thái (SCR-OFF-001). */
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { useRequireAuth } from "@/components/AuthProvider";
+import { NhanTrangThai } from "@/components/NhanTrangThai";
+import { Pager } from "@/components/Pager";
+import { Alert } from "@/components/ui";
+import { ApiError } from "@/lib/api";
+import { formatDate, formatDateTime, layHomNay } from "@/lib/format";
+import { layDanhSachHoSo, NHAN_TRANG_THAI_HO_SO } from "@/lib/ho-so";
+import { msg } from "@/lib/messages";
+import type { HoSoTomTat, KetQuaTrang, TrangThaiHoSo } from "@/lib/types";
+
+const BO_LOC: (TrangThaiHoSo | "ALL")[] = ["ALL", "SUBMITTED", "IN_REVIEW", "NEED_SUPPLEMENT", "APPROVED", "REJECTED"];
+const DA_KET_THUC: TrangThaiHoSo[] = ["APPROVED", "REJECTED"];
+
+const laQuaHan = (h: HoSoTomTat) => !!h.hanGiaiQuyet && h.hanGiaiQuyet < layHomNay() && !DA_KET_THUC.includes(h.trangThai);
+
+export default function TrangHoSo() {
+  const user = useRequireAuth();
+  const [trangThai, setTrangThai] = useState<TrangThaiHoSo | "ALL">("SUBMITTED");
+  const [trang, setTrang] = useState(0);
+  const [ketQua, setKetQua] = useState<{ khoa: string; duLieu?: KetQuaTrang<HoSoTomTat>; loi?: string } | null>(null);
+  const khoa = `${trangThai}:${trang}`;
+
+  useEffect(() => {
+    if (!user) return;
+    let daHuy = false;
+    layDanhSachHoSo(trangThai, trang)
+      .then((duLieu) => !daHuy && setKetQua({ khoa, duLieu }))
+      .catch((e) => !daHuy && setKetQua({ khoa, loi: e instanceof ApiError ? e.message : msg("MSG-E999") }));
+    return () => {
+      daHuy = true;
+    };
+  }, [user, trangThai, trang, khoa]);
+
+  if (!user) return <p role="status" className="text-sm text-[#475569]">Đang tải...</p>;
+
+  const { duLieu, loi } = ketQua?.khoa === khoa ? ketQua : {};
+  return (
+    <section className="space-y-4">
+      <div className="gov-sheet flex flex-wrap items-end justify-between gap-3 border-t-[3px] border-t-[#16325C] px-5 py-4">
+        <div>
+          <h1 className="font-official text-2xl font-bold text-[#172030]">Hồ sơ</h1>
+          {duLieu && <p className="mt-0.5 text-xs text-[#475569]">Tổng số: <b className="tabular-nums">{duLieu.tongSo}</b> hồ sơ</p>}
+        </div>
+        <label className="text-sm">
+          <span className="mr-2 font-semibold text-[#172030]">Trạng thái</span>
+          <select
+            data-testid="status-filter"
+            className="rounded border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-sm outline-none focus:border-[#16325C] focus:ring-2 focus:ring-[#16325C]/20"
+            value={trangThai}
+            onChange={(e) => {
+              setTrangThai(e.target.value as TrangThaiHoSo | "ALL");
+              setTrang(0);
+            }}
+          >
+            {BO_LOC.map((t) => <option key={t} value={t}>{t === "ALL" ? "Tất cả" : NHAN_TRANG_THAI_HO_SO[t]}</option>)}
+          </select>
+        </label>
+      </div>
+
+      {loi && <Alert>{loi}</Alert>}
+      {!duLieu && !loi && <p role="status" className="gov-sheet p-5 text-sm text-[#475569]">Đang tải...</p>}
+      {duLieu?.danhSach.length === 0 && <p className="gov-sheet p-5 text-sm text-[#475569]">Không có hồ sơ.</p>}
+      {duLieu && duLieu.danhSach.length > 0 && (
+        <div className="gov-sheet overflow-x-auto">
+          <table className="w-full text-sm [&_td]:px-4 [&_td]:py-2.5 [&_th]:px-4 [&_th]:py-2.5" data-testid="application-table">
+            <thead className="border-b border-[#D8E0EA] bg-[#F1F5F9] text-left text-xs font-bold uppercase tracking-wide text-[#475569]">
+              <tr>
+                <th>Mã hồ sơ</th><th>Thủ tục</th><th>Người nộp</th><th>Ngày nộp</th>
+                <th>Hạn giải quyết</th><th>Trạng thái</th><th>Cán bộ xử lý</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#D8E0EA]">
+              {duLieu.danhSach.map((h) => (
+                <tr key={h.id} data-testid="application-row" className="hover:bg-[#F8FAFC]">
+                  <td className="font-mono tabular-nums whitespace-nowrap">
+                    <Link href={`/ho-so/${h.id}`} className="font-semibold text-[#16325C] hover:underline">{h.maHoSo}</Link>
+                  </td>
+                  <td>{h.tenThuTuc}</td>
+                  <td>
+                    <div className="font-medium">{h.hoTenNguoiNop}</div>
+                    <div className="text-xs tabular-nums text-[#475569]">{h.soCccdNguoiNop}</div>
+                  </td>
+                  <td className="tabular-nums whitespace-nowrap">{formatDateTime(h.ngayNop)}</td>
+                  <td className={`tabular-nums whitespace-nowrap ${laQuaHan(h) ? "font-semibold text-[#B91C1C]" : ""}`}>
+                    {formatDate(h.hanGiaiQuyet)}{laQuaHan(h) && " (quá hạn)"}
+                  </td>
+                  <td><NhanTrangThai trangThai={h.trangThai} /></td>
+                  <td>{h.tenCanBoXuLy ?? "Chưa tiếp nhận"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {duLieu && <Pager page={trang} totalPages={duLieu.tongSoTrang} onChange={setTrang} />}
+    </section>
+  );
+}

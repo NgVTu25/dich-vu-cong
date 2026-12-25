@@ -22,5 +22,14 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     const body = await res.json().catch(() => ({}));
     throw new ApiError(res.status, body.message ?? `Lỗi ${res.status}`, body.fields, body.code);
   }
+  return res;
+}
+
+export async function api<T>(path: string, init: TuyChon = {}): Promise<T> {
+  const res = await goi(path, init);
   return res.status === 204 ? (undefined as T) : res.json();
+}
+
+export async function apiBlob(path: string): Promise<Blob> {
+  return (await goi(path, {})).blob();
 }

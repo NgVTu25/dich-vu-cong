@@ -1,0 +1,139 @@
+/* Test danh sách và chi tiết hồ sơ của cán bộ (SCR-OFF-001, SCR-OFF-002), giả lập API; biểu mẫu Form.io là thật. */
+import { readFile } from "node:fs/promises";
+import { expect, test, type Page } from "@playwright/test";
+
+const USER = { id: "1", tenDangNhap: "canbo1", hoTen: "Lê Văn Cường", vaiTro: "OFFICER", donVi: "Công an phường Ba Đình" };
+const HO_SO = {
+  id: "h1", maHoSo: "HS-20261223-000001", maThuTuc: "TAM_TRU", tenThuTuc: "Đăng ký tạm trú", hoTenNguoiNop: "Nguyễn Văn An",
+  soCccdNguoiNop: "001090000001", ngayNop: "2026-12-23T01:00:00Z", hanGiaiQuyet: "2099-12-28", trangThai: "SUBMITTED", tenCanBoXuLy: null,
+};
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+const tep = (id: string, tenTep: string, loaiTep: string) => ({ id, maGiayTo: "CT01", tenTep, loaiTep, dungLuong: 2048, ngayTai: "" });
+const CHI_TIET = {
+  ...HO_SO, ghiChuCanBo: null, duLieuToKhai: { hoTen: "Nguyễn Văn An" },
+  bieuMau: { display: "form", components: [{ type: "textfield", key: "hoTen", label: "Họ tên", input: true }] },
+  giayToYeuCau: [{ maGiayTo: "CT01", tenGiayTo: "Tờ khai CT01", batBuoc: true }, { maGiayTo: "Y_KIEN", tenGiayTo: "Ý kiến", batBuoc: false }],
+  tepDinhKem: [tep("t1", "Tờ khai CT01.pdf", "application/pdf"), tep("t2", "anh.png", "image/png")],
+  lichSu: [
+    { thaoTac: "CREATE", trangThaiTruoc: null, trangThaiSau: "DRAFT", tenNguoiThucHien: "Nguyễn Văn An", ghiChu: null, ngayTao: "2026-12-23T00:30:00Z" },
+    { thaoTac: "SUBMIT", trangThaiTruoc: "DRAFT", trangThaiSau: "SUBMITTED", tenNguoiThucHien: "Nguyễn Văn An", ghiChu: null, ngayTao: "2026-12-23T01:00:00Z" },
+  ],
+};
+const trangKetQua = (danhSach: object[], tongSoTrang = 1) => ({ danhSach, trang: 0, kichThuoc: 20, tongSo: danhSach.length, tongSoTrang });
+const dong = (page: Page) => page.getByTestId("application-row");
+
+async function dangNhap(page: Page) {
+  await page.addInitScript(() => localStorage.setItem("tthc.officer.token", "token-e2e"));
+  await page.route("**/api/xac-thuc/toi", (r) => r.fulfill({ json: USER }));
+}
+
+test("UT-S25 chưa đăng nhập thì chuyển về trang đăng nhập", async ({ page }) => {
+  for (const duongDan of ["/ho-so", "/ho-so/h1"]) {
+    await page.goto(duongDan);
+    await expect(page).toHaveURL("/dang-nhap");
+  }
+});
+
+test("UT-S24, UT-S26 từ danh sách mở chi tiết: tờ khai chỉ đọc, tệp, lịch sử", async ({ page }) => {
+  await dangNhap(page);
+  await page.route("**/api/ho-so?*", (r) => r.fulfill({ json: trangKetQua([HO_SO]) }));
+  await page.route("**/api/ho-so/h1", (r) => r.fulfill({ json: CHI_TIET }));
+  await page.route("**/api/ho-so/h1/tep/*", (r) => r.fulfill({ body: PNG, contentType: "image/png" }));
+  await page.goto("/");
+  await page.getByRole("link", { name: "Hồ sơ", exact: true }).click();
+  for (const chu of ["Nguyễn Văn An", "001090000001", "23/12/2026 08:00", "28/12/2099", "Đã nộp", "Chưa tiếp nhận"]) {
+    await expect(dong(page)).toContainText(chu);
+  }
+  await page.getByRole("link", { name: HO_SO.maHoSo }).click();
+  await expect(page.getByTestId("application-info")).toContainText("Nguyễn Văn An – CCCD 001090000001");
+  await expect(page.getByTestId("formio-form")).toHaveAttribute("data-ready", "true");
+  const oHoTen = page.locator('input[name="data[hoTen]"]');
+  await expect(oHoTen).toHaveValue("Nguyễn Văn An");
+  await expect(oHoTen).toBeDisabled();
+  await expect(page.getByTestId("document-list").getByRole("listitem").nth(1)).toContainText("Không có tệp");
+  await expect(page.getByTestId("application-history").getByRole("row")).toContainText(["Thao tác", "Tạo hồ sơ", "Nộp hồ sơ"]);
+  await page.getByRole("button", { name: "Phóng to ảnh anh.png" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  const [taiVe] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Tờ khai CT01.pdf" }).click()]);
+  expect(taiVe.suggestedFilename()).toBe("Tờ khai CT01.pdf");
+  expect(await readFile(await taiVe.path())).toEqual(PNG);
+});
+
+test("Lọc trạng thái về trang đầu; chỉ hồ sơ chưa kết thúc mới báo quá hạn", async ({ page }) => {
+  await dangNhap(page);
+  const daGoi: string[] = [];
+  await page.route("**/api/ho-so?*", (r) => {
+    const { searchParams } = new URL(r.request().url());
+    daGoi.push(`${searchParams.get("trangThai")}:${searchParams.get("trang")}`);
+    if (searchParams.get("trangThai") === "REJECTED") return r.fulfill({ json: trangKetQua([]) });
+    const hanGiaiQuyet = "2020-01-01";
+    return r.fulfill({ json: trangKetQua([{ ...HO_SO, hanGiaiQuyet }, { ...HO_SO, id: "h2", hanGiaiQuyet, trangThai: "APPROVED", tenCanBoXuLy: "Lê Văn Cường" }], 2) });
+  });
+  await page.goto("/ho-so");
+  await expect(dong(page).nth(0)).toContainText("quá hạn");
+  await expect(dong(page).nth(1)).not.toContainText("quá hạn");
+  await expect(dong(page).nth(1)).toContainText("Lê Văn Cường");
+  await page.getByRole("button", { name: "Sau" }).click();
+  await expect(page.getByText("Trang 2 / 2")).toBeVisible();
+  await page.getByTestId("status-filter").selectOption("REJECTED");
+  await expect(page.getByText("Không có hồ sơ.")).toBeVisible();
+  expect(daGoi).toEqual(["SUBMITTED:0", "SUBMITTED:1", "REJECTED:0"]);
+});
+
+test("Lỗi API và mất mạng hiện thông báo; UT-S28 hồ sơ không tồn tại có liên kết quay lại", async ({ page }) => {
+  await dangNhap(page);
+  await page.route("**/api/ho-so?*", (r) => r.abort());
+  await page.route("**/api/ho-so/abc", (r) => r.fulfill({ status: 404, json: { code: "MSG-E010", message: "Không tìm thấy hồ sơ." } }));
+  await page.goto("/ho-so/abc");
+  await expect(page.getByTestId("form-error")).toHaveText("Không tìm thấy hồ sơ.");
+  await page.getByRole("link", { name: "← Danh sách hồ sơ" }).click();
+  await expect(page.getByTestId("form-error").filter({ visible: true })).toHaveText("Hệ thống đang bận, vui lòng thử lại sau.");
+});
+
+test("Tải tệp lỗi thì báo lỗi và cuộn tới thông báo, vẫn giữ nội dung hồ sơ", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 300 });
+  await dangNhap(page);
+  await page.route("**/api/ho-so/h1", (r) => r.fulfill({ json: CHI_TIET }));
+  await page.route("**/api/ho-so/h1/tep/*", (r) => r.fulfill({ status: 503, json: { message: "Hệ thống đang bận, vui lòng thử lại sau." } }));
+  await page.goto("/ho-so/h1");
+  await expect(page.getByText("Không tải được ảnh xem trước")).toBeVisible();
+  await page.getByRole("button", { name: "Tờ khai CT01.pdf" }).click();
+  await expect(page.getByTestId("form-error")).toHaveText("Hệ thống đang bận, vui lòng thử lại sau.");
+  await expect(page.getByTestId("form-error")).toBeInViewport();
+  await expect(page.getByTestId("application-info")).toBeVisible();
+});
+
+test("UT-S79 tệp thuộc giấy tờ không còn trong danh mục vẫn hiện để cán bộ xem", async ({ page }) => {
+  await dangNhap(page);
+  const tepCu = { ...tep("t3", "anh-3x4-cu.pdf", "application/pdf"), maGiayTo: "ANH_3X4" };
+  await page.route("**/api/ho-so/h1", (r) => r.fulfill({ json: { ...CHI_TIET, tepDinhKem: [tepCu] } }));
+  await page.goto("/ho-so/h1");
+  const dongCu = page.getByTestId("document-list").getByRole("listitem").filter({ hasText: "ANH_3X4" });
+  await expect(dongCu).toContainText("không còn trong danh mục");
+  await expect(dongCu.getByRole("button", { name: "anh-3x4-cu.pdf" })).toBeVisible();
+});
+
+test("UT-S80 lỗi tải tệp đến sau khi đã rời trang thì không hiện lại ở lần mở sau", async ({ page }) => {
+  await dangNhap(page);
+  let traLoi = () => {};
+  const choTraLoi = new Promise<void>((xong) => (traLoi = xong));
+  await page.route("**/api/ho-so?*", (r) => r.fulfill({ json: trangKetQua([HO_SO]) }));
+  await page.route("**/api/ho-so/h1", (r) => r.fulfill({ json: { ...CHI_TIET, tepDinhKem: [CHI_TIET.tepDinhKem[0]] } }));
+  await page.route("**/api/ho-so/h1/tep/*", async (r) => {
+    await choTraLoi;
+    await r.fulfill({ status: 503, json: { message: "Hệ thống đang bận, vui lòng thử lại sau." } });
+  });
+  await page.goto("/ho-so");
+  await page.getByRole("link", { name: HO_SO.maHoSo }).click();
+  await page.getByRole("button", { name: "Tờ khai CT01.pdf" }).click();
+  await page.getByRole("link", { name: "← Danh sách hồ sơ" }).click();
+  await expect(dong(page)).toBeVisible();
+  const daNhanLoi = page.waitForResponse("**/tep/*");
+  traLoi();
+  await (await daNhanLoi).finished();
+  await page.getByRole("link", { name: HO_SO.maHoSo }).click();
+  await expect(page.getByTestId("application-info").filter({ visible: true })).toBeVisible();
+  await expect(page.getByTestId("form-error").filter({ visible: true })).toHaveCount(0);
+});
