@@ -1,9 +1,9 @@
 /* Máy chủ Next.js gọi hộ trình duyệt để địa chỉ API thật không lộ ra ngoài. Chỉ dùng trong Route Handler. */
 import { msg } from "@/lib/messages";
 
-/** Chuyển request tới `url`; chỉ gửi đi Authorization và Content-Type, chỉ trả về status, Content-Type và body. */
-export async function forward(req: Request, url: string): Promise<Response> {
-  const headers = new Headers();
+/** Chuyển request tới `url`; chỉ gửi đi Authorization, Content-Type và `headersThem`, chỉ trả về status, Content-Type và body. */
+export async function forward(req: Request, url: string, headersThem?: Record<string, string>): Promise<Response> {
+  const headers = new Headers(headersThem);
   for (const name of ["authorization", "content-type"]) {
     const value = req.headers.get(name);
     if (value) headers.set(name, value);
