@@ -26,17 +26,19 @@ public class XacThucService {
     private final NguoiDungRepository nguoiDungRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final TokenLamMoiService tokenLamMoiService;
     private final MessageSource messages;
 
     public XacThucService(NguoiDungRepository nguoiDungRepository, PasswordEncoder passwordEncoder,
-                          JwtService jwtService, MessageSource messages) {
+                          JwtService jwtService, TokenLamMoiService tokenLamMoiService, MessageSource messages) {
         this.nguoiDungRepository = nguoiDungRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.tokenLamMoiService = tokenLamMoiService;
         this.messages = messages;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public PhienDangNhap dangNhap(String tenDangNhap, String matKhau, Set<VaiTro> vaiTroChoPhep) {
         Map<String, String> loiTruong = new LinkedHashMap<>();
         if (tenDangNhap == null || tenDangNhap.isBlank()) {
@@ -57,8 +59,24 @@ public class XacThucService {
             log.info("login.blocked userId={} status={}", nguoiDung.getMaNguoiDung(), nguoiDung.getTrangThai());
             throw ApiException.khongCoQuyen("Tài khoản không hoạt động");
         }
-        return new PhienDangNhap(jwtService.phatHanh(nguoiDung), ThongTinNguoiDung.tuNguoiDung(nguoiDung));
+        return new PhienDangNhap(jwtService.phatHanh(nguoiDung), tokenLamMoiService.phatHanh(nguoiDung.getMaNguoiDung()),
+                ThongTinNguoiDung.tuNguoiDung(nguoiDung));
     }
+
+    // noRollbackFor: phiên bị thu hồi vì dùng lại token cũ phải được lưu dù trả 401.
+    @Transactional(noRollbackFor = ApiException.class)
+    public PhienDangNhap lamMoi(String tokenLamMoi, Set<VaiTro> vaiTroChoPhep) {
+        TokenLamMoiService.KetQuaDoi ketQua = tokenLamMoiService.doi(tokenLamMoi).orElseThrow(XacThucService::hetPhien);
+        NguoiDung nguoiDung = nguoiDungRepository.findById(ketQua.maNguoiDung())
+                .filter(u -> u.getTrangThai() == TrangThaiNguoiDung.ACTIVE && vaiTroChoPhep.contains(u.getVaiTro()))
+                .orElseThrow(XacThucService::hetPhien);
+        return new PhienDangNhap(jwtService.phatHanh(nguoiDung), ketQua.tokenMoi(), ThongTinNguoiDung.tuNguoiDung(nguoiDung));
+    }
+
+    @Transactional
+    public void dangXuat(String tokenLamMoi) { tokenLamMoiService.thuHoi(tokenLamMoi); }
+
+    private static ApiException hetPhien() { return ApiException.chuaXacThuc("Phiên đăng nhập đã hết hạn."); }
 
     @Transactional(readOnly = true)
     public ThongTinNguoiDung layThongTinCaNhan() {
@@ -66,5 +84,7 @@ public class XacThucService {
                 .orElseThrow(() -> ApiException.chuaXacThuc("Tài khoản không còn tồn tại"));
     }
 
-    public record PhienDangNhap(JwtService.IssuedToken token, ThongTinNguoiDung nguoiDung) {}
+    /** tokenLamMoi là null khi một request khác vừa đổi token này. */
+    public record PhienDangNhap(JwtService.IssuedToken token, JwtService.IssuedToken tokenLamMoi,
+                                ThongTinNguoiDung nguoiDung) {}
 }

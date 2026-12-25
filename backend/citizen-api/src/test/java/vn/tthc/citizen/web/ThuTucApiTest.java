@@ -120,7 +120,7 @@ class ThuTucApiTest {
     @ParameterizedTest
     @ValueSource(strings = {"/api/thu-tuc", "/api/thu-tuc/TAM_TRU"})
     void UT_161_tokenIsStillCheckedWhenSent(String duongDan) throws Exception {
-        var khoaKhac = new TthcProperties.Jwt("another-secret-0123456789-abcdefghij", props.jwt().issuer(), 60);
+        var khoaKhac = new TthcProperties.Jwt("another-secret-0123456789-abcdefghij", props.jwt().issuer(), 60, 60);
         mvc.perform(get(duongDan).header("Authorization", bearer(props.jwt()))).andExpect(status().isOk());
         mvc.perform(get(duongDan).header("Authorization", bearer(khoaKhac))).andExpect(status().isUnauthorized());
     }

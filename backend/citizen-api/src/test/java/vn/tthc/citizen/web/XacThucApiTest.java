@@ -158,7 +158,7 @@ class XacThucApiTest {
 
     @Test
     void me_tokenOfOtherPortal_sameSecret_returns401() throws Exception {
-        var officer = new TthcProperties.Jwt(props.jwt().secret(), "officer-api", 60);
+        var officer = new TthcProperties.Jwt(props.jwt().secret(), "officer-api", 60, 60);
         String token = new JwtService(new TthcProperties(officer, null, null))
                 .phatHanh(users.findByTenDangNhap("001090000001").orElseThrow()).value();
         me(token).andExpect(status().isUnauthorized());
@@ -193,6 +193,6 @@ class XacThucApiTest {
     }
 
     private static JwtService jwtService(String secret) {
-        return new JwtService(new TthcProperties(new TthcProperties.Jwt(secret, "test", 1), null, null));
+        return new JwtService(new TthcProperties(new TthcProperties.Jwt(secret, "test", 1, 1), null, null));
     }
 }
