@@ -1,4 +1,4 @@
-/* Gọi REST API hồ sơ phía cán bộ (API-OFF-001, 002, 004) và nhãn trạng thái, thao tác. */
+/* Gọi REST API hồ sơ phía cán bộ (API-OFF-001, 002, 004, 008) và nhãn trạng thái, thao tác. */
 import { api, apiBlob } from "./api";
 import type { HoSoChiTiet, HoSoTomTat, KetQuaTrang, ThongTinTep, TrangThaiHoSo } from "./types";
 
@@ -30,6 +30,12 @@ export function layDanhSachHoSo(trangThai: TrangThaiHoSo | "ALL", trang: number)
 
 export function layHoSo(id: string) {
   return api<HoSoChiTiet>(duongDan(id));
+}
+
+/** Hỏi xác nhận rồi tiếp nhận; trả null khi người dùng hủy. */
+export async function tiepNhanHoSo(id: string): Promise<HoSoChiTiet | null> {
+  if (!window.confirm("Tiếp nhận xử lý hồ sơ này?")) return null;
+  return api<HoSoChiTiet>(`${duongDan(id)}/tiep-nhan`, { method: "POST" });
 }
 
 export function layNoiDungTep(id: string, idTep: string) {
