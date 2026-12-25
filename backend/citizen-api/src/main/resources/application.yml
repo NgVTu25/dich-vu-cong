@@ -40,7 +40,7 @@ tthc:
   jwt:
     secret: ${JWT_SECRET} # bắt buộc, ít nhất 32 byte; bootRun tự đặt khóa dev
     issuer: citizen-api
-    ttl-minutes: 480
+    ttl-minutes: 15
     refresh-ttl-minutes: 10080 # 7 ngày, tính từ lúc đăng nhập
   security:
     allowed-roles: [CITIZEN]
