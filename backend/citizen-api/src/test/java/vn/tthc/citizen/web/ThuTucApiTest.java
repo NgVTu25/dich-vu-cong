@@ -126,7 +126,7 @@ class ThuTucApiTest {
     }
 
     private String bearer(TthcProperties.Jwt cauHinh) {
-        return "Bearer " + new JwtService(new TthcProperties(cauHinh, null, null, null))
+        return "Bearer " + new JwtService(new TthcProperties(cauHinh, null, null))
                 .phatHanh(users.findByTenDangNhap("001090000001").orElseThrow()).value();
     }
 }

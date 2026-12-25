@@ -114,7 +114,7 @@ class XacThucApiTest {
     @Test
     void tokenCuaPhanHeKhac_cungKhoa_traVe401() throws Exception {
         var jwt = new TthcProperties.Jwt(props.jwt().secret(), "citizen-api", 60);
-        String token = new JwtService(new TthcProperties(jwt, null, null, null))
+        String token = new JwtService(new TthcProperties(jwt, null, null))
                 .phatHanh(nguoiDungRepository.findByTenDangNhap("canbo1").orElseThrow()).value();
         mvc.perform(get("/api/xac-thuc/toi").header("Authorization", "Bearer " + token)).andExpect(status().isUnauthorized());
     }

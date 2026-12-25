@@ -32,8 +32,6 @@ tthc:
   security:
     allowed-roles: [OFFICER, ADMIN]
     public-paths: [/api/xac-thuc/dang-nhap, /actuator/health]
-  cors:
-    allowed-origins: ${WEB_ORIGINS:http://localhost:3001}
   storage:
     endpoint: ${S3_ENDPOINT:http://localhost:8333}
     region: us-east-1
