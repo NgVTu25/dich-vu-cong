@@ -8,12 +8,15 @@ type Seen = { method?: string; url?: string; authorization?: string; body: strin
 test.describe("Chuyển tiếp API qua Next.js", () => {
   let server: Server;
   let seen: Seen[];
+  let khoaNhan: unknown[];
 
   test.beforeEach(async () => {
     seen = [];
+    khoaNhan = [];
     server = createServer((req, res) => {
       let body = "";
       req.on("data", (chunk) => (body += chunk)).on("end", () => {
+        khoaNhan.push(req.headers["x-internal-key"]);
         seen.push({ method: req.method, url: req.url, authorization: req.headers.authorization, body });
         res.writeHead(409, { "Content-Type": "application/json" }).end(JSON.stringify({ message: "từ backend" }));
       });
@@ -31,6 +34,12 @@ test.describe("Chuyển tiếp API qua Next.js", () => {
     expect(await res.json()).toEqual({ message: "từ backend" });
     expect(seen).toEqual([{ method: "POST", url: "/api/xac-thuc/dang-nhap?x=1", authorization: "Bearer t", body: '{"tenDangNhap":"u"}' }]);
     expect(JSON.stringify(res.headers())).not.toContain(BACKEND.host);
+  });
+
+  test("Chưa đăng nhập thì gắn khóa nội bộ, đã đăng nhập thì không; bỏ khóa do trình duyệt gửi", async ({ request }) => {
+    await request.get("/api/thu-tuc", { headers: { "X-Internal-Key": "gia-mao" } });
+    await request.get("/api/ho-so", { headers: { "X-Internal-Key": "gia-mao", Authorization: "Bearer t" } });
+    expect(khoaNhan).toEqual([process.env.INTERNAL_API_KEY, undefined]);
   });
 });
 
