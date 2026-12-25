@@ -1,4 +1,4 @@
-/** Dữ liệu trả về của API hồ sơ phía cán bộ. Tên thuộc tính cũng là tên trường JSON. */
+/** Dữ liệu vào, ra của API hồ sơ phía cán bộ. Tên thuộc tính cũng là tên trường JSON. */
 package vn.tthc.officer.web;
 
 import com.fasterxml.jackson.annotation.JsonRawValue;
@@ -27,4 +27,6 @@ public final class HoSoDtos {
                               Instant ngayTao, Instant ngaySua, String hoTenNguoiNop, String soCccdNguoiNop,
                               UUID idCanBoXuLy, String tenCanBoXuLy, String ghiChuCanBo,
                               List<ThongTinTep> tepDinhKem, List<SuKienHoSo> lichSu) {}
+
+    public record YeuCauQuyetDinh(String quyetDinh, String ghiChu) {}
 }

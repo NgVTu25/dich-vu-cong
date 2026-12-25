@@ -1,4 +1,4 @@
-/** Kiểm tra khớp thông tin cơ bản (CCCD, họ tên, SĐT) của tài khoản với bảng CONG_DAN. */
+/** Kiểm tra khớp thông tin cơ bản (CCCD, họ tên, SĐT) của tài khoản, tờ khai với bảng CONG_DAN. */
 package vn.tthc.officer.service;
 
 import java.util.ArrayList;
@@ -13,6 +13,13 @@ public class KiemTraThongTinCoBan {
     public KetQuaKiemTraCoBan kiemTraTaiKhoan(String soCccd, String hoTen, String soDienThoai,
                                               String soCccdDanCu, String hoTenDanCu,
                                               String soDienThoaiDanCu) {
+        return kiemTra(soCccd, hoTen, soDienThoai, soCccdDanCu, hoTenDanCu, soDienThoaiDanCu, true);
+    }
+
+    /** coSoDienThoai = false: biểu mẫu không có trường số điện thoại nên không so. */
+    public KetQuaKiemTraCoBan kiemTra(String soCccd, String hoTen, String soDienThoai,
+                                      String soCccdDanCu, String hoTenDanCu, String soDienThoaiDanCu,
+                                      boolean coSoDienThoai) {
         if (GiaTriDanCu.laRong(soCccd)) {
             return new KetQuaKiemTraCoBan(false, List.of("Số CCCD (chưa nhập)"));
         }
@@ -23,7 +30,7 @@ public class KiemTraThongTinCoBan {
         if (!GiaTriDanCu.giongNhau("TEXT", hoTen, hoTenDanCu)) {
             truongLech.add("Họ và tên");
         }
-        if (!GiaTriDanCu.giongNhau("CODE", soDienThoai, soDienThoaiDanCu)) {
+        if (coSoDienThoai && !GiaTriDanCu.giongNhau("CODE", soDienThoai, soDienThoaiDanCu)) {
             truongLech.add("Số điện thoại");
         }
         return new KetQuaKiemTraCoBan(truongLech.isEmpty(), truongLech);
