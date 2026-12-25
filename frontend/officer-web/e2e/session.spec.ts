@@ -4,29 +4,34 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
 const COOKIE = "tthc_officer_token";
 const OTHER_COOKIE = "tthc_citizen_token";
+const REFRESH_COOKIE = "tthc_officer_refresh";
 const OLD_KEY = "tthc.officer.token";
 const USER = { id: "1", tenDangNhap: "canbo1", hoTen: "Lê Văn Cường", vaiTro: "OFFICER", agency: "Công an phường Ba Đình" };
 
 const ORIGIN = process.env.E2E_BASE_URL!;
 const BACKEND_PORT = Number(new URL(process.env.E2E_API_URL!).port);
 const TOKEN = "token-e2e";
+const REFRESH_TOKEN = "refresh-e2e";
 const EXPIRES_AT = new Date(Date.now() + 3_600_000).toISOString();
-const LOGIN_OK = { token: TOKEN, hetHanLuc: EXPIRES_AT, nguoiDung: USER };
+const LOGIN_OK = { token: TOKEN, tokenLamMoi: REFRESH_TOKEN, tokenLamMoiHetHanLuc: EXPIRES_AT, hetHanLuc: EXPIRES_AT, nguoiDung: USER };
 const BUSY = "Hệ thống đang bận, vui lòng thử lại sau.";
 const CREDENTIALS = { tenDangNhap: USER.tenDangNhap, matKhau: "mat-khau-gia-lap" };
 
 type Reply = { status: number; body: object | string };
 let server: Server | undefined;
-let seen: { call: string; authorization?: string; cookie?: string }[];
-let replies: Record<string, Reply>;
+let seen: { call: string; authorization?: string; cookie?: string; body?: string }[];
+let replies: Record<string, Reply | ((authorization?: string) => Reply)>;
 
 async function startBackend() {
-  const s = createServer((req, res) => {
+  const s = createServer(async (req, res) => {
     const call = `${req.method} ${req.url}`;
     const { authorization, cookie } = req.headers;
-    seen.push({ call, authorization, cookie });
-    const { status, body } = replies[call] ?? { status: 200, body: {} };
-    res.writeHead(status, { "Content-Type": "application/json" }).end(typeof body === "string" ? body : JSON.stringify(body));
+    const body = Buffer.concat(await req.toArray()).toString();
+    // Chỉ ghi body của các request làm mới, đăng xuất và /api/x.
+    seen.push({ call, authorization, cookie, ...(body && !call.endsWith("/dang-nhap") && { body }) });
+    const reply = replies[call] ?? { status: 200, body: {} };
+    const { status, body: noiDung } = typeof reply === "function" ? reply(authorization) : reply;
+    res.writeHead(status, { "Content-Type": "application/json" }).end(typeof noiDung === "string" ? noiDung : JSON.stringify(noiDung));
   });
   await new Promise<void>((resolve, reject) => s.once("error", reject).listen(BACKEND_PORT, resolve));
   server = s;
@@ -50,7 +55,7 @@ test.afterEach(stopBackend);
 
 const header = (page: Page) => page.getByRole("banner");
 const loginLink = (page: Page) => header(page).getByRole("link", { name: "Đăng nhập" });
-const session = async (context: BrowserContext) => (await context.cookies()).find((c) => c.name === COOKIE);
+const session = async (context: BrowserContext, name = COOKIE) => (await context.cookies()).find((c) => c.name === name);
 const addCookie = (context: BrowserContext, name = COOKIE, value = TOKEN) =>
   context.addCookies([{ name, value, domain: "localhost", path: "/api", httpOnly: true, secure: true, sameSite: "Strict" }]);
 
@@ -73,7 +78,9 @@ test("UT-S45, UT-S46 đăng nhập: token chỉ nằm trong cookie HttpOnly", as
   await expect(header(page)).toContainText(USER.hoTen);
   const readable = await page.evaluate(() => document.cookie + JSON.stringify({ ...localStorage, ...sessionStorage }));
   expect(readable).not.toContain(TOKEN);
+  expect(readable).not.toContain(REFRESH_TOKEN);
 
+  expect(await session(context, REFRESH_COOKIE)).toMatchObject({ value: REFRESH_TOKEN, httpOnly: true, secure: true, sameSite: "Strict", path: "/api" });
   const cookie = await session(context);
   expect(cookie).toMatchObject({ value: TOKEN, httpOnly: true, secure: true, sameSite: "Strict", path: "/api" });
   expect(Math.abs(cookie!.expires - Date.parse(EXPIRES_AT) / 1000)).toBeLessThanOrEqual(1);
@@ -168,6 +175,7 @@ const badLogins: [string, object | string][] = [
   ["thiếu token", { ...LOGIN_OK, token: undefined }],
   ["thiếu nguoiDung", { ...LOGIN_OK, nguoiDung: undefined }],
   ["hetHanLuc sai", { ...LOGIN_OK, hetHanLuc: "sai" }],
+  ["tokenLamMoiHetHanLuc sai", { ...LOGIN_OK, tokenLamMoiHetHanLuc: null }],
 ];
 for (const [title, body] of badLogins) {
   test(`UT-S55 BE trả đăng nhập ${title}: 502, không đặt cookie`, async ({ context }) => {
@@ -248,4 +256,64 @@ test("UT-S59 mọi response /api/... đều có Cache-Control: no-store", async 
   await check(403, await context.request.post("/api/x"));
   await stopBackend();
   await check(502, await context.request.get("/api/x"));
+});
+
+/** Backend chỉ nhận access token mới; token cũ bị trả 401. */
+function chiNhanTokenMoi(tokenMoi: string) {
+  replies["GET /api/x"] = replies["POST /api/x"] = (authorization) =>
+    authorization === `Bearer ${tokenMoi}` ? { status: 200, body: { ok: true } } : { status: 401, body: {} };
+}
+
+test("Hết access token: tự làm mới rồi gọi tiếp, trình duyệt chỉ thấy 200", async ({ context }) => {
+  await addCookie(context, REFRESH_COOKIE, REFRESH_TOKEN);
+  chiNhanTokenMoi("token-moi");
+  replies["POST /api/xac-thuc/lam-moi"] = { status: 200, body: { ...LOGIN_OK, token: "token-moi", tokenLamMoi: "refresh-moi" } };
+  const res = await context.request.get("/api/x");
+  expect(res.status()).toBe(200);
+  expect(JSON.stringify([await res.json()])).not.toContain("token-moi");
+  expect(seen.map((s) => s.call)).toEqual(["POST /api/xac-thuc/lam-moi", "GET /api/x"]);
+  expect(seen[0].body).toBe(JSON.stringify({ tokenLamMoi: REFRESH_TOKEN }));
+  expect((await session(context))?.value).toBe("token-moi");
+  expect(await session(context, REFRESH_COOKIE)).toMatchObject({ value: "refresh-moi", httpOnly: true, sameSite: "Strict", path: "/api" });
+});
+
+test("Backend trả 401 dù cookie còn hạn: làm mới rồi gửi lại nguyên nội dung một lần", async ({ context }) => {
+  await addCookie(context);
+  await addCookie(context, REFRESH_COOKIE, REFRESH_TOKEN);
+  chiNhanTokenMoi("token-moi");
+  // Không có tokenLamMoi: request khác vừa đổi token, phải giữ cookie làm mới hiện có.
+  replies["POST /api/xac-thuc/lam-moi"] = { status: 200, body: { ...LOGIN_OK, token: "token-moi", tokenLamMoi: null, tokenLamMoiHetHanLuc: null } };
+  const res = await context.request.post("/api/x", { headers: { Origin: ORIGIN }, data: { a: "Đơn" } });
+  expect(res.status()).toBe(200);
+  expect(seen.map((s) => s.call)).toEqual(["POST /api/x", "POST /api/xac-thuc/lam-moi", "POST /api/x"]);
+  expect(seen[2].body).toBe('{"a":"Đơn"}');
+  expect((await session(context, REFRESH_COOKIE))?.value).toBe(REFRESH_TOKEN);
+});
+
+test("Token làm mới hết hạn: xóa cả hai cookie, API không cần đăng nhập vẫn chạy", async ({ context }) => {
+  await addCookie(context, REFRESH_COOKIE, REFRESH_TOKEN);
+  replies["POST /api/xac-thuc/lam-moi"] = { status: 401, body: {} };
+  const res = await context.request.get("/api/thu-tuc");
+  expect(res.status()).toBe(200);
+  expect(seen.at(-1)).toMatchObject({ call: "GET /api/thu-tuc", authorization: undefined });
+  expect(await session(context, REFRESH_COOKIE)).toBeUndefined();
+});
+
+test("Làm mới gặp lỗi backend: trả 502, giữ cookie để thử lại", async ({ context }) => {
+  await addCookie(context, REFRESH_COOKIE, REFRESH_TOKEN);
+  replies["POST /api/xac-thuc/lam-moi"] = { status: 500, body: {} };
+  expect((await context.request.get("/api/x")).status()).toBe(502);
+  expect((await session(context, REFRESH_COOKIE))?.value).toBe(REFRESH_TOKEN);
+});
+
+test("Đăng xuất thu hồi token ở backend; backend lỗi thì không báo đã đăng xuất", async ({ context }) => {
+  await addCookie(context, REFRESH_COOKIE, REFRESH_TOKEN);
+  const dangXuat = () => context.request.post("/api/xac-thuc/dang-xuat", { headers: { Origin: ORIGIN } });
+  replies["POST /api/xac-thuc/dang-xuat"] = { status: 500, body: {} };
+  expect((await dangXuat()).status()).toBe(502);
+  expect(await session(context, REFRESH_COOKIE)).toBeDefined();
+  replies["POST /api/xac-thuc/dang-xuat"] = { status: 200, body: {} };
+  expect((await dangXuat()).status()).toBe(204);
+  expect(await session(context, REFRESH_COOKIE)).toBeUndefined();
+  expect(seen.at(-1)?.body).toBe(JSON.stringify({ tokenLamMoi: REFRESH_TOKEN }));
 });

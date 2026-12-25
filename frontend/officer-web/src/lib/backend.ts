@@ -9,3 +9,8 @@ export function goiBackend(req: Request, duongDan: string, token?: string): Prom
   const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : { "X-Internal-Key": KHOA_NOI_BO };
   return forward(req, `${API_URL}${duongDan}`, headers);
 }
+
+export function goiVoiTokenLamMoi(duongDan: string, tokenLamMoi: string): Promise<Response> {
+  const headers = { "Content-Type": "application/json" };
+  return goiBackend(new Request("http://web", { method: "POST", headers, body: JSON.stringify({ tokenLamMoi }) }), duongDan);
+}
