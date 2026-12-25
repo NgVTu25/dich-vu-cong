@@ -9,7 +9,7 @@ export type ThongTinNguoiDung = {
   donVi?: string;
 };
 
-export type KetQuaDangNhap = { token: string; hetHanLuc: string; nguoiDung: ThongTinNguoiDung };
+export type KetQuaDangNhap = { hetHanLuc: string; nguoiDung: ThongTinNguoiDung };
 
 export type KetQuaTrang<T> = {
   danhSach: T[];

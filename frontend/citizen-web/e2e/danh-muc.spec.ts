@@ -69,21 +69,20 @@ for (const [ten, loi] of LOI) {
 }
 
 for (const [ma, duongDan, json] of [["UT-S64", "/", [TAM_TRU]], ["UT-S69", "/thu-tuc/TAM_TRU", TAM_TRU]] as const) {
-  test(`${ma} token hết hạn: chờ khôi phục phiên rồi mới gọi API, không kèm token cũ`, async ({ page }) => {
+  test(`${ma} hết phiên: chờ khôi phục phiên rồi mới gọi API`, async ({ page }) => {
     const thuTu: string[] = [];
-    await page.addInitScript(() => localStorage.setItem("tthc.citizen.token", "het-han"));
     await page.route("**/api/xac-thuc/toi", async (r) => {
       await new Promise((xong) => setTimeout(xong, 500));
       thuTu.push("toi");
       await r.fulfill({ status: 401, json: {} });
     });
     await page.route(/\/api\/thu-tuc/, (r) => {
-      thuTu.push(`thu-tuc ${r.request().headers().authorization ?? "không token"}`);
+      thuTu.push("thu-tuc");
       return r.fulfill({ json });
     });
     await page.goto(duongDan);
     await expect(page.getByRole("heading", { name: TAM_TRU.tenThuTuc })).toBeVisible();
-    expect(thuTu).toEqual(["toi", "thu-tuc không token"]);
+    expect(thuTu).toEqual(["toi", "thu-tuc"]);
   });
 }
 

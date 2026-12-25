@@ -1,17 +1,20 @@
-/* Lưu trạng thái đăng nhập cán bộ (React Context) qua JWT trong localStorage. */
+/* Lưu trạng thái đăng nhập cán bộ (React Context); token nằm trong cookie HttpOnly do máy chủ web giữ. */
 "use client";
 
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { AUTH_EXPIRED_EVENT, ApiError, api, tokenStore } from "@/lib/api";
+import { AUTH_EXPIRED_EVENT, api } from "@/lib/api";
 import type { KetQuaDangNhap, ThongTinNguoiDung } from "@/lib/types";
 
 type AuthState = {
   user: ThongTinNguoiDung | null;
   loading: boolean;
   login: (tenDangNhap: string, matKhau: string) => Promise<void>;
-  logout: () => void;
+  logout: () => Promise<void>;
 };
+
+// Bản cũ lưu token ở khóa này; phải xóa để token không còn trong trình duyệt.
+const KHOA_TOKEN_CU = "tthc.officer.token";
 
 const AuthContext = createContext<AuthState | null>(null);
 
@@ -29,14 +32,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     async function restoreSession() {
       let current: ThongTinNguoiDung | null = null;
-      if (tokenStore.get()) {
-        try {
-          current = await api<ThongTinNguoiDung>("/api/xac-thuc/toi");
-        } catch (err) {
-          if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
-            tokenStore.clear();
-          }
-        }
+      window.localStorage.removeItem(KHOA_TOKEN_CU);
+      try {
+        current = (await api<ThongTinNguoiDung | undefined>("/api/xac-thuc/toi")) ?? null;
+      } catch {
+        // Lỗi thì coi như chưa đăng nhập; máy chủ web tự xóa cookie khi phiên đã hết.
       }
       if (!cancelled) {
         setUser(current);
@@ -51,14 +51,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const res = await api<KetQuaDangNhap>("/api/xac-thuc/dang-nhap", {
       method: "POST",
       body: JSON.stringify({ tenDangNhap, matKhau }),
-      auth: false,
     });
-    tokenStore.set(res.token);
     setUser(res.nguoiDung);
   }, []);
 
-  const logout = useCallback(() => {
-    tokenStore.clear();
+  const logout = useCallback(async () => {
+    await api("/api/xac-thuc/dang-xuat", { method: "POST" });
     setUser(null);
   }, []);
 

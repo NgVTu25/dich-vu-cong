@@ -3,11 +3,29 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
+import { msg } from "@/lib/messages";
 
 export function Header() {
   const { user, loading, logout } = useAuth();
   const router = useRouter();
+  const [dangXuLy, setDangXuLy] = useState(false);
+  // Gắn với user lúc bị lỗi để đăng nhập lại thì thông báo cũ tự mất.
+  const [loiDangXuatCua, setLoiDangXuatCua] = useState<typeof user>(null);
+
+  async function dangXuat() {
+    setDangXuLy(true);
+    setLoiDangXuatCua(null);
+    try {
+      await logout();
+      router.push("/dang-nhap");
+    } catch {
+      setLoiDangXuatCua(user);
+    } finally {
+      setDangXuLy(false);
+    }
+  }
 
   return (
     <header className="border-b-[3px] border-[#D4A017] bg-[#A61C1C] text-white shadow-sm">
@@ -23,11 +41,13 @@ export function Header() {
               <span className="rounded bg-[#7A1111] px-2.5 py-1 text-xs">{user.hoTen}</span>
               <button
                 type="button"
-                onClick={() => { logout(); router.push("/dang-nhap"); }}
-                className="rounded border border-[#F6E7B8]/70 px-2.5 py-1 text-xs hover:bg-[#851414]"
+                onClick={dangXuat}
+                disabled={dangXuLy}
+                className="disabled:opacity-60 rounded border border-[#F6E7B8]/70 px-2.5 py-1 text-xs hover:bg-[#851414]"
               >
                 Đăng xuất
               </button>
+              {loiDangXuatCua === user && <span role="alert" className="text-xs">{msg("MSG-E999")}</span>}
             </>
           ) : (
             <>

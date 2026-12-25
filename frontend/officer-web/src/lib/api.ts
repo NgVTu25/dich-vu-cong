@@ -1,5 +1,4 @@
-/* Gọi REST API của officer-api qua máy chủ Next.js (src/app/api), tự gắn Bearer token và đổi lỗi thành ApiError. */
-const TOKEN_KEY = "tthc.officer.token";
+/* Gọi REST API của officer-api qua máy chủ Next.js (src/app/api) và đổi lỗi thành ApiError. */
 export const AUTH_EXPIRED_EVENT = "tthc:officer:auth-expired";
 
 export class ApiError extends Error {
@@ -13,24 +12,13 @@ export class ApiError extends Error {
   }
 }
 
-export const tokenStore = {
-  get: () => (typeof window === "undefined" ? null : window.localStorage.getItem(TOKEN_KEY)),
-  set: (token: string) => window.localStorage.setItem(TOKEN_KEY, token),
-  clear: () => window.localStorage.removeItem(TOKEN_KEY),
-};
-
-export async function api<T>(path: string, { auth = true, ...init }: RequestInit & { auth?: boolean } = {}): Promise<T> {
+export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
-  const token = auth ? tokenStore.get() : null;
-  if (token) headers.set("Authorization", `Bearer ${token}`);
   if (init.body && !(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
   const res = await fetch(path, { ...init, headers });
   if (!res.ok) {
-    // Bỏ qua 401 đến muộn của phiên cũ khi người dùng đã đăng nhập lại.
-    if (res.status === 401 && token && token === tokenStore.get()) {
-      tokenStore.clear();
-      window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
-    }
+    // 401 khi đăng nhập là sai mật khẩu, không phải hết phiên.
+    if (res.status === 401 && path !== "/api/xac-thuc/dang-nhap") window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
     const body = await res.json().catch(() => ({}));
     throw new ApiError(res.status, body.message ?? `Lỗi ${res.status}`, body.fields, body.code);
   }
