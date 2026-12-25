@@ -28,11 +28,12 @@ tthc:
   jwt:
     secret: ${JWT_SECRET} # bắt buộc, ít nhất 32 byte; bootRun tự đặt khóa dev
     issuer: officer-api
-    ttl-minutes: 480
+    ttl-minutes: 15
     refresh-ttl-minutes: 480 # 8 giờ, tính từ lúc đăng nhập
   security:
     allowed-roles: [OFFICER, ADMIN]
     public-paths: [/api/xac-thuc/dang-nhap, /api/xac-thuc/lam-moi, /api/xac-thuc/dang-xuat, /actuator/health]
+    internal-key: ${INTERNAL_API_KEY} # bắt buộc, ít nhất 32 byte, phải khớp với máy chủ web; bootRun tự đặt khóa dev
   storage:
     endpoint: ${S3_ENDPOINT:http://localhost:8333}
     region: us-east-1

@@ -147,4 +147,10 @@ class PhienDangNhapApiTest {
         lamMoi(token).andExpect(status().isUnauthorized());
         lamMoi(tokenMayKhac).andExpect(status().isOk());
     }
+
+    @Test
+    void login_accessTokenLives15Minutes() throws Exception {
+        Instant hetHanLuc = Instant.parse(dangNhap().get("hetHanLuc").asString());
+        assertThat(Duration.between(Instant.now(), hetHanLuc)).isBetween(Duration.ofMinutes(14), Duration.ofMinutes(15));
+    }
 }
