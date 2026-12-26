@@ -11,14 +11,15 @@ type Props = {
   giayToYeuCau: GiayToYeuCau[];
   tepDinhKem: ThongTinTep[];
   idHoSo: string | null;
-  khoa: boolean;
-  loi: Record<string, string>;
-  onTaiLen: (maGiayTo: string, tep: File) => void;
-  onXoa: (tep: ThongTinTep) => void;
+  khoa?: boolean;
+  loi?: Record<string, string>;
+  /** Không truyền onTaiLen và onXoa thì danh sách chỉ đọc. */
+  onTaiLen?: (maGiayTo: string, tep: File) => void;
+  onXoa?: (tep: ThongTinTep) => void;
   onTaiVe: (tep: ThongTinTep) => void;
 };
 
-export function DanhSachGiayTo({ giayToYeuCau, tepDinhKem, idHoSo, khoa, loi, onTaiLen, onXoa, onTaiVe }: Props) {
+export function DanhSachGiayTo({ giayToYeuCau, tepDinhKem, idHoSo, khoa, loi = {}, onTaiLen, onXoa, onTaiVe }: Props) {
   if (giayToYeuCau.length === 0) {
     return <p className="gov-sheet px-4 py-3 text-sm text-[#57534E]">Thủ tục này không yêu cầu giấy tờ đính kèm.</p>;
   }
@@ -37,7 +38,7 @@ export function DanhSachGiayTo({ giayToYeuCau, tepDinhKem, idHoSo, khoa, loi, on
                   Định dạng {loaiTep.join(", ").toUpperCase()}, tối đa {g.dungLuongToiDaKb ? `${g.dungLuongToiDaKb} KB` : "10 MB"} mỗi tệp, nhiều nhất {SO_TEP_TOI_DA} tệp
                 </p>
               </div>
-              <label className="cursor-pointer rounded border border-[#A61C1C] px-3 py-1.5 text-xs font-semibold text-[#8B1515] focus-within:ring-2 focus-within:ring-[#A61C1C]/40 hover:bg-[#FAF5EF] has-disabled:pointer-events-none has-disabled:opacity-60">
+              {onTaiLen && <label className="cursor-pointer rounded border border-[#A61C1C] px-3 py-1.5 text-xs font-semibold text-[#8B1515] focus-within:ring-2 focus-within:ring-[#A61C1C]/40 hover:bg-[#FAF5EF] has-disabled:pointer-events-none has-disabled:opacity-60">
                 {daDu ? `Đã đủ ${SO_TEP_TOI_DA} tệp` : "Chọn tệp"}
                 <input
                   type="file"
@@ -52,8 +53,9 @@ export function DanhSachGiayTo({ giayToYeuCau, tepDinhKem, idHoSo, khoa, loi, on
                     if (tep) onTaiLen(g.maGiayTo, tep);
                   }}
                 />
-              </label>
+              </label>}
             </div>
+            {!onTaiLen && tepCuaGiayTo.length === 0 && <p className="text-xs text-[#57534E]">Không có tệp</p>}
             {tepCuaGiayTo.map((t) => (
               <div key={t.id} className="space-y-2 rounded border border-[#E2DCD0] bg-[#FAF7F2] px-3 py-2 text-xs">
                 <div className="flex items-center justify-between gap-2">
@@ -63,7 +65,7 @@ export function DanhSachGiayTo({ giayToYeuCau, tepDinhKem, idHoSo, khoa, loi, on
                     </button>{" "}
                     <span className="tabular-nums text-[#57534E]">({formatSize(t.dungLuong)})</span>
                   </span>
-                  <button
+                  {onXoa && <button
                     type="button"
                     disabled={khoa}
                     aria-label={`Xóa ${t.tenTep}`}
@@ -71,7 +73,7 @@ export function DanhSachGiayTo({ giayToYeuCau, tepDinhKem, idHoSo, khoa, loi, on
                     onClick={() => onXoa(t)}
                   >
                     Xóa
-                  </button>
+                  </button>}
                 </div>
                 {idHoSo && t.loaiTep.startsWith("image/") && <AnhXemTruoc idHoSo={idHoSo} tep={t} />}
               </div>

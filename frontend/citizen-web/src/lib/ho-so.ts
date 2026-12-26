@@ -1,10 +1,31 @@
 /* Gọi REST API hồ sơ của người dân (API-CIT-002..009). */
 import { api, apiBlob } from "./api";
-import type { DuLieuToKhai, HoSoChiTiet, HoSoTomTat, KetQuaTrang, ThongTinTep } from "./types";
+import type { DuLieuToKhai, HoSoChiTiet, HoSoTomTat, KetQuaTrang, ThongTinTep, TrangThaiHoSo } from "./types";
+
+export const NHAN_TRANG_THAI_HO_SO: Record<TrangThaiHoSo, string> = {
+  DRAFT: "Nháp",
+  SUBMITTED: "Đã nộp",
+  IN_REVIEW: "Đang xử lý",
+  NEED_SUPPLEMENT: "Cần bổ sung",
+  APPROVED: "Đã duyệt",
+  REJECTED: "Từ chối",
+};
+
+export const NHAN_THAO_TAC: Record<string, string> = {
+  CREATE: "Tạo hồ sơ",
+  SUBMIT: "Nộp hồ sơ",
+  RECEIVE: "Tiếp nhận xử lý",
+  APPROVE: "Phê duyệt",
+  REJECT: "Từ chối",
+  AUTO_REJECT: "Tự động từ chối",
+  REQUEST_SUPPLEMENT: "Yêu cầu bổ sung",
+};
 
 const duongDan = (id: string) => `/api/ho-so/${encodeURIComponent(id)}`;
 
 export const layHoSo = (id: string) => api<HoSoChiTiet>(duongDan(id));
+
+export const layDanhSachHoSo = (trang: number) => api<KetQuaTrang<HoSoTomTat>>(`/api/ho-so?trang=${trang}`);
 
 /** Bản nháp mới nhất của thủ tục, null khi chưa có. */
 export async function timHoSoNhap(maThuTuc: string): Promise<HoSoChiTiet | null> {

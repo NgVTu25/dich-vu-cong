@@ -166,6 +166,7 @@ function KeKhai({ maThuTuc }: { maThuTuc: string }) {
       <div className="gov-sheet space-y-4 p-6" data-testid="submit-success">
         <Notice>{msg("MSG-I002", daNop.maHoSo ?? "", formatDate(daNop.hanGiaiQuyet))}</Notice>
         <Link href="/" className="inline-block text-sm font-medium text-[#8B1515] hover:underline">← Danh mục thủ tục</Link>
+        <Link href={`/ho-so/${daNop.id}`} className="ml-4 inline-block text-sm font-medium text-[#8B1515] hover:underline">Xem hồ sơ</Link>
       </div>
     );
   }

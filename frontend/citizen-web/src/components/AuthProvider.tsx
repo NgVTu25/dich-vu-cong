@@ -1,6 +1,7 @@
 /* Lưu trạng thái đăng nhập công dân (React Context); token nằm trong cookie HttpOnly do máy chủ web giữ. */
 "use client";
 
+import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import type { KetQuaDangNhap, ThongTinNguoiDung } from "@/lib/types";
@@ -60,4 +61,14 @@ export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error("useAuth phải dùng bên trong <AuthProvider>");
   return ctx;
+}
+
+/** Chưa đăng nhập thì chuyển sang trang đăng nhập. */
+export function useRequireAuth(): ThongTinNguoiDung | null {
+  const { user, loading } = useAuth();
+  const router = useRouter();
+  useEffect(() => {
+    if (!loading && !user) router.replace("/dang-nhap");
+  }, [loading, user, router]);
+  return user;
 }
