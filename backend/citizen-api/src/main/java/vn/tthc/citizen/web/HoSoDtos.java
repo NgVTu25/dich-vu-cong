@@ -25,6 +25,8 @@ public final class HoSoDtos {
 
     public record YeuCauSuaHoSo(JsonNode duLieuToKhai) {}
 
+    public record YeuCauNopBoSung(String ghiChu) {}
+
     /** Tham số của API danh sách. Là lớp có setter, không phải record, để Spring báo đủ lỗi của mọi tham số một lần. */
     public static class YeuCauLietKe {
 

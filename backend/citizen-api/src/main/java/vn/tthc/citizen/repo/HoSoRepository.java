@@ -38,10 +38,11 @@ public interface HoSoRepository extends JpaRepository<HoSo, UUID> {
     @Query("select h from HoSo h where h.id = :id and h.idNguoiNop = :idNguoiNop")
     Optional<HoSo> timVaKhoa(@Param("id") UUID id, @Param("idNguoiNop") UUID idNguoiNop);
 
-    /** Trả 0 khi hồ sơ không còn là nháp; trả 1 thì dòng bị khóa đến hết transaction nên không thể nộp chen vào. */
+    /** Trả 0 khi hồ sơ không còn được sửa; trả 1 thì dòng bị khóa đến hết transaction nên không thể nộp chen vào. */
     @Modifying
     @Query("""
             update HoSo h set h.ngaySua = :thoiDiem, h.nguoiSua = :nguoiSua
-             where h.id = :id and h.trangThai = vn.tthc.citizen.domain.TrangThaiHoSo.DRAFT""")
-    int capNhatNgaySuaNeuLaNhap(@Param("id") UUID id, @Param("nguoiSua") UUID nguoiSua, @Param("thoiDiem") Instant thoiDiem);
+             where h.id = :id and h.trangThai in (vn.tthc.citizen.domain.TrangThaiHoSo.DRAFT,
+                   vn.tthc.citizen.domain.TrangThaiHoSo.NEED_SUPPLEMENT)""")
+    int capNhatNgaySuaNeuDuocSua(@Param("id") UUID id, @Param("nguoiSua") UUID nguoiSua, @Param("thoiDiem") Instant thoiDiem);
 }

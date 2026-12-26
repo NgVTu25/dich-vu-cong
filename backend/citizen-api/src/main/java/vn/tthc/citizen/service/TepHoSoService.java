@@ -30,7 +30,7 @@ public class TepHoSoService {
 
     private static final List<String> DUOI_TEP_MAC_DINH = List.of("pdf", "jpg", "jpeg", "png");
     private static final long DUNG_LUONG_TOI_DA_MAC_DINH = 10L * 1024 * 1024;
-    private static final int SO_TEP_TOI_DA = 5; // cho mỗi loại giấy tờ của một hồ sơ (QA-27)
+    private static final int SO_TEP_TOI_DA = 5; // cho mỗi loại giấy tờ trong một lượt nộp (QA-27)
     private static final int DO_DAI_TEN_TOI_DA = 255;
     private static final Logger log = LoggerFactory.getLogger(TepHoSoService.class);
 
@@ -83,7 +83,7 @@ public class TepHoSoService {
     @Transactional(timeout = 40)
     public ThongTinTep taiLen(UUID idHoSo, String maGiayTo, String tenGoc, byte[] noiDung) {
         HoSo hoSo = hoSoService.timHoSoCuaToi(idHoSo);
-        HoSoService.kiemTraLaNhap(hoSo);
+        HoSoService.kiemTraDuocSua(hoSo);
         if (maGiayTo == null || maGiayTo.isBlank()) throw loiTep("MSG-E008", "thành phần hồ sơ");
         GiayToYeuCau giayTo = hoSoService.docGiayToYeuCau(hoSo.getThuTuc()).stream()
                 .filter(g -> g.maGiayTo().equals(maGiayTo.trim()))
@@ -111,11 +111,11 @@ public class TepHoSoService {
         luuTruS3Service.ghi(tep.getKhoaLuuTru(), noiDung, tep.getLoaiTep());
         try {
             // Hồ sơ có thể vừa được nộp trong lúc ghi lên kho, nên kiểm tra lại ngay trước khi lưu.
-            if (hoSoRepository.capNhatNgaySuaNeuLaNhap(idHoSo, idNguoiDung, thoiDiem) == 0) {
+            if (hoSoRepository.capNhatNgaySuaNeuDuocSua(idHoSo, idNguoiDung, thoiDiem) == 0) {
                 throw ApiException.tao(HttpStatus.CONFLICT, "MSG-E011");
             }
             // Đếm sau khi UPDATE ở trên đã khóa dòng hồ sơ, nên hai lần tải cùng lúc không thể cùng vượt giới hạn.
-            if (tepHoSoRepository.countByIdHoSoAndMaGiayTo(idHoSo, tep.getMaGiayTo()) >= SO_TEP_TOI_DA) {
+            if (tepHoSoRepository.demTepLuotNay(idHoSo, tep.getMaGiayTo()) >= SO_TEP_TOI_DA) {
                 throw loiTep("MSG-E026", SO_TEP_TOI_DA);
             }
             tepHoSoRepository.saveAndFlush(tep);
@@ -129,8 +129,9 @@ public class TepHoSoService {
 
     @Transactional(timeout = 40)
     public void xoa(UUID idHoSo, UUID idTep) {
-        HoSo hoSo = hoSoService.khoaHoSoNhap(idHoSo);
+        HoSo hoSo = hoSoService.khoaHoSoDuocSua(idHoSo);
         TepHoSo tep = timTep(idHoSo, idTep);
+        if (hoSo.daNopTep(tep)) throw ApiException.tao(HttpStatus.CONFLICT, "MSG-E011");
         tepHoSoRepository.delete(tep);
         hoSo.capNhatNgaySua(CurrentUser.layMaNguoiDung(), clock.instant());
         tepHoSoRepository.flush();

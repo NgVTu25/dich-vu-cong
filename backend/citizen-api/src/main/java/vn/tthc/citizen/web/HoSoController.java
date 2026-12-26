@@ -1,4 +1,4 @@
-/* API hồ sơ của người dân, cần JWT vai trò CITIZEN: API-CIT-002..009. */
+/* API hồ sơ của người dân, cần JWT vai trò CITIZEN: API-CIT-002..009, API-CIT-017. */
 package vn.tthc.citizen.web;
 
 import jakarta.validation.Valid;
@@ -31,6 +31,7 @@ import vn.tthc.citizen.web.HoSoDtos.HoSoTomTat;
 import vn.tthc.citizen.web.HoSoDtos.KetQuaTrang;
 import vn.tthc.citizen.web.HoSoDtos.ThongTinTep;
 import vn.tthc.citizen.web.HoSoDtos.YeuCauLietKe;
+import vn.tthc.citizen.web.HoSoDtos.YeuCauNopBoSung;
 import vn.tthc.citizen.web.HoSoDtos.YeuCauSuaHoSo;
 import vn.tthc.citizen.web.HoSoDtos.YeuCauTaoHoSo;
 
@@ -65,6 +66,11 @@ public class HoSoController {
 
     @PostMapping("/{id}/nop")
     public HoSoChiTiet nop(@PathVariable String id) { return hoSoService.nop(docId(id, "hồ sơ")); }
+
+    @PostMapping("/{id}/nop-bo-sung")
+    public HoSoChiTiet nopBoSung(@PathVariable String id, @RequestBody(required = false) YeuCauNopBoSung yeuCau) {
+        return hoSoService.nopBoSung(docId(id, "hồ sơ"), yeuCau == null ? null : yeuCau.ghiChu());
+    }
 
     @PostMapping(path = "/{id}/tep", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
