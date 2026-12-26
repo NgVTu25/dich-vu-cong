@@ -40,29 +40,37 @@ public class TraCuuHoSoService {
 
     private record ThongTinLuuTru(String tenTep, String loaiTep, String khoaLuuTru) {}
 
-    /** trangThai null: lấy mọi trạng thái trừ DRAFT. */
+    /** trangThai null: lấy mọi trạng thái trừ DRAFT; maThuTuc, tuKhoa rỗng: không lọc. */
     @Transactional(readOnly = true, timeout = 5)
-    public KetQuaTrang<HoSoTomTat> layDanhSach(TrangThaiHoSo trangThai, int trang, int kichThuoc) {
-        String dieuKien = trangThai == null ? "h.TRANG_THAI <> 'DRAFT'" : "h.TRANG_THAI = :trangThai";
+    public KetQuaTrang<HoSoTomTat> layDanhSach(TrangThaiHoSo trangThai, String maThuTuc, String tuKhoa, int trang, int kichThuoc) {
+        String nguon = """
+                  FROM HO_SO h
+                  JOIN THU_TUC t ON t.ID = h.ID_THU_TUC
+                  JOIN NGUOI_DUNG n ON n.ID = h.ID_NGUOI_NOP
+                  LEFT JOIN NGUOI_DUNG cb ON cb.ID = h.ID_CAN_BO
+                 WHERE\s""" + (trangThai == null ? "h.TRANG_THAI <> 'DRAFT'" : "h.TRANG_THAI = :trangThai");
+        if (!maThuTuc.isEmpty()) nguon += " AND t.MA_THU_TUC = :maThuTuc";
+        // position thay cho LIKE để ký tự % và _ người dùng gõ không thành ký tự đại diện.
+        if (!tuKhoa.isEmpty()) {
+            nguon += " AND position(lower(:tuKhoa) IN lower(concat_ws(' ', h.MA_HO_SO, n.SO_CCCD, n.HO_TEN))) > 0";
+        }
         Map<String, Object> thamSo = new HashMap<>();
         thamSo.put("trangThai", trangThai == null ? null : trangThai.name());
+        thamSo.put("maThuTuc", maThuTuc);
+        thamSo.put("tuKhoa", tuKhoa);
         thamSo.put("kichThuoc", kichThuoc);
         thamSo.put("viTriBatDau", (long) trang * kichThuoc);
         List<HoSoTomTat> danhSach = jdbc.query("""
                 SELECT h.ID, h.MA_HO_SO, h.TRANG_THAI, h.NGAY_NOP, h.HAN_GIAI_QUYET, t.MA_THU_TUC, t.TEN_THU_TUC,
                        n.HO_TEN AS HO_TEN_NGUOI_NOP, n.SO_CCCD AS SO_CCCD_NGUOI_NOP, cb.HO_TEN AS TEN_CAN_BO_XU_LY
-                  FROM HO_SO h
-                  JOIN THU_TUC t ON t.ID = h.ID_THU_TUC
-                  JOIN NGUOI_DUNG n ON n.ID = h.ID_NGUOI_NOP
-                  LEFT JOIN NGUOI_DUNG cb ON cb.ID = h.ID_CAN_BO
-                 WHERE %s
+                %s
                  ORDER BY h.HAN_GIAI_QUYET ASC NULLS LAST, h.NGAY_NOP ASC, h.ID
-                 LIMIT :kichThuoc OFFSET :viTriBatDau""".formatted(dieuKien), thamSo, (rs, i) -> new HoSoTomTat(
+                 LIMIT :kichThuoc OFFSET :viTriBatDau""".formatted(nguon), thamSo, (rs, i) -> new HoSoTomTat(
                 rs.getObject("id", UUID.class), rs.getString("ma_ho_so"), rs.getString("ma_thu_tuc"),
                 rs.getString("ten_thu_tuc"), rs.getString("ho_ten_nguoi_nop"), rs.getString("so_cccd_nguoi_nop"),
                 layThoiDiem(rs, "ngay_nop"), rs.getObject("han_giai_quyet", LocalDate.class),
                 rs.getString("trang_thai"), rs.getString("ten_can_bo_xu_ly")));
-        Long tongSo = jdbc.queryForObject("SELECT count(*) FROM HO_SO h WHERE " + dieuKien, thamSo, Long.class);
+        Long tongSo = jdbc.queryForObject("SELECT count(*) " + nguon, thamSo, Long.class);
         return KetQuaTrang.tao(danhSach, trang, kichThuoc, tongSo == null ? 0 : tongSo);
     }
 
