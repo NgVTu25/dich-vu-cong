@@ -8,6 +8,7 @@ import { BieuMauLazy } from "@/components/BieuMauLazy";
 import { DanhSachGiayTo } from "@/components/DanhSachGiayTo";
 import { NhanTrangThai } from "@/components/NhanTrangThai";
 import { Alert } from "@/components/ui";
+import { YeuCauBoSung } from "@/components/YeuCauBoSung";
 import { ApiError } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { layHoSo, NHAN_THAO_TAC, NHAN_TRANG_THAI_HO_SO, taiTepVe } from "@/lib/ho-so";
@@ -60,6 +61,12 @@ export function ChiTietHoSo({ params }: { params: Promise<{ id: string }> }) {
               </Link>
             )}
           </div>
+
+          {hoSo.trangThai === "NEED_SUPPLEMENT" && (
+            <YeuCauBoSung hoSo={hoSo}>
+              <Link href={`/ho-so/${id}/bo-sung`} className="inline-block font-semibold text-[#8B1515] underline">Bổ sung hồ sơ</Link>
+            </YeuCauBoSung>
+          )}
 
           <section className="gov-sheet overflow-x-auto p-5">
             <h2 className={tieuDe}>Lịch sử xử lý</h2>

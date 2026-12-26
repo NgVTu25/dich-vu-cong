@@ -17,9 +17,11 @@ type Props = {
   onTaiLen?: (maGiayTo: string, tep: File) => void;
   onXoa?: (tep: ThongTinTep) => void;
   onTaiVe: (tep: ThongTinTep) => void;
+  /** Tệp của lần nộp trước: không xóa được, không tính vào giới hạn số tệp. */
+  daNop?: (tep: ThongTinTep) => boolean;
 };
 
-export function DanhSachGiayTo({ giayToYeuCau, tepDinhKem, idHoSo, khoa, loi = {}, onTaiLen, onXoa, onTaiVe }: Props) {
+export function DanhSachGiayTo({ giayToYeuCau, tepDinhKem, idHoSo, khoa, loi = {}, onTaiLen, onXoa, onTaiVe, daNop = () => false }: Props) {
   if (giayToYeuCau.length === 0) {
     return <p className="gov-sheet px-4 py-3 text-sm text-[#57534E]">Thủ tục này không yêu cầu giấy tờ đính kèm.</p>;
   }
@@ -28,7 +30,7 @@ export function DanhSachGiayTo({ giayToYeuCau, tepDinhKem, idHoSo, khoa, loi = {
       {giayToYeuCau.map((g) => {
         const loaiTep = g.loaiTep ?? LOAI_TEP_MAC_DINH;
         const tepCuaGiayTo = tepDinhKem.filter((t) => t.maGiayTo === g.maGiayTo);
-        const daDu = tepCuaGiayTo.length >= SO_TEP_TOI_DA;
+        const daDu = tepCuaGiayTo.filter((t) => !daNop(t)).length >= SO_TEP_TOI_DA;
         return (
           <li key={g.maGiayTo} className="space-y-2.5 p-4 text-sm" data-testid={`doc-row-${g.maGiayTo}`}>
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -65,7 +67,8 @@ export function DanhSachGiayTo({ giayToYeuCau, tepDinhKem, idHoSo, khoa, loi = {
                     </button>{" "}
                     <span className="tabular-nums text-[#57534E]">({formatSize(t.dungLuong)})</span>
                   </span>
-                  {onXoa && <button
+                  {onXoa && daNop(t) && <span className="text-[#57534E]">Đã nộp trước đó</span>}
+                  {onXoa && !daNop(t) && <button
                     type="button"
                     disabled={khoa}
                     aria-label={`Xóa ${t.tenTep}`}

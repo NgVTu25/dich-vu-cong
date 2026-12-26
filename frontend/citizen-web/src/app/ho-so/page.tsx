@@ -57,6 +57,7 @@ export default function TrangHoSoCuaToi() {
                     {h.trangThai === "DRAFT" && (
                       <Link href={`/thu-tuc/${encodeURIComponent(h.maThuTuc)}/nop-ho-so`}>Tiếp tục kê khai</Link>
                     )}
+                    {h.trangThai === "NEED_SUPPLEMENT" && <Link href={`/ho-so/${h.id}/bo-sung`}>Bổ sung hồ sơ</Link>}
                   </td>
                 </tr>
               ))}

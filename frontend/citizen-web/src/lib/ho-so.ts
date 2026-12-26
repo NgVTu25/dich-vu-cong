@@ -1,4 +1,4 @@
-/* Gọi REST API hồ sơ của người dân (API-CIT-002..009). */
+/* Gọi REST API hồ sơ của người dân (API-CIT-002..009, API-CIT-017). */
 import { api, apiBlob } from "./api";
 import type { DuLieuToKhai, HoSoChiTiet, HoSoTomTat, KetQuaTrang, ThongTinTep, TrangThaiHoSo } from "./types";
 
@@ -14,6 +14,7 @@ export const NHAN_TRANG_THAI_HO_SO: Record<TrangThaiHoSo, string> = {
 export const NHAN_THAO_TAC: Record<string, string> = {
   CREATE: "Tạo hồ sơ",
   SUBMIT: "Nộp hồ sơ",
+  RESUBMIT: "Nộp bổ sung",
   RECEIVE: "Tiếp nhận xử lý",
   APPROVE: "Phê duyệt",
   REJECT: "Từ chối",
@@ -44,6 +45,10 @@ export function luuHoSoNhap(id: string, duLieuToKhai: DuLieuToKhai) {
 
 export function nopHoSo(id: string) {
   return api<HoSoChiTiet>(`${duongDan(id)}/nop`, { method: "POST" });
+}
+
+export function nopBoSungHoSo(id: string, ghiChu: string) {
+  return api<HoSoChiTiet>(`${duongDan(id)}/nop-bo-sung`, { method: "POST", body: JSON.stringify({ ghiChu }) });
 }
 
 export function taiTepLen(id: string, maGiayTo: string, tep: File) {

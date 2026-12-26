@@ -14,6 +14,7 @@ export const NHAN_TRANG_THAI_HO_SO: Record<TrangThaiHoSo | "DRAFT", string> = {
 export const NHAN_THAO_TAC: Record<string, string> = {
   CREATE: "Tạo hồ sơ",
   SUBMIT: "Nộp hồ sơ",
+  RESUBMIT: "Nộp bổ sung",
   RECEIVE: "Tiếp nhận xử lý",
   APPROVE: "Phê duyệt",
   REJECT: "Từ chối",
