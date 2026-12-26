@@ -1,0 +1,13 @@
+// Docker builds only: Maven Central rate-limits (HTTP 429) shared CI IPs such as Render's, so resolve through Google's mirror first.
+def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+beforeSettings { settings ->
+    settings.pluginManagement.repositories {
+        maven { url = mirror }
+        gradlePluginPortal()
+    }
+}
+allprojects {
+    repositories {
+        maven { url = mirror }
+    }
+}

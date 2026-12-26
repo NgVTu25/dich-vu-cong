@@ -2,7 +2,8 @@
 FROM eclipse-temurin:21-jdk AS build
 WORKDIR /src
 COPY backend/officer-api/ .
-RUN sed -i "s/\r$//" gradlew && sh ./gradlew bootJar --no-daemon
+COPY infra/gradle-mirror.init.gradle /tmp/
+RUN sed -i "s/\r$//" gradlew && sh ./gradlew bootJar --no-daemon --init-script /tmp/gradle-mirror.init.gradle
 
 FROM flyway/flyway:13.15.0 AS flyway
 
