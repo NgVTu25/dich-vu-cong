@@ -1,0 +1,111 @@
+# Render Blueprint: 2 APIs (Docker), 2 Next.js web apps, 1 shared Postgres.
+# File storage is an external S3-compatible bucket (e.g. Cloudflare R2); set the S3_* values in the Dashboard.
+databases:
+  - name: tthc-db
+    plan: free
+    region: singapore
+    databaseName: tthc
+    user: tthc
+
+services:
+  - type: web
+    name: tthc-citizen-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./backend/citizen-api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: DB_HOST
+        fromDatabase: { name: tthc-db, property: host }
+      - key: DB_PORT
+        fromDatabase: { name: tthc-db, property: port }
+      - key: DB_NAME
+        fromDatabase: { name: tthc-db, property: database }
+      - key: DB_USER
+        fromDatabase: { name: tthc-db, property: user }
+      - key: DB_PASSWORD
+        fromDatabase: { name: tthc-db, property: password }
+      - key: DB_POOL_SIZE
+        value: 5 # free Postgres allows 50 connections in total
+      - key: JWT_SECRET
+        generateValue: true
+      - key: INTERNAL_API_KEY
+        generateValue: true
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_ACCESS_KEY
+        sync: false
+      - key: S3_SECRET_KEY
+        sync: false
+      - key: S3_BUCKET
+        sync: false
+
+  - type: web
+    name: tthc-officer-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./backend/officer-api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: DB_HOST
+        fromDatabase: { name: tthc-db, property: host }
+      - key: DB_PORT
+        fromDatabase: { name: tthc-db, property: port }
+      - key: DB_NAME
+        fromDatabase: { name: tthc-db, property: database }
+      - key: DB_USER
+        fromDatabase: { name: tthc-db, property: user }
+      - key: DB_PASSWORD
+        fromDatabase: { name: tthc-db, property: password }
+      - key: DB_POOL_SIZE
+        value: 5 # free Postgres allows 50 connections in total
+      - key: JWT_SECRET
+        generateValue: true
+      - key: INTERNAL_API_KEY
+        generateValue: true
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_ACCESS_KEY
+        sync: false
+      - key: S3_SECRET_KEY
+        sync: false
+      - key: S3_BUCKET
+        sync: false
+
+  - type: web
+    name: tthc-citizen-web
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: frontend/citizen-web
+    buildCommand: npm ci && npm run build
+    startCommand: npx next start -p $PORT
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: API_URL
+        fromService: { name: tthc-citizen-api, type: web, envVarKey: RENDER_EXTERNAL_URL }
+      - key: INTERNAL_API_KEY
+        fromService: { name: tthc-citizen-api, type: web, envVarKey: INTERNAL_API_KEY }
+      - key: PROVINCES_API_URL
+        value: https://provinces.open-api.vn/api/v2
+
+  - type: web
+    name: tthc-officer-web
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: frontend/officer-web
+    buildCommand: npm ci && npm run build
+    startCommand: npx next start -p $PORT
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: API_URL
+        fromService: { name: tthc-officer-api, type: web, envVarKey: RENDER_EXTERNAL_URL }
+      - key: INTERNAL_API_KEY
+        fromService: { name: tthc-officer-api, type: web, envVarKey: INTERNAL_API_KEY }
