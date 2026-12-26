@@ -137,3 +137,108 @@ test("UT-S80 lỗi tải tệp đến sau khi đã rời trang thì không hiệ
   await expect(page.getByTestId("application-info").filter({ visible: true })).toBeVisible();
   await expect(page.getByTestId("form-error").filter({ visible: true })).toHaveCount(0);
 });
+
+const DA_TIEP_NHAN = {
+  ...CHI_TIET, trangThai: "IN_REVIEW", tenCanBoXuLy: USER.hoTen,
+  lichSu: [
+    ...CHI_TIET.lichSu,
+    { thaoTac: "RECEIVE", trangThaiTruoc: "SUBMITTED", trangThaiSau: "IN_REVIEW", tenNguoiThucHien: USER.hoTen, ghiChu: null, ngayTao: "2026-12-24T01:00:00Z" },
+  ],
+};
+const LOI_TRANG_THAI = { code: "MSG-E011", message: "Hồ sơ không ở trạng thái cho phép thao tác này." };
+
+test("UT-S35 tiếp nhận ở trang chi tiết: hỏi xác nhận, hiện MSG-I008 và trạng thái mới", async ({ page }) => {
+  await dangNhap(page);
+  let soLanGoi = 0;
+  await page.route("**/api/ho-so/h1/tep/*", (r) => r.fulfill({ body: PNG, contentType: "image/png" }));
+  await page.route("**/api/ho-so/h1", (r) => r.fulfill({ json: CHI_TIET }));
+  await page.route("**/api/ho-so/h1/tiep-nhan", (r) => {
+    soLanGoi++;
+    expect(r.request().method()).toBe("POST");
+    return r.fulfill({ json: DA_TIEP_NHAN });
+  });
+  await page.goto("/ho-so/h1");
+  const nutTiepNhan = page.getByRole("button", { name: "Tiếp nhận xử lý" });
+  page.once("dialog", (d) => d.dismiss());
+  await nutTiepNhan.click();
+  expect(soLanGoi).toBe(0);
+
+  page.once("dialog", (d) => d.accept());
+  await nutTiepNhan.click();
+  await expect(page.getByTestId("form-notice")).toHaveText("Đã tiếp nhận xử lý hồ sơ.");
+  await expect(page.getByTestId("application-info")).toContainText("Đang xử lý");
+  await expect(page.getByTestId("application-info")).toContainText("Cán bộ phụ tráchLê Văn Cường");
+  await expect(page.getByTestId("application-history")).toContainText("Tiếp nhận xử lý");
+  await expect(nutTiepNhan).toHaveCount(0);
+  expect(soLanGoi).toBe(1);
+});
+
+test("UT-S76 cán bộ khác đã tiếp nhận trước (409): báo MSG-E011 và tải lại hồ sơ", async ({ page }) => {
+  await dangNhap(page);
+  let daCoNguoiNhan = false;
+  await page.route("**/api/ho-so/h1/tep/*", (r) => r.fulfill({ body: PNG, contentType: "image/png" }));
+  await page.route("**/api/ho-so/h1", (r) => r.fulfill({ json: daCoNguoiNhan ? { ...DA_TIEP_NHAN, tenCanBoXuLy: "Trần Thị Mai" } : CHI_TIET }));
+  await page.route("**/api/ho-so/h1/tiep-nhan", (r) => {
+    daCoNguoiNhan = true;
+    return r.fulfill({ status: 409, json: LOI_TRANG_THAI });
+  });
+  await page.goto("/ho-so/h1");
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Tiếp nhận xử lý" }).click();
+  await expect(page.getByTestId("form-error")).toHaveText(LOI_TRANG_THAI.message);
+  await expect(page.getByTestId("application-info")).toContainText("Trần Thị Mai");
+  await expect(page.getByRole("button", { name: "Tiếp nhận xử lý" })).toHaveCount(0);
+});
+
+test("UT-S39 tiếp nhận ngay trên danh sách rồi tải lại bảng; 409 thì báo lỗi và tải lại", async ({ page }) => {
+  await dangNhap(page);
+  const daNhan = { ...HO_SO, trangThai: "IN_REVIEW", tenCanBoXuLy: USER.hoTen };
+  const daDuyet = { ...daNhan, id: "h3", trangThai: "APPROVED" };
+  let danhSach: object[] = [HO_SO, { ...HO_SO, id: "h2" }, daDuyet];
+  await page.route("**/api/ho-so?*", (r) => r.fulfill({ json: trangKetQua(danhSach) }));
+  await page.route("**/api/ho-so/h1/tiep-nhan", (r) => {
+    danhSach = [daNhan, { ...HO_SO, id: "h2" }, daDuyet];
+    return r.fulfill({ json: DA_TIEP_NHAN });
+  });
+  await page.route("**/api/ho-so/h2/tiep-nhan", (r) => {
+    danhSach = [daNhan, { ...daNhan, id: "h2", tenCanBoXuLy: "Trần Thị Mai" }, daDuyet];
+    return r.fulfill({ status: 409, json: LOI_TRANG_THAI });
+  });
+  await page.goto("/ho-so");
+  await page.getByTestId("status-filter").selectOption("ALL");
+  await expect(dong(page).nth(0)).toContainText("Chưa tiếp nhận");
+  await expect(dong(page).nth(2).getByRole("button")).toHaveCount(0);
+  await expect(dong(page).nth(2).getByRole("link", { name: "Xem" })).toHaveAttribute("href", "/ho-so/h3");
+
+  page.on("dialog", (d) => d.accept());
+  await dong(page).nth(0).getByRole("button", { name: "Tiếp nhận" }).click();
+  await expect(page.getByTestId("form-notice")).toHaveText("Đã tiếp nhận xử lý hồ sơ.");
+  for (const chu of ["Đang xử lý", "Đã tiếp nhận", "Lê Văn Cường"]) await expect(dong(page).nth(0)).toContainText(chu);
+  await expect(dong(page).nth(0).getByRole("link", { name: "Xử lý" })).toHaveAttribute("href", "/ho-so/h1");
+
+  await dong(page).nth(1).getByRole("button", { name: "Tiếp nhận" }).click();
+  await expect(page.getByTestId("form-error")).toHaveText(LOI_TRANG_THAI.message);
+  await expect(page.getByTestId("form-notice")).toHaveCount(0);
+  await expect(dong(page).nth(1)).toContainText("Trần Thị Mai");
+});
+
+test("UT-S77 tiếp nhận hồ sơ cuối cùng của trang cuối thì lùi về trang còn dữ liệu", async ({ page }) => {
+  await dangNhap(page);
+  let daNhan = false;
+  await page.route("**/api/ho-so?*", (r) => {
+    const trang = new URL(r.request().url()).searchParams.get("trang");
+    if (trang === "1") return r.fulfill({ json: daNhan ? trangKetQua([]) : trangKetQua([{ ...HO_SO, id: "h9" }], 2) });
+    return r.fulfill({ json: trangKetQua([HO_SO], daNhan ? 1 : 2) });
+  });
+  await page.route("**/api/ho-so/h9/tiep-nhan", (r) => {
+    daNhan = true;
+    return r.fulfill({ json: DA_TIEP_NHAN });
+  });
+  await page.goto("/ho-so");
+  await page.getByRole("button", { name: "Sau" }).click();
+  await expect(page.getByText("Trang 2 / 2")).toBeVisible();
+  page.once("dialog", (d) => d.accept());
+  await dong(page).getByRole("button", { name: "Tiếp nhận" }).click();
+  await expect(dong(page).getByRole("link", { name: HO_SO.maHoSo })).toHaveAttribute("href", "/ho-so/h1");
+  await expect(page.getByTestId("form-notice")).toHaveText("Đã tiếp nhận xử lý hồ sơ.");
+});
