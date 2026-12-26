@@ -88,11 +88,22 @@ public class HoSo {
 
     public void nop(String maHoSo, LocalDate hanGiaiQuyet, UUID nguoiSua, Instant thoiDiem) {
         this.maHoSo = maHoSo;
+        nopBoSung(hanGiaiQuyet, nguoiSua, thoiDiem);
+    }
+
+    /** Giữ mã hồ sơ; hạn tính lại từ lúc nộp bổ sung (QA-10). */
+    public void nopBoSung(LocalDate hanGiaiQuyet, UUID nguoiSua, Instant thoiDiem) {
         this.hanGiaiQuyet = hanGiaiQuyet;
         this.ngayNop = thoiDiem;
         this.trangThai = TrangThaiHoSo.SUBMITTED;
         capNhatNgaySua(nguoiSua, thoiDiem);
     }
+
+    /** Người dân được sửa tờ khai và giấy tờ (QA-28). */
+    public boolean duocSua() { return trangThai == TrangThaiHoSo.DRAFT || trangThai == TrangThaiHoSo.NEED_SUPPLEMENT; }
+
+    /** Tệp tải lên trước lần nộp gần nhất là tệp cán bộ đã xem. */
+    public boolean daNopTep(TepHoSo tep) { return ngayNop != null && !tep.getNgayTai().isAfter(ngayNop); }
 
     public void capNhatNgaySua(UUID nguoiSua, Instant thoiDiem) {
         this.nguoiSua = nguoiSua;

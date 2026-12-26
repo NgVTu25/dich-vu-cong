@@ -16,6 +16,7 @@ public class LichSuHoSo {
 
     public static final String THAO_TAC_TAO = "CREATE";
     public static final String THAO_TAC_NOP = "SUBMIT";
+    public static final String THAO_TAC_NOP_BO_SUNG = "RESUBMIT";
 
     @Id
     @Column(name = "ID")
@@ -57,13 +58,15 @@ public class LichSuHoSo {
     }
 
     public static LichSuHoSo tao(UUID idHoSo, UUID idNguoiThucHien, String thaoTac,
-                                 TrangThaiHoSo trangThaiTruoc, TrangThaiHoSo trangThaiSau, Instant thoiDiem) {
+                                 TrangThaiHoSo trangThaiTruoc, TrangThaiHoSo trangThaiSau, String ghiChu,
+                                 Instant thoiDiem) {
         LichSuHoSo lichSu = new LichSuHoSo();
         lichSu.idHoSo = idHoSo;
         lichSu.idNguoiThucHien = idNguoiThucHien;
         lichSu.thaoTac = thaoTac;
         lichSu.trangThaiTruoc = trangThaiTruoc;
         lichSu.trangThaiSau = trangThaiSau;
+        lichSu.ghiChu = ghiChu;
         lichSu.ngayTao = thoiDiem;
         lichSu.nguoiTao = idNguoiThucHien;
         lichSu.ngaySua = thoiDiem;

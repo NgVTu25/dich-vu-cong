@@ -1,4 +1,4 @@
-/* Tạo, lưu nháp, nộp, xem và liệt kê hồ sơ của người dân đang đăng nhập (F-CIT-004, F-CIT-006, F-CIT-007). */
+/* Tạo, lưu nháp, nộp, xem và liệt kê hồ sơ của người dân đang đăng nhập (F-CIT-004, F-CIT-006..008). */
 package vn.tthc.citizen.service;
 
 import java.time.Clock;
@@ -41,6 +41,7 @@ import vn.tthc.citizen.web.HoSoDtos.YeuCauLietKe;
 public class HoSoService {
 
     private static final Locale VI = Locale.forLanguageTag("vi");
+    private static final int DO_DAI_GHI_CHU_TOI_DA = 1000;
     private static final ZoneId MUI_GIO_VN = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final Logger log = LoggerFactory.getLogger(HoSoService.class);
 
@@ -86,7 +87,7 @@ public class HoSoService {
         HoSo hoSo = hoSoRepository.save(
                 HoSo.taoNhap(thuTuc, idNguoiDung, khongCoDuLieu ? "{}" : duLieuToKhai.toString(), thoiDiem));
         lichSuHoSoRepository.save(LichSuHoSo.tao(hoSo.getId(), idNguoiDung, LichSuHoSo.THAO_TAC_TAO,
-                null, TrangThaiHoSo.DRAFT, thoiDiem));
+                null, TrangThaiHoSo.DRAFT, null, thoiDiem));
         log.info("application.created id={}", hoSo.getId());
         return taoChiTiet(hoSo);
     }
@@ -97,14 +98,15 @@ public class HoSoService {
             String maLoi = duLieuToKhai == null || duLieuToKhai.isNull() ? "MSG-E001" : "MSG-E002";
             throw ApiException.duLieuKhongHopLe(Map.of("duLieuToKhai", layThongBao(maLoi, "Dữ liệu tờ khai")));
         }
-        HoSo hoSo = khoaHoSoNhap(id);
+        HoSo hoSo = khoaHoSoDuocSua(id);
         hoSo.capNhatToKhai(duLieuToKhai.toString(), CurrentUser.layMaNguoiDung(), clock.instant());
         return taoChiTiet(hoSo);
     }
 
     @Transactional(timeout = 5)
     public HoSoChiTiet nop(UUID id) {
-        HoSo hoSo = khoaHoSoNhap(id);
+        HoSo hoSo = khoaHoSo(id);
+        kiemTraTrangThai(hoSo.getTrangThai() == TrangThaiHoSo.DRAFT);
         if (!hoSo.getThuTuc().isDangApDung()) throw khongThayThuTuc();
         kiemTraDuGiayTo(hoSo);
 
@@ -114,8 +116,30 @@ public class HoSoService {
         hoSo.nop(maHoSoGenerator.sinhMa(ngayNop, idNguoiDung),
                 hanGiaiQuyetCalculator.tinhHan(ngayNop, hoSo.getThuTuc().getSoNgayXuLy()), idNguoiDung, thoiDiem);
         lichSuHoSoRepository.save(LichSuHoSo.tao(id, idNguoiDung, LichSuHoSo.THAO_TAC_NOP,
-                TrangThaiHoSo.DRAFT, TrangThaiHoSo.SUBMITTED, thoiDiem));
+                TrangThaiHoSo.DRAFT, TrangThaiHoSo.SUBMITTED, null, thoiDiem));
         log.info("application.submitted id={} code={}", id, hoSo.getMaHoSo());
+        return taoChiTiet(hoSo);
+    }
+
+    /** Khác nop(): giữ mã hồ sơ, và vẫn nhận khi thủ tục đã ngừng áp dụng vì hồ sơ đã được tiếp nhận từ trước. */
+    @Transactional(timeout = 5)
+    public HoSoChiTiet nopBoSung(UUID id, String ghiChu) {
+        String ghiChuDaCat = ghiChu == null || ghiChu.isBlank() ? null : ghiChu.trim();
+        if (ghiChuDaCat != null && ghiChuDaCat.length() > DO_DAI_GHI_CHU_TOI_DA) {
+            throw ApiException.duLieuKhongHopLe(Map.of("ghiChu",
+                    layThongBao("MSG-E007", "Ghi chú phản hồi", String.valueOf(DO_DAI_GHI_CHU_TOI_DA))));
+        }
+        HoSo hoSo = khoaHoSo(id);
+        kiemTraTrangThai(hoSo.getTrangThai() == TrangThaiHoSo.NEED_SUPPLEMENT);
+        kiemTraDuGiayTo(hoSo);
+
+        UUID idNguoiDung = CurrentUser.layMaNguoiDung();
+        Instant thoiDiem = clock.instant();
+        hoSo.nopBoSung(hanGiaiQuyetCalculator.tinhHan(LocalDate.ofInstant(thoiDiem, MUI_GIO_VN),
+                hoSo.getThuTuc().getSoNgayXuLy()), idNguoiDung, thoiDiem);
+        lichSuHoSoRepository.save(LichSuHoSo.tao(id, idNguoiDung, LichSuHoSo.THAO_TAC_NOP_BO_SUNG,
+                TrangThaiHoSo.NEED_SUPPLEMENT, TrangThaiHoSo.SUBMITTED, ghiChuDaCat, thoiDiem));
+        log.info("application.resubmitted id={}", id);
         return taoChiTiet(hoSo);
     }
 
@@ -135,14 +159,20 @@ public class HoSoService {
     }
 
     /** Khóa dòng rồi mới kiểm tra trạng thái, để không sửa hồ sơ vừa được nộp ở yêu cầu khác. */
-    HoSo khoaHoSoNhap(UUID id) {
-        HoSo hoSo = hoSoRepository.timVaKhoa(id, CurrentUser.layMaNguoiDung()).orElseThrow(this::khongThayHoSo);
-        kiemTraLaNhap(hoSo);
+    private HoSo khoaHoSo(UUID id) {
+        return hoSoRepository.timVaKhoa(id, CurrentUser.layMaNguoiDung()).orElseThrow(this::khongThayHoSo);
+    }
+
+    HoSo khoaHoSoDuocSua(UUID id) {
+        HoSo hoSo = khoaHoSo(id);
+        kiemTraDuocSua(hoSo);
         return hoSo;
     }
 
-    static void kiemTraLaNhap(HoSo hoSo) {
-        if (hoSo.getTrangThai() != TrangThaiHoSo.DRAFT) throw ApiException.tao(HttpStatus.CONFLICT, "MSG-E011");
+    static void kiemTraDuocSua(HoSo hoSo) { kiemTraTrangThai(hoSo.duocSua()); }
+
+    private static void kiemTraTrangThai(boolean hopLe) {
+        if (!hopLe) throw ApiException.tao(HttpStatus.CONFLICT, "MSG-E011");
     }
 
     private void kiemTraDuGiayTo(HoSo hoSo) {

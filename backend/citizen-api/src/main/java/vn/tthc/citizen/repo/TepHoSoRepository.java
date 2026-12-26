@@ -14,7 +14,11 @@ public interface TepHoSoRepository extends JpaRepository<TepHoSo, UUID> {
 
     Optional<TepHoSo> findByIdAndIdHoSo(UUID id, UUID idHoSo);
 
-    int countByIdHoSoAndMaGiayTo(UUID idHoSo, String maGiayTo);
+    /** Chỉ đếm tệp tải sau lần nộp gần nhất: tệp đã nộp không xóa được nên không tính vào giới hạn. */
+    @Query("""
+            select count(t) from TepHoSo t join HoSo h on h.id = t.idHoSo
+             where h.id = :idHoSo and t.maGiayTo = :maGiayTo and (h.ngayNop is null or t.ngayTai > h.ngayNop)""")
+    int demTepLuotNay(@Param("idHoSo") UUID idHoSo, @Param("maGiayTo") String maGiayTo);
 
     List<TepHoSo> findByIdHoSoOrderByNgayTaiAscIdAsc(UUID idHoSo);
 
