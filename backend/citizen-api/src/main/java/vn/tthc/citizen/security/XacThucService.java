@@ -3,6 +3,7 @@ package vn.tthc.citizen.security;
 
 import java.sql.SQLException;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -97,14 +98,24 @@ public class XacThucService {
     public ThongTinNguoiDung dangKy(YeuCauDangKy yeuCau) {
         Map<String, String> loiTruong = kiemTraDuLieu(yeuCau);
         if (!loiTruong.isEmpty()) throw ApiException.duLieuKhongHopLe(loiTruong);
-        if (nguoiDungRepository.existsBySoCanCuocCongDanOrTenDangNhapOrEmailIgnoreCase(
-                yeuCau.soCccd(), yeuCau.soCccd(), yeuCau.email())) {
+        // Tài khoản bị từ chối không được giữ CCCD, email của người khác: nhả email, dùng lại dòng cùng CCCD.
+        List<NguoiDung> danhSachBiTuChoi = nguoiDungRepository.khoaTaiKhoanBiTuChoi(yeuCau.soCccd(), yeuCau.email());
+        danhSachBiTuChoi.forEach(u -> u.setEmail(null));
+        nguoiDungRepository.flush();
+        NguoiDung nguoiDung = danhSachBiTuChoi.stream()
+                .filter(u -> yeuCau.soCccd().equals(u.getSoCanCuocCongDan())).findFirst().orElse(null);
+        String cccdMoi = nguoiDung == null ? yeuCau.soCccd() : null;
+        if (nguoiDungRepository.existsBySoCanCuocCongDanOrTenDangNhapOrEmailIgnoreCase(cccdMoi, cccdMoi, yeuCau.email())) {
             throw taoLoiTrungTaiKhoan(yeuCau.soCccd());
         }
-        NguoiDung nguoiDung = new NguoiDung(
-                yeuCau.soCccd(), passwordEncoder.encode(yeuCau.matKhau()), yeuCau.hoTen(), VaiTro.CITIZEN);
-        nguoiDung.setSoCanCuocCongDan(yeuCau.soCccd());
-        nguoiDung.setTrangThai(TrangThaiNguoiDung.PENDING);
+        String matKhauBam = passwordEncoder.encode(yeuCau.matKhau());
+        if (nguoiDung == null) {
+            nguoiDung = new NguoiDung(yeuCau.soCccd(), matKhauBam, yeuCau.hoTen(), VaiTro.CITIZEN);
+            nguoiDung.setSoCanCuocCongDan(yeuCau.soCccd());
+            nguoiDung.setTrangThai(TrangThaiNguoiDung.PENDING);
+        } else {
+            nguoiDung.dangKyLai(matKhauBam, yeuCau.hoTen());
+        }
         nguoiDung.setEmail(yeuCau.email());
         nguoiDung.setSoDienThoai(yeuCau.soDienThoai());
         nguoiDung.setDiaChi(yeuCau.maTinh(), yeuCau.tenTinh(), yeuCau.maXa(), yeuCau.tenXa(), yeuCau.diaChiChiTiet());

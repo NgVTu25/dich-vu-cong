@@ -225,6 +225,16 @@ public class NguoiDung {
         this.nguoiSua = maNguoiDung;
     }
 
+    /** Dùng lại tài khoản đã bị từ chối cho lần đăng ký mới: chờ duyệt lại từ đầu. */
+    public void dangKyLai(String matKhauBam, String hoTen) {
+        this.matKhauBam = matKhauBam;
+        this.hoTen = hoTen;
+        this.trangThai = TrangThaiNguoiDung.PENDING;
+        capNhatThongTinDuyet(null, null, null);
+        capNhatNgaySua(maNguoiDung);
+        this.ngayTao = ngaySua; // cán bộ xem cột này là ngày đăng ký
+    }
+
     public void capNhatThongTinDuyet(
             UUID maNguoiDuyet,
             Instant ngayDuyet,
