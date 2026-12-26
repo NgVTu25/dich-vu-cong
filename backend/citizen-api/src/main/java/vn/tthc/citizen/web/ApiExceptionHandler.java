@@ -1,6 +1,7 @@
 /* Chuẩn hóa phản hồi lỗi JSON {status, error, code?, message, fields?, timestamp}. */
 package vn.tthc.citizen.web;
 
+import java.sql.SQLException;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Locale;
@@ -69,6 +70,10 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(DataAccessException.class)
     ResponseEntity<Map<String, Object>> xuLyLoiCsdl(DataAccessException ex) {
+        // Dữ liệu gửi lên có ký tự NUL, PostgreSQL không lưu được (22021: chuỗi, 22P05: JSON).
+        if (ex.getMostSpecificCause() instanceof SQLException loi && String.valueOf(loi.getSQLState()).matches("22021|22P05")) {
+            return taoPhanHoiTheoMa(HttpStatus.BAD_REQUEST, "MSG-E006");
+        }
         log.error("Lỗi CSDL", ex);
         return taoPhanHoiTheoMa(HttpStatus.INTERNAL_SERVER_ERROR, "MSG-E999");
     }

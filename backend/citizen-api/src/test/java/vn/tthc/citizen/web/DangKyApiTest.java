@@ -306,10 +306,10 @@ class DangKyApiTest {
     }
 
     @Test
-    void invalidDataInDatabase_returns500InsteadOfDuplicate(CapturedOutput output) throws Exception {
+    void nulCharacter_returns400InsteadOfDuplicate(CapturedOutput output) throws Exception {
         Map<String, Object> body = d0("hoTen", "Nguyễn\u0000Văn Test");
-        register(body).andExpect(status().isInternalServerError()).andExpect(jsonPath("$.code").value("MSG-E999"));
-        assertThat(output.getAll()).contains("Lỗi CSDL").doesNotContain((String) body.get("soCccd"));
+        register(body).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("MSG-E006"));
+        assertThat(output.getAll()).doesNotContain((String) body.get("soCccd"));
     }
 
     @Test

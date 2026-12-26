@@ -130,8 +130,12 @@ class HoSoApiTest {
         for (String tuKhoa : new String[] {"", "0010900000", "nguyễn văn", "NGUYỄN VĂN"}) {
             goi("/api/ho-so?maThuTuc=TAM_TRU&tuKhoa={tuKhoa}", tuKhoa).andExpect(jsonPath("$.tongSo").value(3));
         }
-        for (String tuKhoa : new String[] {"%", "_", "' OR 1=1 --"}) {
-            goi("/api/ho-so?tuKhoa={tuKhoa}", tuKhoa).andExpect(status().isOk()).andExpect(jsonPath("$.tongSo").value(0));
+        for (String thamSo : new String[] {"maThuTuc", "tuKhoa"}) {
+            for (String giaTri : new String[] {"%", "_", "'", "' OR 1=1 --", "') OR ('1'='1", "'; SELECT 1/0; --", ":trangThai", "$$?"}) {
+                goi("/api/ho-so?" + thamSo + "={giaTri}", giaTri).andExpect(status().isOk()).andExpect(jsonPath("$.tongSo").value(0));
+            }
+            goi("/api/ho-so?" + thamSo + "={giaTri}", "a\u0000b").andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("MSG-E006"));
         }
         goi("/api/ho-so?trangThai=ALL&maThuTuc=GPLX").andExpect(jsonPath("$.tongSo").value(0));
     }
