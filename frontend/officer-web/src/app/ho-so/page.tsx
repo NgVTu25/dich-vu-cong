@@ -1,4 +1,4 @@
-/* Trang danh sách hồ sơ người dân đã nộp, lọc theo trạng thái (SCR-OFF-001). */
+/* Trang danh sách hồ sơ người dân đã nộp, lọc theo trạng thái, thủ tục, từ khóa (SCR-OFF-001). */
 "use client";
 
 import Link from "next/link";
@@ -9,7 +9,7 @@ import { Pager } from "@/components/Pager";
 import { Alert, Button, Notice } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import { formatDate, formatDateTime, layHomNay } from "@/lib/format";
-import { layDanhSachHoSo, NHAN_TRANG_THAI_HO_SO, tiepNhanHoSo } from "@/lib/ho-so";
+import { layDanhSachHoSo, NHAN_TRANG_THAI_HO_SO, TEN_THU_TUC, tiepNhanHoSo } from "@/lib/ho-so";
 import { msg } from "@/lib/messages";
 import type { HoSoTomTat, KetQuaTrang, TrangThaiHoSo } from "@/lib/types";
 
@@ -19,20 +19,27 @@ const DA_KET_THUC: TrangThaiHoSo[] = ["APPROVED", "REJECTED"];
 
 const laQuaHan = (h: HoSoTomTat) => !!h.hanGiaiQuyet && h.hanGiaiQuyet < layHomNay() && !DA_KET_THUC.includes(h.trangThai);
 
+const O_LOC = "rounded border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-sm outline-none focus:border-[#16325C] focus:ring-2 focus:ring-[#16325C]/20";
+
 export default function TrangHoSo() {
   const user = useRequireAuth();
-  const [trangThai, setTrangThai] = useState<TrangThaiHoSo | "ALL">("SUBMITTED");
+  if (!user) return <p role="status" className="text-sm text-[#475569]">Đang tải...</p>;
+  // key: người khác đăng nhập thì bộ lọc trở về mặc định.
+  return <DanhSachHoSo key={user.id} />;
+}
+
+function DanhSachHoSo() {
+  const [loc, setLoc] = useState("trangThai=SUBMITTED");
   const [trang, setTrang] = useState(0);
   const [ketQua, setKetQua] = useState<{ khoa: string; duLieu?: KetQuaTrang<HoSoTomTat>; loi?: string } | null>(null);
   const [lanTai, setLanTai] = useState(0);
   const [thaoTac, setThaoTac] = useState<{ thongBao?: string; loi?: string }>({});
   const [dangGui, setDangGui] = useState(false);
-  const khoa = `${trangThai}:${trang}:${lanTai}`;
+  const khoa = `${loc}:${trang}:${lanTai}`;
 
   useEffect(() => {
-    if (!user) return;
     let daHuy = false;
-    layDanhSachHoSo(trangThai, trang)
+    layDanhSachHoSo(loc, trang)
       .then((duLieu) => {
         if (daHuy) return;
         // Trang cuối vừa hết hồ sơ sau khi tiếp nhận thì lùi về trang còn dữ liệu.
@@ -43,10 +50,17 @@ export default function TrangHoSo() {
     return () => {
       daHuy = true;
     };
-  }, [user, trangThai, trang, khoa]);
+  }, [loc, trang, khoa]);
 
   // Next.js giữ trang đã rời ở dạng ẩn, nên phải tự xóa thông báo cũ.
   useEffect(() => () => setThaoTac({}), []);
+
+  function khiLoc(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setLoc(new URLSearchParams(Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>).toString());
+    setTrang(0);
+    setThaoTac({});
+  }
 
   async function khiTiepNhan(id: string) {
     setThaoTac({});
@@ -63,8 +77,6 @@ export default function TrangHoSo() {
     }
   }
 
-  if (!user) return <p role="status" className="text-sm text-[#475569]">Đang tải...</p>;
-
   const { duLieu, loi } = ketQua?.khoa === khoa ? ketQua : {};
   return (
     <section className="space-y-4">
@@ -73,21 +85,23 @@ export default function TrangHoSo() {
           <h1 className="font-official text-2xl font-bold text-[#172030]">Hồ sơ</h1>
           {duLieu && <p className="mt-0.5 text-xs text-[#475569]">Tổng số: <b className="tabular-nums">{duLieu.tongSo}</b> hồ sơ</p>}
         </div>
-        <label className="text-sm">
-          <span className="mr-2 font-semibold text-[#172030]">Trạng thái</span>
-          <select
-            data-testid="status-filter"
-            className="rounded border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-sm outline-none focus:border-[#16325C] focus:ring-2 focus:ring-[#16325C]/20"
-            value={trangThai}
-            onChange={(e) => {
-              setTrangThai(e.target.value as TrangThaiHoSo | "ALL");
-              setTrang(0);
-              setThaoTac({});
-            }}
-          >
-            {BO_LOC.map((t) => <option key={t} value={t}>{t === "ALL" ? "Tất cả" : NHAN_TRANG_THAI_HO_SO[t]}</option>)}
-          </select>
-        </label>
+        <form role="search" onSubmit={khiLoc} className="flex flex-wrap items-center gap-3 text-sm [&_span]:mr-2 [&_span]:font-semibold">
+          <label>
+            <span>Trạng thái</span>
+            <select name="trangThai" data-testid="status-filter" className={O_LOC} defaultValue="SUBMITTED" onChange={(e) => e.target.form!.requestSubmit()}>
+              {BO_LOC.map((t) => <option key={t} value={t}>{t === "ALL" ? "Tất cả" : NHAN_TRANG_THAI_HO_SO[t]}</option>)}
+            </select>
+          </label>
+          <label>
+            <span>Thủ tục</span>
+            <select name="maThuTuc" className={O_LOC} onChange={(e) => e.target.form!.requestSubmit()}>
+              <option value="">Tất cả</option>
+              {Object.entries(TEN_THU_TUC).map(([ma, ten]) => <option key={ma} value={ma}>{ten}</option>)}
+            </select>
+          </label>
+          <input name="tuKhoa" type="search" aria-label="Tìm hồ sơ" placeholder="Mã hồ sơ, CCCD, họ tên" className={O_LOC} />
+          <Button type="submit">Tìm</Button>
+        </form>
       </div>
 
       {thaoTac.thongBao && <Notice>{thaoTac.thongBao}</Notice>}
