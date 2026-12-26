@@ -87,6 +87,9 @@ export function ChiTietHoSo({ params }: { params: Promise<{ id: string }> }) {
     ...[...maGiayToCu].map((ma) => ({ maGiayTo: ma, tenGiayTo: ma, batBuoc: false, ghiChu: "không còn trong danh mục" })),
   ];
 
+  const lanNopDau = hoSo?.lichSu.find((s) => s.thaoTac === "SUBMIT")?.ngayTao;
+  const laTepBoSung = (tep: ThongTinTep) => !!lanNopDau && new Date(tep.ngayTai) > new Date(lanNopDau);
+
   const tieuDe = "mb-3 text-base font-bold text-[#16325C]";
   return (
     <article className="space-y-5">
@@ -136,6 +139,11 @@ export function ChiTietHoSo({ params }: { params: Promise<{ id: string }> }) {
                           {t.tenTep}
                         </button>{" "}
                         <span className="text-xs tabular-nums text-[#475569]">({formatSize(t.dungLuong)})</span>
+                        {laTepBoSung(t) && (
+                          <span className="ml-2 rounded border border-[#FED7AA] bg-[#FFF7ED] px-1.5 py-0.5 text-xs font-semibold text-[#9A3412]">
+                            Bổ sung {formatDateTime(t.ngayTai)}
+                          </span>
+                        )}
                         {t.loaiTep.startsWith("image/") && <div><AnhXemTruoc idHoSo={id} tep={t} /></div>}
                       </div>
                     ))}

@@ -326,3 +326,19 @@ test("UT-S82 cán bộ khác đã ra quyết định trước (409): báo MSG-E0
   await expect(page.getByTestId("application-info")).toContainText("Thiếu giấy tờ");
   await expect(page.getByTestId("decision-form")).toHaveCount(0);
 });
+
+test("UT-S101 tệp tải sau lần nộp đầu có nhãn Bổ sung; lịch sử hiện lần nộp bổ sung", async ({ page }) => {
+  await dangNhap(page);
+  const tepDinhKem = [
+    { ...tep("t1", "cu.pdf", "application/pdf"), ngayTai: "2026-12-23T00:45:00Z" },
+    { ...tep("t2", "moi.pdf", "application/pdf"), ngayTai: "2026-12-25T01:00:00Z" },
+  ];
+  const nopBoSung = { thaoTac: "RESUBMIT", trangThaiTruoc: "NEED_SUPPLEMENT", trangThaiSau: "SUBMITTED", tenNguoiThucHien: "Nguyễn Văn An", ghiChu: "Đã chụp lại", ngayTao: "2026-12-25T01:05:00Z" };
+  await page.route("**/api/ho-so/h1", (r) => r.fulfill({ json: { ...CHI_TIET, tepDinhKem, lichSu: [...CHI_TIET.lichSu, nopBoSung] } }));
+  await page.goto("/ho-so/h1");
+  const nhan = page.getByTestId("document-list").getByText(/^Bổ sung /);
+  await expect(nhan).toHaveCount(1);
+  await expect(nhan).toHaveText("Bổ sung 25/12/2026 08:00");
+  await expect(page.getByTestId("application-history")).toContainText("Nộp bổ sung");
+  await expect(page.getByTestId("application-history")).toContainText("Đã chụp lại");
+});
