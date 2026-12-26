@@ -149,3 +149,37 @@ test("Cán bộ khác đã xử lý (409) thì báo lỗi và tải lại trạn
   await expect(page.getByTestId("form-error")).toHaveText("Tài khoản không ở trạng thái chờ duyệt.");
   await expect(page.getByTestId("account-status")).toHaveText("Đã từ chối");
 });
+
+test("Rời trang rồi mở lại cùng tài khoản thì không còn lý do và thông báo cũ", async ({ page }) => {
+  await signIn(page);
+  let daDuyet = false;
+  const chiTiet = () => detailOf({}, daDuyet ? { trangThai: "ACTIVE" } : {});
+  await page.route("**/api/tai-khoan-cong-dan?*", (r) => r.fulfill({ json: listOf(ROW) }));
+  await page.route("**/api/tai-khoan-cong-dan/a1", (r) => r.fulfill({ json: chiTiet() }));
+  await page.route("**/api/tai-khoan-cong-dan/a1/xet-duyet", (r) => {
+    daDuyet = true;
+    return r.fulfill({ json: chiTiet() });
+  });
+  page.on("dialog", (d) => d.accept());
+  // Trang đã rời vẫn nằm ẩn trong DOM, nên chỉ xét phần đang hiện.
+  const moLai = async () => {
+    await page.getByRole("link", { name: "← Danh sách tài khoản" }).filter({ visible: true }).click();
+    const taiLai = page.waitForResponse("**/api/tai-khoan-cong-dan/a1");
+    await page.getByRole("link", { name: ROW.hoTen }).filter({ visible: true }).click();
+    await taiLai;
+    await expect(page.getByTestId("account-status").filter({ visible: true })).toBeVisible();
+  };
+  const lyDo = page.locator('textarea[name="ghiChu"]').filter({ visible: true });
+  const thongBao = page.getByText("Đã duyệt tài khoản.").filter({ visible: true });
+
+  await page.goto("/tai-khoan");
+  await page.getByRole("link", { name: ROW.hoTen }).click();
+  await lyDo.fill("Lý do cũ");
+  await moLai();
+  await expect(lyDo).toHaveValue("");
+
+  await page.getByTestId("btn-approve").filter({ visible: true }).click();
+  await expect(thongBao).toBeVisible();
+  await moLai();
+  await expect(thongBao).toHaveCount(0);
+});
