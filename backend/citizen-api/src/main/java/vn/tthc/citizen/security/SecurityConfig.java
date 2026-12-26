@@ -12,6 +12,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import vn.tthc.citizen.config.TthcProperties;
 
 @Configuration
@@ -28,6 +29,8 @@ public class SecurityConfig {
                         .requestMatchers(publicPaths).permitAll()
                         .anyRequest().hasAnyRole(allowedRoles))
                 .oauth2ResourceServer(rs -> rs.jwt(j -> j.jwtAuthenticationConverter(jwtConverter())))
+                // Đứng sau bước kiểm tra JWT và trước bước gán người dùng ẩn danh, nên biết request đã đăng nhập chưa.
+                .addFilterBefore(new KhoaNoiBoFilter(props), AnonymousAuthenticationFilter.class)
                 .build();
     }
 
