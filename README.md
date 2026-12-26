@@ -3,9 +3,9 @@
 Dự án học tập: cổng dịch vụ công gồm 2 phân hệ (người dân, cán bộ) cho 3 thủ tục: đăng ký tạm trú, khai báo tạm vắng, cấp đổi/cấp lại giấy phép lái xe.
 
 > **Trạng thái hiện tại:**
-> - Người dân: đăng ký, đăng nhập.
-> - Cán bộ: đăng nhập, xem danh sách, xem chi tiết và duyệt/từ chối tài khoản người dân.
-> - Chưa có: nộp hồ sơ, xử lý hồ sơ cho 3 thủ tục.
+> - Người dân: đăng ký, đăng nhập, xem thủ tục, kê khai tờ khai (lưu nháp được), đính kèm giấy tờ và nộp hồ sơ cho 3 thủ tục.
+> - Cán bộ: đăng nhập, duyệt/từ chối tài khoản người dân; xem, tiếp nhận, phê duyệt, từ chối và yêu cầu bổ sung hồ sơ.
+> - Chưa có: màn hình để người dân theo dõi hồ sơ đã nộp, nộp bổ sung khi cán bộ yêu cầu.
 
 ## Cấu trúc
 
