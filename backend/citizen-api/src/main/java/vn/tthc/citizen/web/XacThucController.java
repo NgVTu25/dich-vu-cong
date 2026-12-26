@@ -1,7 +1,6 @@
 /* API đăng ký, đăng nhập và lấy thông tin tài khoản công dân. */
 package vn.tthc.citizen.web;
 
-import java.util.Locale;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -13,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 import vn.tthc.citizen.domain.VaiTro;
 import vn.tthc.citizen.security.ThongTinNguoiDung;
 import vn.tthc.citizen.security.XacThucService;
+import vn.tthc.citizen.web.XacThucDtos.YeuCauDangKy;
 
 @RestController
 @RequestMapping("/api/xac-thuc")
@@ -58,19 +58,4 @@ public class XacThucController {
     public record YeuCauTokenLamMoi(String tokenLamMoi) {}
     public record KetQuaDangNhap(String token, String hetHanLuc, String tokenLamMoi, String tokenLamMoiHetHanLuc,
                                  ThongTinNguoiDung nguoiDung) {}
-
-    public record YeuCauDangKy(String hoTen, String soCccd, String soDienThoai, String email, String matKhau,
-                               Integer maTinh, String tenTinh, Integer maXa, String tenXa,
-                               String diaChiChiTiet) {
-        public YeuCauDangKy {
-            hoTen = catKhoangTrang(hoTen);
-            soCccd = catKhoangTrang(soCccd);
-            soDienThoai = catKhoangTrang(soDienThoai);
-            email = email == null ? null : email.trim().toLowerCase(Locale.ROOT);
-            tenTinh = catKhoangTrang(tenTinh);
-            tenXa = catKhoangTrang(tenXa);
-            diaChiChiTiet = catKhoangTrang(diaChiChiTiet);
-        }
-        private static String catKhoangTrang(String s) { return s == null ? null : s.trim(); }
-    }
 }
