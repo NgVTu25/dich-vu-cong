@@ -60,13 +60,24 @@ export function XetDuyetTaiKhoan({ params }: { params: Promise<{ id: string }> }
     let cancelled = false;
     layTaiKhoan(id)
       .then((chiTiet) => {
-        if (!cancelled) setLoaded({ id, chiTiet, loadError: null });
+        if (cancelled) return;
+        setLoaded({ id, chiTiet, loadError: null });
+        // Xóa thông báo đến muộn từ lần mở trang trước.
+        setError(null);
+        setNotice(null);
+        setLoiGhiChu(null);
       })
       .catch((e) => {
         if (!cancelled) setLoaded({ id, chiTiet: null, loadError: errorText(e) });
       });
     return () => {
       cancelled = true;
+      // Next.js giữ trang đã rời ở dạng ẩn, nên phải tự xóa để lần mở sau không còn dữ liệu cũ.
+      setLoaded(null);
+      setError(null);
+      setNotice(null);
+      setGhiChu("");
+      setLoiGhiChu(null);
     };
   }, [user, id]);
 
