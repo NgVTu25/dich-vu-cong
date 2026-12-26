@@ -42,6 +42,8 @@ public class HoSoController {
     @GetMapping
     public KetQuaTrang<HoSoTomTat> layDanhSach(
             @RequestParam(name = "trangThai", required = false) String trangThaiTho,
+            @RequestParam(defaultValue = "") String maThuTuc,
+            @RequestParam(defaultValue = "") String tuKhoa,
             @RequestParam(name = "trang", required = false) String trangTho,
             @RequestParam(name = "kichThuoc", required = false) String kichThuocTho) {
         Map<String, String> loiTruong = new LinkedHashMap<>();
@@ -53,7 +55,7 @@ public class HoSoController {
         if (!loiTruong.isEmpty()) {
             throw ApiException.duLieuKhongHopLe(loiTruong);
         }
-        return traCuuHoSoService.layDanhSach(trangThai, trang, kichThuoc);
+        return traCuuHoSoService.layDanhSach(trangThai, maThuTuc.strip(), tuKhoa.strip(), trang, kichThuoc);
     }
 
     @GetMapping("/{id}")

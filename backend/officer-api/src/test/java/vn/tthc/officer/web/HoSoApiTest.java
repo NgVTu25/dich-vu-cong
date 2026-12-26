@@ -123,6 +123,20 @@ class HoSoApiTest {
     }
 
     @Test
+    void list_filtersByProcedureAndKeyword() throws Exception {
+        String maHoSo = jdbc.queryForObject("SELECT MA_HO_SO FROM HO_SO WHERE ID = ?", String.class, nopSau);
+        goi("/api/ho-so?tuKhoa={tuKhoa}", " " + maHoSo.toLowerCase() + " ").andExpect(status().isOk())
+                .andExpect(jsonPath("$.danhSach[*].id", contains(nopSau.toString()))).andExpect(jsonPath("$.tongSo").value(1));
+        for (String tuKhoa : new String[] {"", "0010900000", "nguyễn văn", "NGUYỄN VĂN"}) {
+            goi("/api/ho-so?maThuTuc=TAM_TRU&tuKhoa={tuKhoa}", tuKhoa).andExpect(jsonPath("$.tongSo").value(3));
+        }
+        for (String tuKhoa : new String[] {"%", "_", "' OR 1=1 --"}) {
+            goi("/api/ho-so?tuKhoa={tuKhoa}", tuKhoa).andExpect(status().isOk()).andExpect(jsonPath("$.tongSo").value(0));
+        }
+        goi("/api/ho-so?trangThai=ALL&maThuTuc=GPLX").andExpect(jsonPath("$.tongSo").value(0));
+    }
+
+    @Test
     void UT_083_list_invalidParams_returnsFieldErrors() throws Exception {
         goi("/api/ho-so?trangThai=DRAFT&trang=-1&kichThuoc=101").andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("MSG-E006"))
