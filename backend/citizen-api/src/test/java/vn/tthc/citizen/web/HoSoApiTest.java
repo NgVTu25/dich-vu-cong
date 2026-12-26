@@ -190,6 +190,12 @@ class HoSoApiTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"{\"maThuTuc\":\"a\\u0000b\"}", "{\"maThuTuc\":\"TAM_TRU\",\"duLieuToKhai\":{\"hoTen\":\"a\\u0000b\"}}"})
+    void create_nulCharacter_returns400(String body) throws Exception {
+        tao(congDan1, body).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("MSG-E006"));
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"KHONG_CO", "THUONG_TRU"})
     void UT_027_create_unknownOrInactiveProcedure_returns404(String maThuTuc) throws Exception {
         tao(congDan1, "{\"maThuTuc\":\"" + maThuTuc + "\"}")
