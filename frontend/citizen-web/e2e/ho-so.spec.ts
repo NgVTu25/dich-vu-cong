@@ -24,6 +24,7 @@ const CHI_TIET = {
 
 async function giaLap(page: Page, danhSach: object[] = [DA_NOP, NHAP]) {
   await page.route("**/api/xac-thuc/toi", (r) => r.fulfill({ json: USER }));
+  await page.route("**/api/thu-tuc", (r) => r.fulfill({ json: [{ maThuTuc: "TAM_TRU", tenThuTuc: "Đăng ký tạm trú" }] }));
   await page.route("**/api/ho-so?*", (r) => {
     const trang = Number(new URL(r.request().url()).searchParams.get("trang"));
     return r.fulfill({ json: { danhSach: danhSach.slice(trang, trang + 2), trang, kichThuoc: 20, tongSo: danhSach.length, tongSoTrang: danhSach.length > 2 ? 2 : 1 } });
@@ -57,6 +58,28 @@ test("Phân trang; không có hồ sơ; API lỗi", async ({ page }) => {
   await page.route("**/api/ho-so?*", (r) => r.abort());
   await page.reload();
   await expect(page.getByTestId("form-error")).toHaveText("Hệ thống đang bận, vui lòng thử lại sau.");
+});
+
+test("Lọc theo trạng thái, thủ tục, mã hồ sơ và về trang đầu; không có kết quả thì báo", async ({ page }) => {
+  await giaLap(page, [DA_NOP, DA_NOP, NHAP].map((h, i) => ({ ...h, id: `x${i}` })));
+  await page.goto("/ho-so");
+  await page.getByRole("button", { name: "Sau", exact: true }).click();
+  await expect(page.getByText("Trang 2 / 2")).toBeVisible();
+  const daGoi: string[] = [];
+  await page.route("**/api/ho-so?*", (r) => {
+    daGoi.push(new URL(r.request().url()).search);
+    return r.fulfill({ json: { danhSach: [], trang: 0, kichThuoc: 20, tongSo: 0, tongSoTrang: 0 } });
+  });
+  await page.getByLabel("Trạng thái").selectOption("Từ chối");
+  await expect(page.getByText("Không có hồ sơ phù hợp.")).toBeVisible();
+  await page.getByLabel("Thủ tục").selectOption("Đăng ký tạm trú");
+  await page.getByLabel("Mã hồ sơ").fill("HS-1");
+  await page.getByLabel("Mã hồ sơ").press("Enter");
+  await expect.poll(() => daGoi).toEqual([
+    "?trangThai=REJECTED&trang=0",
+    "?trangThai=REJECTED&maThuTuc=TAM_TRU&trang=0",
+    "?trangThai=REJECTED&maThuTuc=TAM_TRU&maHoSo=HS-1&trang=0",
+  ]);
 });
 
 test("UT-S17 chi tiết: tờ khai chỉ đọc, tải được tệp, thấy lý do từ chối", async ({ page }) => {

@@ -26,7 +26,8 @@ const duongDan = (id: string) => `/api/ho-so/${encodeURIComponent(id)}`;
 
 export const layHoSo = (id: string) => api<HoSoChiTiet>(duongDan(id));
 
-export const layDanhSachHoSo = (trang: number) => api<KetQuaTrang<HoSoTomTat>>(`/api/ho-so?trang=${trang}`);
+/** loc là query string của bộ lọc: trangThai, maThuTuc, maHoSo. */
+export const layDanhSachHoSo = (loc: string, trang: number) => api<KetQuaTrang<HoSoTomTat>>(`/api/ho-so?${loc}&trang=${trang}`);
 
 /** Bản nháp mới nhất của thủ tục, null khi chưa có. */
 export async function timHoSoNhap(maThuTuc: string): Promise<HoSoChiTiet | null> {

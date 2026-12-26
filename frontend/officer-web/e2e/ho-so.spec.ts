@@ -82,6 +82,26 @@ test("Lọc trạng thái về trang đầu; chỉ hồ sơ chưa kết thúc m�
   expect(daGoi).toEqual(["SUBMITTED:0", "SUBMITTED:1", "REJECTED:0"]);
 });
 
+test("Lọc thủ tục và từ khóa gửi cùng trạng thái, về trang đầu", async ({ page }) => {
+  await dangNhap(page);
+  const daGoi: object[] = [];
+  await page.route("**/api/ho-so?*", (r) => {
+    daGoi.push(Object.fromEntries(new URL(r.request().url()).searchParams));
+    return r.fulfill({ json: trangKetQua([HO_SO], 2) });
+  });
+  await page.goto("/ho-so");
+  await page.getByRole("button", { name: "Sau" }).click();
+  await expect(page.getByText("Trang 2 / 2")).toBeVisible();
+  await page.getByLabel("Thủ tục").selectOption("Khai báo tạm vắng");
+  await expect(page.getByText("Trang 1 / 2")).toBeVisible();
+  await page.getByLabel("Tìm hồ sơ").fill("Nguyễn & An");
+  await page.getByRole("button", { name: "Tìm" }).click();
+  await expect.poll(() => daGoi.slice(2)).toEqual([
+    { trangThai: "SUBMITTED", maThuTuc: "TAM_VANG", tuKhoa: "", trang: "0" },
+    { trangThai: "SUBMITTED", maThuTuc: "TAM_VANG", tuKhoa: "Nguyễn & An", trang: "0" },
+  ]);
+});
+
 test("Lỗi API và mất mạng hiện thông báo; UT-S28 hồ sơ không tồn tại có liên kết quay lại", async ({ page }) => {
   await dangNhap(page);
   await page.route("**/api/ho-so?*", (r) => r.abort());

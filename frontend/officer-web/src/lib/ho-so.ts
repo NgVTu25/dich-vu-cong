@@ -24,9 +24,12 @@ export const NHAN_THAO_TAC: Record<string, string> = {
 
 const duongDan = (id: string) => `/api/ho-so/${encodeURIComponent(id)}`;
 
-export function layDanhSachHoSo(trangThai: TrangThaiHoSo | "ALL", trang: number) {
-  const params = new URLSearchParams({ trangThai, trang: String(trang) });
-  return api<KetQuaTrang<HoSoTomTat>>(`/api/ho-so?${params}`);
+// shortcut: danh sách thủ tục cố định, đổi sang gọi API khi officer-api có API danh mục thủ tục.
+export const TEN_THU_TUC = { TAM_TRU: "Đăng ký tạm trú", TAM_VANG: "Khai báo tạm vắng", GPLX: "Cấp giấy phép lái xe" };
+
+/** loc là query string của bộ lọc: trangThai, maThuTuc, tuKhoa. */
+export function layDanhSachHoSo(loc: string, trang: number) {
+  return api<KetQuaTrang<HoSoTomTat>>(`/api/ho-so?${loc}&trang=${trang}`);
 }
 
 export function layHoSo(id: string) {
