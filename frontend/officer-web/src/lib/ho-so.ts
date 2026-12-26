@@ -1,6 +1,6 @@
-/* Gọi REST API hồ sơ phía cán bộ (API-OFF-001, 002, 004, 008) và nhãn trạng thái, thao tác. */
+/* Gọi REST API hồ sơ phía cán bộ (API-OFF-001, 002, 004, 008, 009) và nhãn trạng thái, thao tác. */
 import { api, apiBlob } from "./api";
-import type { HoSoChiTiet, HoSoTomTat, KetQuaTrang, ThongTinTep, TrangThaiHoSo } from "./types";
+import type { HoSoChiTiet, HoSoTomTat, KetQuaTrang, QuyetDinh, ThongTinTep, TrangThaiHoSo } from "./types";
 
 export const NHAN_TRANG_THAI_HO_SO: Record<TrangThaiHoSo | "DRAFT", string> = {
   DRAFT: "Nháp",
@@ -36,6 +36,12 @@ export function layHoSo(id: string) {
 export async function tiepNhanHoSo(id: string): Promise<HoSoChiTiet | null> {
   if (!window.confirm("Tiếp nhận xử lý hồ sơ này?")) return null;
   return api<HoSoChiTiet>(`${duongDan(id)}/tiep-nhan`, { method: "POST" });
+}
+
+/** Hỏi xác nhận rồi gửi quyết định; trả null khi người dùng hủy. */
+export async function guiQuyetDinh(id: string, quyetDinh: QuyetDinh, ghiChu: string): Promise<HoSoChiTiet | null> {
+  if (!window.confirm(`${NHAN_THAO_TAC[quyetDinh]} hồ sơ này?`)) return null;
+  return api<HoSoChiTiet>(`${duongDan(id)}/quyet-dinh`, { method: "POST", body: JSON.stringify({ quyetDinh, ghiChu }) });
 }
 
 export function layNoiDungTep(id: string, idTep: string) {
