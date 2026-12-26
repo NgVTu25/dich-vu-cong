@@ -21,7 +21,7 @@ import vn.tthc.citizen.domain.TrangThaiNguoiDung;
 import vn.tthc.citizen.domain.VaiTro;
 import vn.tthc.citizen.repo.NguoiDungRepository;
 import vn.tthc.citizen.web.ApiException;
-import vn.tthc.citizen.web.XacThucController.YeuCauDangKy;
+import vn.tthc.citizen.web.XacThucDtos.YeuCauDangKy;
 
 @Service
 public class XacThucService {
