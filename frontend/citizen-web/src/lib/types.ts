@@ -55,15 +55,30 @@ export type ThongTinTep = {
   ngayTai: string;
 };
 
-export type HoSoTomTat = { id: string; maHoSo: string | null; maThuTuc: string; trangThai: TrangThaiHoSo };
+export type HoSoTomTat = {
+  id: string;
+  maHoSo: string | null;
+  maThuTuc: string;
+  tenThuTuc: string;
+  trangThai: TrangThaiHoSo;
+  ngayNop: string | null;
+  hanGiaiQuyet: string | null;
+};
+
+export type SuKienHoSo = {
+  thaoTac: string;
+  trangThaiSau: TrangThaiHoSo;
+  tenNguoiThucHien: string;
+  ghiChu: string | null;
+  ngayTao: string;
+};
 
 export type HoSoChiTiet = HoSoTomTat & {
-  tenThuTuc: string;
   bieuMau: Record<string, unknown>;
   giayToYeuCau: GiayToYeuCau[];
   duLieuToKhai: DuLieuToKhai;
-  hanGiaiQuyet: string | null;
   tepDinhKem: ThongTinTep[];
+  lichSu: SuKienHoSo[];
 };
 
 export type KetQuaTrang<T> = { danhSach: T[]; trang: number; kichThuoc: number; tongSo: number; tongSoTrang: number };

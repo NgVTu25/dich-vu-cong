@@ -38,7 +38,10 @@ export function Header() {
           <Link href="/" className="rounded px-2.5 py-1.5 hover:bg-[#851414]">Trang chủ</Link>
           {!loading && (user ? (
             <>
-              <span className="rounded bg-[#7A1111] px-2.5 py-1 text-xs">{user.hoTen}</span>
+              <Link href="/ho-so" className="rounded px-2.5 py-1.5 hover:bg-[#851414]">Hồ sơ của tôi</Link>
+              <Link href="/thong-tin-ca-nhan" title="Thông tin cá nhân" className="rounded bg-[#7A1111] px-2.5 py-1 text-xs hover:underline">
+                {user.hoTen}
+              </Link>
               <button
                 type="button"
                 onClick={dangXuat}
