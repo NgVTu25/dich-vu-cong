@@ -106,3 +106,45 @@
 .formio-scope .sr-only, .formio-scope .visually-hidden {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0;
 }
+
+/* Trình thiết kế biểu mẫu (SCR-OFF-009): thanh thành phần bên trái, vùng kéo thả bên phải. */
+.formio-scope .formbuilder { flex-wrap: nowrap; gap: 1rem; margin: 0; }
+.formio-scope .formbuilder > .formcomponents { width: 13rem; flex-shrink: 0; padding: 0; }
+.formio-scope .formbuilder > .formarea { flex: 1; min-width: 0; padding: 0; }
+.formio-scope .builder-group-button { width: 100%; text-align: left; font-weight: 700; }
+.formio-scope .accordion-collapse:not(.show) { display: none; }
+.formio-scope .formcomponents .formcomponent {
+  display: block; border: 1px solid #cbd5e1; border-radius: 0.25rem; padding: 0.375rem 0.5rem;
+  margin-bottom: 0.25rem; background: #ffffff; cursor: grab;
+}
+.formio-scope .drag-container.formio-builder-form { min-height: 20rem; }
+.formio-scope .drag-and-drop-alert { border: 2px dashed #cbd5e1; padding: 2rem; text-align: center; }
+/* Không nạp bộ biểu tượng Bootstrap nên nút thao tác trên thành phần dùng ký tự. */
+.formio-scope .component-btn-group .component-settings-button { min-width: 1.75rem; text-align: center; background: #ffffff; border: 1px solid #cbd5e1; }
+.formio-scope .component-settings-button-remove::before { content: "✕"; }
+.formio-scope .component-settings-button-edit::before { content: "⚙"; }
+.formio-scope .component-settings-button-copy::before { content: "⧉"; }
+.formio-scope .component-settings-button-paste::before { content: "⎘"; }
+.formio-scope .component-settings-button-move::before { content: "✥"; }
+.formio-scope .component-settings-button-edit-json::before { content: "{}"; }
+
+/* Hộp sửa thành phần nằm ngoài .formio-scope (Form.io gắn vào body). */
+.formio-dialog { position: fixed; inset: 0; z-index: 50; overflow: auto; padding: 2rem 1rem; font-size: 0.875rem; }
+.formio-dialog-overlay { position: fixed; inset: 0; background: rgb(15 35 66 / 0.5); }
+.formio-dialog-content { position: relative; max-width: 68rem; margin: 0 auto; background: #ffffff; border-radius: 0.375rem; padding: 1.25rem; }
+.formio-dialog .formio-dialog-close { position: absolute; top: 0.5rem; right: 0.75rem; }
+.formio-dialog .formio-dialog-close::before { content: "✕"; }
+.formio-dialog .component-edit-container > .row { display: flex; flex-wrap: wrap; gap: 1rem; }
+.formio-dialog .component-edit-container > .row > .col { flex: 1 1 24rem; min-width: 0; }
+.formio-dialog .nav-tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; list-style: none; padding: 0; border-bottom: 1px solid #d8e0ea; }
+.formio-dialog .nav-link { display: block; padding: 0.375rem 0.75rem; color: #16325c; }
+.formio-dialog .nav-link.active { font-weight: 700; border-bottom: 2px solid #16325c; }
+.formio-dialog .card-body { padding: 0.75rem 0; }
+.formio-dialog .form-group, .formio-dialog .formio-form-group { margin-bottom: 0.75rem; }
+.formio-dialog label.col-form-label { display: block; font-weight: 600; }
+.formio-dialog .form-control, .formio-dialog .choices__inner { width: 100%; border: 1px solid #cbd5e1; border-radius: 0.25rem; padding: 0.375rem 0.5rem; }
+.formio-dialog .preview-panel { border: 1px solid #d8e0ea; border-radius: 0.375rem; padding: 0.75rem; margin: 2.5rem 0 0.75rem; }
+.formio-dialog .btn { border: 1px solid #cbd5e1; border-radius: 0.25rem; padding: 0.375rem 0.875rem; margin-right: 0.5rem; }
+.formio-dialog .btn-success { background: #16325c; border-color: #16325c; color: #ffffff; }
+.formio-dialog .btn-danger { color: #b91c1c; }
+.formio-dialog i.bi { display: none; }
