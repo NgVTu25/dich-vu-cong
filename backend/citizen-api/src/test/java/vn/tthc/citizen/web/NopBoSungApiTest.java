@@ -121,14 +121,14 @@ class NopBoSungApiTest {
         String id = taoHoSoCanBoSung();
         Object maHoSo = docHoSo(id).get("MA_HO_SO");
         mvc.perform(put("/api/ho-so/{id}", id).header("Authorization", congDan1).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"duLieuToKhai\":{\"hoTen\":\"B\"}}")).andExpect(status().isOk())
+                .content("{\"duLieuToKhai\":{\"lyDoTamVang\":\"B\"}}")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.trangThai").value("NEED_SUPPLEMENT"));
 
         nopBoSung(congDan1, id, "{\"ghiChu\":\" Đã sửa \"}").andExpect(status().isOk())
                 .andExpect(jsonPath("$.trangThai").value("SUBMITTED"))
                 .andExpect(jsonPath("$.maHoSo").value(maHoSo))
                 .andExpect(jsonPath("$.hanGiaiQuyet").value(HoSoApiTest.hanSau(1)))
-                .andExpect(jsonPath("$.duLieuToKhai.hoTen").value("B"))
+                .andExpect(jsonPath("$.duLieuToKhai.lyDoTamVang").value("B"))
                 .andExpect(jsonPath("$.lichSu[2].thaoTac").value("RESUBMIT"))
                 .andExpect(jsonPath("$.lichSu[2].trangThaiTruoc").value("NEED_SUPPLEMENT"))
                 .andExpect(jsonPath("$.lichSu[2].trangThaiSau").value("SUBMITTED"))

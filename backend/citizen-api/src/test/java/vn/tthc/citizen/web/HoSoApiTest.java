@@ -692,4 +692,100 @@ class HoSoApiTest {
             xem(congDan2, id).andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("MSG-E010"));
         }
     }
+
+    /** Biểu mẫu chỉ có một trường "truongMoi", dùng để phân biệt phiên bản. */
+    static final String BIEU_MAU_MOI = "{\"components\":[{\"type\":\"textfield\",\"key\":\"truongMoi\"}]}";
+
+    int themPhienBanTamTru(String trangThai) {
+        int phienBan = jdbc.queryForObject("""
+                SELECT max(b.PHIEN_BAN) + 1 FROM BIEU_MAU_THU_TUC b JOIN THU_TUC t ON t.ID = b.ID_THU_TUC
+                 WHERE t.MA_THU_TUC = 'TAM_TRU'""", Integer.class);
+        if ("ACTIVE".equals(trangThai)) {
+            jdbc.update("""
+                    UPDATE BIEU_MAU_THU_TUC SET TRANG_THAI = 'ARCHIVED'
+                     WHERE TRANG_THAI = 'ACTIVE' AND ID_THU_TUC = (SELECT ID FROM THU_TUC WHERE MA_THU_TUC = 'TAM_TRU')""");
+        }
+        jdbc.update("""
+                INSERT INTO BIEU_MAU_THU_TUC (ID, ID_THU_TUC, PHIEN_BAN, TRANG_THAI, BIEU_MAU_JSON, NGUOI_TAO, NGUOI_SUA)
+                SELECT gen_random_uuid(), ID, ?, ?, ?::jsonb, NGUOI_SUA, NGUOI_SUA FROM THU_TUC WHERE MA_THU_TUC = 'TAM_TRU'""",
+                phienBan, trangThai, BIEU_MAU_MOI);
+        if ("ACTIVE".equals(trangThai)) {
+            jdbc.update("UPDATE THU_TUC SET PHIEN_BAN = ?, BIEU_MAU_JSON = ?::jsonb WHERE MA_THU_TUC = 'TAM_TRU'",
+                    phienBan, BIEU_MAU_MOI);
+        }
+        return phienBan;
+    }
+
+    int phienBanDangApDung() {
+        return jdbc.queryForObject("SELECT PHIEN_BAN FROM THU_TUC WHERE MA_THU_TUC = 'TAM_TRU'", Integer.class);
+    }
+
+    /** Trả TAM_TRU về phiên bản trước khi test thêm phiên bản. */
+    void khoiPhucTamTru(int phienBan) {
+        jdbc.update("DELETE FROM HO_SO");
+        jdbc.update("""
+                UPDATE THU_TUC t SET PHIEN_BAN = b.PHIEN_BAN, BIEU_MAU_JSON = b.BIEU_MAU_JSON
+                  FROM BIEU_MAU_THU_TUC b WHERE b.ID_THU_TUC = t.ID AND b.PHIEN_BAN = ? AND t.MA_THU_TUC = 'TAM_TRU'""", phienBan);
+        jdbc.update("""
+                DELETE FROM BIEU_MAU_THU_TUC
+                 WHERE PHIEN_BAN > ? AND ID_THU_TUC = (SELECT ID FROM THU_TUC WHERE MA_THU_TUC = 'TAM_TRU')""", phienBan);
+        jdbc.update("""
+                UPDATE BIEU_MAU_THU_TUC SET TRANG_THAI = 'ACTIVE'
+                 WHERE PHIEN_BAN = ? AND ID_THU_TUC = (SELECT ID FROM THU_TUC WHERE MA_THU_TUC = 'TAM_TRU')""", phienBan);
+    }
+
+    @Test
+    void UT_211_create_usesVersionSentByPage() throws Exception {
+        int cu = phienBanDangApDung();
+        try {
+            int moi = themPhienBanTamTru("ACTIVE");
+            for (var cap : new String[][] {{",\"phienBanBieuMau\":" + cu, "" + cu},
+                    {",\"phienBanBieuMau\":" + moi, "" + moi}, {"", "" + moi}}) {
+                JsonNode hoSo = docJson(tao(congDan1, "{\"maThuTuc\":\"TAM_TRU\"" + cap[0] + "}")
+                        .andExpect(status().isCreated()));
+                assertThat(hoSo.get("phienBanBieuMau").asInt()).isEqualTo(Integer.parseInt(cap[1]));
+                assertThat(hoSo.get("bieuMau").toString().contains("truongMoi")).isEqualTo(cap[1].equals("" + moi));
+            }
+        } finally {
+            khoiPhucTamTru(cu);
+        }
+    }
+
+    @Test
+    void UT_212_create_draftOrUnknownVersion_returns400() throws Exception {
+        int cu = phienBanDangApDung();
+        try {
+            int nhap = themPhienBanTamTru("DRAFT");
+            Long truoc = jdbc.queryForObject("SELECT count(*) FROM HO_SO", Long.class);
+            for (int phienBan : new int[] {nhap, 999, 0}) {
+                tao(congDan1, "{\"maThuTuc\":\"TAM_TRU\",\"phienBanBieuMau\":" + phienBan + "}")
+                        .andExpect(status().isBadRequest())
+                        .andExpect(jsonPath("$.fields.phienBanBieuMau").value("Phiên bản biểu mẫu không đúng định dạng."));
+            }
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM HO_SO", Long.class)).isEqualTo(truoc);
+        } finally {
+            khoiPhucTamTru(cu);
+        }
+    }
+
+    @Test
+    void UT_213_draft_keepsItsVersionAfterActivation() throws Exception {
+        int cu = phienBanDangApDung();
+        try {
+            String id = taoNhap(congDan1, "TAM_TRU");
+            int moi = themPhienBanTamTru("ACTIVE");
+            JsonNode xem = docJson(mvc.perform(get("/api/ho-so/{id}", id).header("Authorization", congDan1))
+                    .andExpect(status().isOk()));
+            JsonNode luu = docJson(mvc.perform(put("/api/ho-so/{id}", id).header("Authorization", congDan1)
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"duLieuToKhai\":{}}"))
+                    .andExpect(status().isOk()));
+            for (JsonNode hoSo : new JsonNode[] {xem, luu}) {
+                assertThat(hoSo.get("phienBanBieuMau").asInt()).isEqualTo(cu);
+                assertThat(hoSo.get("bieuMau").toString()).doesNotContain("truongMoi");
+            }
+            assertThat(docJson(tao(congDan1, "{\"maThuTuc\":\"TAM_TRU\"}")).get("phienBanBieuMau").asInt()).isEqualTo(moi);
+        } finally {
+            khoiPhucTamTru(cu);
+        }
+    }
 }

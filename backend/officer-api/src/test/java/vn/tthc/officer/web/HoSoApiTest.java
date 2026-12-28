@@ -263,4 +263,19 @@ class HoSoApiTest {
         }
         goi("/api/ho-so/{id}/tep/{idTep}", nopTruoc, idTep).andExpect(status().isOk());
     }
+
+    @Test
+    void UT_217_detail_usesFormOfApplicationVersion() throws Exception {
+        var thuTuc = jdbc.queryForMap("SELECT ID, PHIEN_BAN, BIEU_MAU_JSON::text AS JSON FROM THU_TUC WHERE MA_THU_TUC = 'TAM_TRU'");
+        jdbc.update("UPDATE THU_TUC SET PHIEN_BAN = ?, BIEU_MAU_JSON = '{\"components\":[]}' WHERE ID = ?",
+                (Integer) thuTuc.get("phien_ban") + 1, thuTuc.get("id"));
+        try {
+            goi("/api/ho-so/{id}", nopTruoc).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.phienBanBieuMau").value(thuTuc.get("phien_ban")))
+                    .andExpect(jsonPath("$.bieuMau.components[0].key").value("panelCoQuanThucHien"));
+        } finally {
+            jdbc.update("UPDATE THU_TUC SET PHIEN_BAN = ?, BIEU_MAU_JSON = ?::jsonb WHERE ID = ?",
+                    thuTuc.get("phien_ban"), thuTuc.get("json"), thuTuc.get("id"));
+        }
+    }
 }

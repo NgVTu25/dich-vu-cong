@@ -133,3 +133,19 @@ export type HoSoChiTiet = HoSoTomTat & {
   tepDinhKem: ThongTinTep[];
   lichSu: SuKienHoSo[];
 };
+
+export type ThaoTac =
+  | "LOGIN_SUCCESS" | "LOGIN_FAILED" | "LOGIN_BLOCKED" | "PASSWORD_CHANGE" | "PROFILE_UPDATE"
+  | "ACCOUNT_APPROVE" | "ACCOUNT_REJECT" | "ACCOUNT_AUTO_REJECT"
+  | "APPLICATION_VIEW" | "ACCOUNT_VIEW" | "DOCUMENT_DOWNLOAD";
+
+export type NhatKy = {
+  id: string;
+  thoiDiem: string;
+  thaoTac: ThaoTac;
+  tenNguoiThucHien: string | null;
+  vaiTroNguoiThucHien: string | null;
+  loaiDoiTuong: "ACCOUNT" | "APPLICATION" | null;
+  tenDoiTuong: string | null;
+  chiTiet: string | null;
+};

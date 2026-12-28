@@ -9,9 +9,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import vn.tthc.citizen.domain.DongNhatKy;
+import vn.tthc.citizen.domain.ThaoTac;
 import vn.tthc.citizen.domain.VaiTro;
 import vn.tthc.citizen.security.ThongTinNguoiDung;
 import vn.tthc.citizen.security.XacThucService;
+import vn.tthc.citizen.service.NhatKyThaoTacService;
 import vn.tthc.citizen.web.XacThucDtos.YeuCauDangKy;
 
 @RestController
@@ -22,11 +25,20 @@ public class XacThucController {
 
     private final XacThucService xacThucService;
 
-    public XacThucController(XacThucService xacThucService) { this.xacThucService = xacThucService; }
+    private final NhatKyThaoTacService nhatKy;
+
+    public XacThucController(XacThucService xacThucService, NhatKyThaoTacService nhatKy) {
+        this.xacThucService = xacThucService;
+        this.nhatKy = nhatKy;
+    }
 
     @PostMapping("/dang-nhap")
     public KetQuaDangNhap dangNhap(@RequestBody YeuCauDangNhap yeuCau) {
-        return taoKetQua(xacThucService.dangNhap(yeuCau.tenDangNhap(), yeuCau.matKhau(), VAI_TRO_CHO_PHEP));
+        var phien = xacThucService.dangNhap(yeuCau.tenDangNhap(), yeuCau.matKhau(), VAI_TRO_CHO_PHEP);
+        // Ghi ở đây để chỉ ghi khi giao dịch đăng nhập đã commit (F-CM-007 bước 1.4).
+        var id = phien.nguoiDung().id();
+        nhatKy.ghiSau(DongNhatKy.veTaiKhoan(ThaoTac.LOGIN_SUCCESS, id, id, null));
+        return taoKetQua(phien);
     }
 
     @PostMapping("/lam-moi")

@@ -1,4 +1,6 @@
 /* Gọi REST API của officer-api qua máy chủ Next.js (src/app/api) và đổi lỗi thành ApiError. */
+import { msg } from "./messages";
+
 export const AUTH_EXPIRED_EVENT = "tthc:officer:auth-expired";
 
 export class ApiError extends Error {
@@ -20,7 +22,9 @@ async function goi(path: string, init: RequestInit): Promise<Response> {
     // 401 khi đăng nhập là sai mật khẩu, không phải hết phiên.
     if (res.status === 401 && path !== "/api/xac-thuc/dang-nhap") window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
     const body = await res.json().catch(() => ({}));
-    throw new ApiError(res.status, body.message ?? `Lỗi ${res.status}`, body.fields, body.code);
+    let message: string = body.message ?? `Lỗi ${res.status}`;
+    if (res.status >= 500 && body.traceId) message += ` ${msg("MSG-I019", body.traceId)}`;
+    throw new ApiError(res.status, message, body.fields, body.code);
   }
   return res;
 }

@@ -91,10 +91,11 @@ public class TraCuuHoSoService {
                 rs.getString("trang_thai_truoc"), rs.getString("trang_thai_sau"), rs.getString("ho_ten"),
                 rs.getString("ghi_chu"), layThoiDiem(rs, "ngay_tao")));
         return jdbc.query("""
-                SELECT h.*, t.MA_THU_TUC, t.TEN_THU_TUC, t.SO_NGAY_XU_LY, t.BIEU_MAU_JSON, t.GIAY_TO_YEU_CAU,
+                SELECT h.*, t.MA_THU_TUC, t.TEN_THU_TUC, t.SO_NGAY_XU_LY, b.BIEU_MAU_JSON, t.GIAY_TO_YEU_CAU,
                        n.HO_TEN AS HO_TEN_NGUOI_NOP, n.SO_CCCD AS SO_CCCD_NGUOI_NOP, cb.HO_TEN AS TEN_CAN_BO_XU_LY
                   FROM HO_SO h
                   JOIN THU_TUC t ON t.ID = h.ID_THU_TUC
+                  JOIN BIEU_MAU_THU_TUC b ON b.ID_THU_TUC = h.ID_THU_TUC AND b.PHIEN_BAN = h.PHIEN_BAN_BIEU_MAU
                   JOIN NGUOI_DUNG n ON n.ID = h.ID_NGUOI_NOP
                   LEFT JOIN NGUOI_DUNG cb ON cb.ID = h.ID_CAN_BO
                  WHERE h.ID = :id AND h.TRANG_THAI <> 'DRAFT'""", thamSo, (rs, i) -> new HoSoChiTiet(

@@ -10,6 +10,6 @@ export async function POST(req: Request) {
   const res = await goiBackend(req, "/api/xac-thuc/dang-nhap");
   if (!res.ok) return res;
   const phien = await luuPhien(res);
-  if (!phien) return busy(502);
+  if (!phien) return busy(502, res.headers.get("X-Trace-Id"));
   return Response.json({ nguoiDung: phien.nguoiDung, hetHanLuc: phien.hetHanLuc }, { headers: NO_STORE });
 }
