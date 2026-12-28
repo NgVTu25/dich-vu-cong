@@ -52,6 +52,10 @@ public class ThuTuc {
     @Column(name = "GIAY_TO_YEU_CAU", nullable = false)
     private String giayToYeuCau;
 
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "ANH_XA_DIEN_SAN")
+    private String anhXaDienSan;
+
     @Column(name = "DANG_AP_DUNG", nullable = false)
     private boolean dangApDung;
 
@@ -72,6 +76,7 @@ public class ThuTuc {
     public String getMoTa() { return moTa; }
     public String getBieuMauJson() { return bieuMauJson; }
     public String getGiayToYeuCau() { return giayToYeuCau; }
+    public String getAnhXaDienSan() { return anhXaDienSan; }
     public boolean isDangApDung() { return dangApDung; }
     public int getPhienBan() { return phienBan; }
 }
