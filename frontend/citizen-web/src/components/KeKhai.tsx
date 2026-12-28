@@ -5,13 +5,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { BieuMauLazy, type BieuMauFormio } from "@/components/BieuMauLazy";
 import { DanhSachGiayTo } from "@/components/DanhSachGiayTo";
 import { Alert, Button, Notice } from "@/components/ui";
 import { YeuCauBoSung } from "@/components/YeuCauBoSung";
 import { api, ApiError } from "@/lib/api";
+import { apDungDienSan, type TruongDienSan } from "@/lib/dien-san";
 import { formatDate } from "@/lib/format";
 import { layHoSo, luuHoSoNhap, nopBoSungHoSo, nopHoSo, taiTepLen, taiTepVe, taoHoSoNhap, timHoSoNhap, xoaTep } from "@/lib/ho-so";
 import { msg } from "@/lib/messages";
@@ -21,18 +22,32 @@ const GHI_CHU_TOI_DA = 1000;
 
 /** Nộp mới theo thủ tục, hoặc bổ sung hồ sơ đã nộp. */
 type Props = { maThuTuc: string; idBoSung?: undefined } | { maThuTuc?: undefined; idBoSung: string };
-type BanDau = { thuTuc: Pick<ThuTucChiTiet, "tenThuTuc" | "giayToYeuCau" | "bieuMau">; nhap: HoSoChiTiet | null };
+type BanDau = {
+  thuTuc: Pick<ThuTucChiTiet, "tenThuTuc" | "giayToYeuCau" | "bieuMau">;
+  nhap: HoSoChiTiet | null;
+  truongDienSan: TruongDienSan[];
+};
 
 const layThongBaoLoi = (e: unknown) => (e instanceof ApiError ? e.message : msg("MSG-E999"));
+
+/** Không lấy được dữ liệu điền sẵn (hoặc thủ tục đã ngừng áp dụng) thì người dân tự nhập. */
+const taiDienSan = (maThuTuc: string) =>
+  api<{ truong: TruongDienSan[] }>(`/api/du-lieu-dan-cu/toi/dien-san?maThuTuc=${encodeURIComponent(maThuTuc)}`)
+    .then((ketQua) => ketQua.truong)
+    .catch(() => []);
 
 /** Không gọi API thủ tục khi bổ sung, vì thủ tục có thể đã ngừng áp dụng. */
 async function taiBanDau(maThuTuc: string | undefined, idBoSung: string | undefined): Promise<BanDau> {
   if (idBoSung) {
     const hoSo = await layHoSo(idBoSung);
-    return { thuTuc: hoSo, nhap: hoSo };
+    return { thuTuc: hoSo, nhap: hoSo, truongDienSan: await taiDienSan(hoSo.maThuTuc) };
   }
-  const [thuTuc, nhap] = await Promise.all([api<ThuTucChiTiet>(`/api/thu-tuc/${encodeURIComponent(maThuTuc!)}`), timHoSoNhap(maThuTuc!)]);
-  return { thuTuc, nhap };
+  const [thuTuc, nhap, truongDienSan] = await Promise.all([
+    api<ThuTucChiTiet>(`/api/thu-tuc/${encodeURIComponent(maThuTuc!)}`),
+    timHoSoNhap(maThuTuc!),
+    taiDienSan(maThuTuc!),
+  ]);
+  return { thuTuc, nhap, truongDienSan };
 }
 
 export function KeKhai(props: Props) {
@@ -66,13 +81,25 @@ function NoiDungKeKhai({ maThuTuc, idBoSung }: Props) {
   const formio = useRef<BieuMauFormio | null>(null);
   const dangGuiRef = useRef(false);
   const banDaLuu = useRef<string>(undefined);
+  const truongDienSan = useRef<TruongDienSan[]>([]);
+  const oDaKhoa = useRef(new Set<string>());
+  const oDaDien = useRef(new Map<string, unknown>());
+  const toKhaiMoi = useRef(false);
+  const dienSan = useCallback(() => {
+    if (formio.current) {
+      apDungDienSan(formio.current, truongDienSan.current, oDaKhoa.current, oDaDien.current, toKhaiMoi.current);
+    }
+  }, []);
 
   useEffect(() => {
     let daHuy = false;
     taiBanDau(maThuTuc, idBoSung)
-      .then(({ thuTuc, nhap }) => {
+      .then((duLieu) => {
         if (daHuy) return;
-        setBanDau({ thuTuc, nhap });
+        const { nhap } = duLieu;
+        truongDienSan.current = duLieu.truongDienSan;
+        toKhaiMoi.current = !nhap;
+        setBanDau(duLieu);
         setIdHoSo(nhap?.id ?? null);
         setTepDinhKem(nhap?.tepDinhKem ?? []);
       })
@@ -221,9 +248,11 @@ function NoiDungKeKhai({ maThuTuc, idBoSung }: Props) {
           duLieuBanDau={nhap?.duLieuToKhai ?? {}}
           onSanSang={(instance) => {
             formio.current = instance;
+            dienSan();
             banDaLuu.current = JSON.stringify(instance.submission.data);
             setSanSang(true);
           }}
+          onThayDoi={dienSan}
         />
       </section>
 

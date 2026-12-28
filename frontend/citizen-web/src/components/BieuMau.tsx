@@ -8,11 +8,11 @@ import { useCallback, useMemo, useState } from "react";
 import { Form } from "@formio/react";
 import "@formio/js/dist/formio.form.min.css";
 import "@/app/formio.css";
+import type { BieuMauDienSan } from "@/lib/dien-san";
 import type { DuLieuToKhai } from "@/lib/types";
 
-export type BieuMauFormio = {
+export type BieuMauFormio = BieuMauDienSan & {
   submit: () => Promise<unknown>;
-  submission: { data: DuLieuToKhai };
   ready: Promise<unknown>;
   setSubmission: (submission: { data: DuLieuToKhai }) => Promise<unknown>;
   setAlert: (type: false) => void;
@@ -23,6 +23,8 @@ type Props = {
   /** Dữ liệu nạp một lần khi biểu mẫu dựng xong; các lần đổi sau bị bỏ qua. */
   duLieuBanDau: DuLieuToKhai;
   onSanSang?: (formio: BieuMauFormio) => void;
+  /** Gọi mỗi khi giá trị trên biểu mẫu đổi; phải giữ nguyên tham chiếu. */
+  onThayDoi?: () => void;
   chiDoc?: boolean;
 };
 
@@ -38,7 +40,7 @@ function boDauBatBuocThua(bieuMau: Record<string, unknown>) {
   );
 }
 
-export default function BieuMau({ bieuMau, duLieuBanDau, onSanSang, chiDoc }: Props) {
+export default function BieuMau({ bieuMau, duLieuBanDau, onSanSang, onThayDoi, chiDoc }: Props) {
   const [sanSang, setSanSang] = useState(false);
   const [dauVao] = useState({ duLieuBanDau, onSanSang });
   const src = useMemo(() => boDauBatBuocThua(bieuMau), [bieuMau]);
@@ -59,7 +61,7 @@ export default function BieuMau({ bieuMau, duLieuBanDau, onSanSang, chiDoc }: Pr
     <div className="formio-scope" data-testid="formio-form" data-ready={sanSang}>
       {!sanSang && <p role="status" className="mb-3 text-sm">Đang tải biểu mẫu...</p>}
       <div inert={!sanSang} className={sanSang ? "" : "opacity-50"}>
-        <Form src={src} options={chiDoc ? CHI_DOC : undefined} onFormReady={khiDungXong} />
+        <Form src={src} options={chiDoc ? CHI_DOC : undefined} onFormReady={khiDungXong} onChange={onThayDoi} />
       </div>
     </div>
   );
