@@ -12,11 +12,9 @@ import java.util.Locale;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionException;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.tthc.citizen.domain.GiayToYeuCau;
 import vn.tthc.citizen.domain.HoSo;
@@ -111,9 +109,9 @@ public class TepHoSoService {
         luuTruS3Service.ghi(tep.getKhoaLuuTru(), noiDung, tep.getLoaiTep());
         try {
             giaoDich.executeWithoutResult(t -> luuTep(idHoSo, tep, idNguoiDung, thoiDiem));
-        } catch (DataAccessException | TransactionException | ApiException e) {
-            // Mất kết nối lúc commit thì dòng tệp vẫn có thể đã lưu; khi đó phải giữ nội dung trên kho.
-            if (!tepHoSoRepository.existsById(tep.getId())) xoaTrenKho(tep);
+        } catch (ApiException e) {
+            // Chỉ xóa khi chắc chắn đã rollback. Lỗi CSDL có thể xảy ra sau khi commit, để DonTepMoCoiJob dọn sau.
+            xoaTrenKho(tep);
             throw e;
         }
         log.info("document.uploaded applicationId={} documentId={} size={}", idHoSo, tep.getId(), noiDung.length);
