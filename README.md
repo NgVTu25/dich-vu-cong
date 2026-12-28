@@ -33,6 +33,7 @@ Nguyên tắc:
 Yêu cầu: Docker, JDK 21, Node.js 22+.
 
 ```bash
+cp .env.example .env                                   # rồi điền DB_PASSWORD
 docker compose up -d                                   # Postgres + migration + SeaweedFS
 
 cd backend/citizen-api && ./gradlew bootRun            # http://localhost:8081/actuator/health
@@ -41,6 +42,8 @@ cd backend/officer-api && ./gradlew bootRun            # http://localhost:8082/a
 cd frontend/citizen-web && cp .env.example .env && npm ci && npm run dev  # http://localhost:3000
 cd frontend/officer-web && cp .env.example .env && npm ci && npm run dev  # http://localhost:3001
 ```
+
+Mật khẩu trong `.env` chỉ có tác dụng khi tạo CSDL lần đầu. Đã có CSDL từ trước thì điền mật khẩu đang dùng, hoặc đổi bằng `ALTER USER`.
 
 Kiểm thử backend: `./gradlew test` trong từng thư mục backend (cần Docker cho Testcontainers).
 
