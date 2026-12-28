@@ -184,7 +184,7 @@ for (const [title, body] of badLogins) {
     replies["POST /api/xac-thuc/dang-nhap"] = { status: 200, body };
     const res = await context.request.post("/api/xac-thuc/dang-nhap", { headers: { Origin: ORIGIN }, data: CREDENTIALS });
     expect(res.status()).toBe(502);
-    expect(await res.json()).toEqual({ message: BUSY });
+    expect(await res.json()).toEqual({ message: BUSY, traceId: expect.any(String) });
     expect(await session(context)).toBeUndefined();
   });
 }
@@ -193,7 +193,7 @@ test("UT-S56 BE không chạy: 502, cookie còn; BE chạy lại thì vẫn đă
   await addCookie(context);
   await stopBackend();
   expect((await login(page)).status()).toBe(502);
-  await expect(page.getByTestId("form-error")).toHaveText(BUSY);
+  await expect(page.getByTestId("form-error")).toContainText(BUSY);
   const me = page.waitForResponse("**/api/xac-thuc/toi");
   await page.reload();
   expect((await me).status()).toBe(502);
