@@ -1,4 +1,4 @@
-/* API điền sẵn và khóa trường tờ khai trên PostgreSQL thật (UT-060, UT-061, UT-063, UT-065, UT-066). */
+/* API điền sẵn và khóa trường tờ khai trên PostgreSQL thật (UT-060, UT-061, UT-063, UT-065, UT-066, UT-067). */
 package vn.tthc.citizen.web;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -13,6 +13,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -29,6 +30,7 @@ class CongDanApiTest {
     @Autowired MockMvc mvc;
     @Autowired JwtService jwtService;
     @Autowired NguoiDungRepository users;
+    @Autowired JdbcTemplate jdbc;
 
     String bearer(String soCccd) {
         return "Bearer " + jwtService.phatHanh(users.findByTenDangNhap(soCccd).orElseThrow()).value();
@@ -82,7 +84,7 @@ class CongDanApiTest {
     }
 
     @Test
-    void UT_067_save_keepsClearedContactField_andStillLocksIdentity() throws Exception {
+    void UT_065_save_keepsClearedContactField_andStillLocksIdentity() throws Exception {
         String body = taoHoSo("GPLX", "{}").andReturn().getResponse().getContentAsString();
         String id = com.jayway.jsonpath.JsonPath.read(body, "$.id");
         mvc.perform(put("/api/ho-so/{id}", id).header("Authorization", bearer("001090000001"))
@@ -91,6 +93,27 @@ class CongDanApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.duLieuToKhai.hoTen").value("Nguyễn Văn An"))
                 .andExpect(jsonPath("$.duLieuToKhai.thuDienTu").value(""));
+    }
+
+    @Test
+    void UT_067_submitAndResubmit_overwriteLockedFieldsChangedInDatabase() throws Exception {
+        String body = taoHoSo("TAM_VANG", "{}").andReturn().getResponse().getContentAsString();
+        String id = com.jayway.jsonpath.JsonPath.read(body, "$.id");
+
+        suaHoTenTrongCsdl(id);
+        mvc.perform(post("/api/ho-so/{id}/nop", id).header("Authorization", bearer("001090000001")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.duLieuToKhai.hoTen").value("Nguyễn Văn An"));
+
+        suaHoTenTrongCsdl(id);
+        jdbc.update("UPDATE HO_SO SET TRANG_THAI = 'NEED_SUPPLEMENT' WHERE ID = ?::uuid", id);
+        mvc.perform(post("/api/ho-so/{id}/nop-bo-sung", id).header("Authorization", bearer("001090000001")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.duLieuToKhai.hoTen").value("Nguyễn Văn An"));
+    }
+
+    private void suaHoTenTrongCsdl(String id) {
+        jdbc.update("UPDATE HO_SO SET DU_LIEU_TO_KHAI = jsonb_set(DU_LIEU_TO_KHAI, '{hoTen}', '\"Sai Tên\"') WHERE ID = ?::uuid", id);
     }
 
     @Test
