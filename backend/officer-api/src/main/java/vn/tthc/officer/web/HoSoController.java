@@ -16,7 +16,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import vn.tthc.officer.domain.DongNhatKy;
+import vn.tthc.officer.domain.ThaoTac;
 import vn.tthc.officer.domain.TrangThaiHoSo;
+import vn.tthc.officer.security.CurrentUser;
+import vn.tthc.officer.service.NhatKyThaoTacService;
 import vn.tthc.officer.service.TraCuuHoSoService;
 import vn.tthc.officer.service.XuLyHoSoService;
 import vn.tthc.officer.web.HoSoDtos.HoSoChiTiet;
@@ -32,11 +36,14 @@ public class HoSoController {
     private final TraCuuHoSoService traCuuHoSoService;
     private final XuLyHoSoService xuLyHoSoService;
     private final MessageSource messages;
+    private final NhatKyThaoTacService nhatKy;
 
-    public HoSoController(TraCuuHoSoService traCuuHoSoService, XuLyHoSoService xuLyHoSoService, MessageSource messages) {
+    public HoSoController(TraCuuHoSoService traCuuHoSoService, XuLyHoSoService xuLyHoSoService, MessageSource messages,
+                          NhatKyThaoTacService nhatKy) {
         this.traCuuHoSoService = traCuuHoSoService;
         this.xuLyHoSoService = xuLyHoSoService;
         this.messages = messages;
+        this.nhatKy = nhatKy;
     }
 
     @GetMapping
@@ -60,7 +67,11 @@ public class HoSoController {
 
     @GetMapping("/{id}")
     public HoSoChiTiet layChiTiet(@PathVariable String id) {
-        return traCuuHoSoService.layChiTiet(Params.layThamSoUuid(id, "hồ sơ"));
+        var maHoSo = Params.layThamSoUuid(id, "hồ sơ");
+        var chiTiet = traCuuHoSoService.layChiTiet(maHoSo);
+        // Ghi ở controller: service còn được gọi lại sau khi tiếp nhận, quyết định (F-CM-007 bước 4).
+        nhatKy.ghiSau(DongNhatKy.veHoSo(ThaoTac.APPLICATION_VIEW, CurrentUser.layMaNguoiDung(), maHoSo, null));
+        return chiTiet;
     }
 
     @PostMapping("/{id}/tiep-nhan")
@@ -97,8 +108,10 @@ public class HoSoController {
 
     @GetMapping("/{id}/tep/{idTep}")
     public ResponseEntity<byte[]> taiTep(@PathVariable String id, @PathVariable String idTep) {
-        var tep = traCuuHoSoService.taiTep(Params.layThamSoUuid(id, "tệp đính kèm"),
-                Params.layThamSoUuid(idTep, "tệp đính kèm"));
+        var maHoSo = Params.layThamSoUuid(id, "tệp đính kèm");
+        var maTep = Params.layThamSoUuid(idTep, "tệp đính kèm");
+        var tep = traCuuHoSoService.taiTep(maHoSo, maTep);
+        nhatKy.ghiSau(DongNhatKy.veHoSo(ThaoTac.DOCUMENT_DOWNLOAD, CurrentUser.layMaNguoiDung(), maHoSo, maTep.toString()));
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(tep.loaiTep()))
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
