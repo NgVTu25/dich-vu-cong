@@ -34,12 +34,15 @@ class NhatKyThaoTacServiceTest {
         final List<SqlParameterSource> daGhi = new CopyOnWriteArrayList<>();
         final AtomicInteger soLanGoi = new AtomicInteger();
         volatile int soLanLoi;
+        volatile boolean treoTuLanHai;
         final NamedParameterJdbcTemplate jdbc = mock(NamedParameterJdbcTemplate.class);
 
         CsdlGia() {
             Mockito.when(jdbc.batchUpdate(anyString(), any(SqlParameterSource[].class))).thenAnswer(goi -> {
                 SqlParameterSource[] lo = goi.getArgument(1);
-                if (soLanGoi.incrementAndGet() <= soLanLoi) throw new DataAccessResourceFailureException("CSDL lỗi");
+                int lan = soLanGoi.incrementAndGet();
+                if (treoTuLanHai) Thread.sleep(lan == 1 ? 500 : 15_000);
+                if (lan <= soLanLoi) throw new DataAccessResourceFailureException("CSDL lỗi");
                 for (SqlParameterSource dong : lo) {
                     if (String.valueOf(dong.getValue("chiTiet")).length() > 100) {
                         throw new DataIntegrityViolationException("quá dài");
@@ -132,6 +135,20 @@ class NhatKyThaoTacServiceTest {
         serviceHong.dongLai();
         assertThat(Duration.ofNanos(System.nanoTime() - batDau)).isLessThan(Duration.ofSeconds(10));
         assertThat(output.getAll()).contains("audit.lost count=250");
+    }
+
+    @Test
+    void UT_249_tatUngDung_csdlTreo_baoDungSoDongMat(CapturedOutput output) throws Exception {
+        CsdlGia csdl = new CsdlGia();
+        csdl.treoTuLanHai = true;
+        NhatKyThaoTacService service = csdl.taoService(Duration.ofSeconds(30), 10_000);
+        ghiSau(service, 100);
+        await().atMost(Duration.ofSeconds(2)).until(() -> csdl.soLanGoi.get() == 1);
+        ghiSau(service, 60);
+
+        service.dongLai();
+
+        assertThat(output.getAll()).contains("audit.lost count=60");
     }
 
     @Test

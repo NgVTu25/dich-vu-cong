@@ -144,12 +144,14 @@ public class NhatKyThaoTacService {
     private void ghiNot(List<DongNhatKy> lo) {
         long han = System.nanoTime() + THOI_GIAN_TAT;
         hangCho.drainTo(lo, KICH_THUOC_LO - lo.size());
+        soDangGiu = lo.size();
         while (!lo.isEmpty()) {
             if (System.nanoTime() >= han || !ghiLo(lo)) {
                 log.error("audit.lost count={}", lo.size() + hangCho.size());
                 return;
             }
             hangCho.drainTo(lo, KICH_THUOC_LO);
+            soDangGiu = lo.size();
         }
     }
 
