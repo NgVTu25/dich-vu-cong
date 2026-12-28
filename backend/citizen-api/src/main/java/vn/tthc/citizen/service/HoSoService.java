@@ -51,6 +51,7 @@ public class HoSoService {
     private final ThuTucRepository thuTucRepository;
     private final MaHoSoGenerator maHoSoGenerator;
     private final HanGiaiQuyetCalculator hanGiaiQuyetCalculator;
+    private final DienSanService dienSanService;
     private final ObjectMapper mapper;
     private final MessageSource messages;
     private final Clock clock;
@@ -58,13 +59,14 @@ public class HoSoService {
     public HoSoService(HoSoRepository hoSoRepository, LichSuHoSoRepository lichSuHoSoRepository,
                        TepHoSoRepository tepHoSoRepository, ThuTucRepository thuTucRepository,
                        MaHoSoGenerator maHoSoGenerator, HanGiaiQuyetCalculator hanGiaiQuyetCalculator,
-                       ObjectMapper mapper, MessageSource messages, Clock clock) {
+                       DienSanService dienSanService, ObjectMapper mapper, MessageSource messages, Clock clock) {
         this.hoSoRepository = hoSoRepository;
         this.lichSuHoSoRepository = lichSuHoSoRepository;
         this.tepHoSoRepository = tepHoSoRepository;
         this.thuTucRepository = thuTucRepository;
         this.maHoSoGenerator = maHoSoGenerator;
         this.hanGiaiQuyetCalculator = hanGiaiQuyetCalculator;
+        this.dienSanService = dienSanService;
         this.mapper = mapper;
         this.messages = messages;
         this.clock = clock;
@@ -84,8 +86,8 @@ public class HoSoService {
                 .orElseThrow(this::khongThayThuTuc);
         UUID idNguoiDung = CurrentUser.layMaNguoiDung();
         Instant thoiDiem = clock.instant();
-        HoSo hoSo = hoSoRepository.save(
-                HoSo.taoNhap(thuTuc, idNguoiDung, khongCoDuLieu ? "{}" : duLieuToKhai.toString(), thoiDiem));
+        String toKhai = dienSanService.khoaTruong(thuTuc, khongCoDuLieu ? "{}" : duLieuToKhai.toString(), idNguoiDung, true);
+        HoSo hoSo = hoSoRepository.save(HoSo.taoNhap(thuTuc, idNguoiDung, toKhai, thoiDiem));
         lichSuHoSoRepository.save(LichSuHoSo.tao(hoSo.getId(), idNguoiDung, LichSuHoSo.THAO_TAC_TAO,
                 null, TrangThaiHoSo.DRAFT, null, thoiDiem));
         log.info("application.created id={}", hoSo.getId());
@@ -99,7 +101,9 @@ public class HoSoService {
             throw ApiException.duLieuKhongHopLe(Map.of("duLieuToKhai", layThongBao(maLoi, "Dữ liệu tờ khai")));
         }
         HoSo hoSo = khoaHoSoDuocSua(id);
-        hoSo.capNhatToKhai(duLieuToKhai.toString(), CurrentUser.layMaNguoiDung(), clock.instant());
+        UUID idNguoiDung = CurrentUser.layMaNguoiDung();
+        hoSo.capNhatToKhai(dienSanService.khoaTruong(hoSo.getThuTuc(), duLieuToKhai.toString(), idNguoiDung, false),
+                idNguoiDung, clock.instant());
         return taoChiTiet(hoSo);
     }
 
@@ -113,6 +117,7 @@ public class HoSoService {
         UUID idNguoiDung = CurrentUser.layMaNguoiDung();
         Instant thoiDiem = clock.instant();
         LocalDate ngayNop = LocalDate.ofInstant(thoiDiem, MUI_GIO_VN);
+        khoaToKhaiTruocKhiNop(hoSo, idNguoiDung, thoiDiem);
         hoSo.nop(maHoSoGenerator.sinhMa(ngayNop, idNguoiDung),
                 hanGiaiQuyetCalculator.tinhHan(ngayNop, hoSo.getThuTuc().getSoNgayXuLy()), idNguoiDung, thoiDiem);
         lichSuHoSoRepository.save(LichSuHoSo.tao(id, idNguoiDung, LichSuHoSo.THAO_TAC_NOP,
@@ -135,6 +140,7 @@ public class HoSoService {
 
         UUID idNguoiDung = CurrentUser.layMaNguoiDung();
         Instant thoiDiem = clock.instant();
+        khoaToKhaiTruocKhiNop(hoSo, idNguoiDung, thoiDiem);
         hoSo.nopBoSung(hanGiaiQuyetCalculator.tinhHan(LocalDate.ofInstant(thoiDiem, MUI_GIO_VN),
                 hoSo.getThuTuc().getSoNgayXuLy()), idNguoiDung, thoiDiem);
         lichSuHoSoRepository.save(LichSuHoSo.tao(id, idNguoiDung, LichSuHoSo.THAO_TAC_NOP_BO_SUNG,
@@ -173,6 +179,12 @@ public class HoSoService {
 
     private static void kiemTraTrangThai(boolean hopLe) {
         if (!hopLe) throw ApiException.tao(HttpStatus.CONFLICT, "MSG-E011");
+    }
+
+    /** Dữ liệu dân cư có thể đã đổi sau lần lưu cuối. */
+    private void khoaToKhaiTruocKhiNop(HoSo hoSo, UUID idNguoiDung, Instant thoiDiem) {
+        hoSo.capNhatToKhai(dienSanService.khoaTruong(hoSo.getThuTuc(), hoSo.getDuLieuToKhai(), idNguoiDung, false),
+                idNguoiDung, thoiDiem);
     }
 
     private void kiemTraDuGiayTo(HoSo hoSo) {
