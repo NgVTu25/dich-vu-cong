@@ -78,5 +78,6 @@ public class ThuTuc {
     public String getGiayToYeuCau() { return giayToYeuCau; }
     public String getAnhXaDienSan() { return anhXaDienSan; }
     public boolean isDangApDung() { return dangApDung; }
+    public UUID getId() { return id; }
     public int getPhienBan() { return phienBan; }
 }

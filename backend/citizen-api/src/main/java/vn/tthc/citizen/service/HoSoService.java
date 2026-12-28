@@ -73,7 +73,7 @@ public class HoSoService {
     }
 
     @Transactional(timeout = 5)
-    public HoSoChiTiet taoNhap(String maThuTuc, JsonNode duLieuToKhai) {
+    public HoSoChiTiet taoNhap(String maThuTuc, JsonNode duLieuToKhai, Integer phienBanBieuMau) {
         Map<String, String> fields = new LinkedHashMap<>();
         if (maThuTuc == null || maThuTuc.isBlank()) fields.put("maThuTuc", layThongBao("MSG-E008", "thủ tục"));
         boolean khongCoDuLieu = duLieuToKhai == null || duLieuToKhai.isNull();
@@ -84,10 +84,15 @@ public class HoSoService {
 
         ThuTuc thuTuc = thuTucRepository.findByMaThuTucAndDangApDungTrue(maThuTuc.trim())
                 .orElseThrow(this::khongThayThuTuc);
+        // Người dân có thể đã mở trang kê khai trước khi phiên bản mới được kích hoạt (QA-59).
+        if (phienBanBieuMau != null && !thuTucRepository.coPhienBanDaApDung(thuTuc.getId(), phienBanBieuMau)) {
+            throw ApiException.duLieuKhongHopLe(Map.of("phienBanBieuMau", layThongBao("MSG-E002", "Phiên bản biểu mẫu")));
+        }
         UUID idNguoiDung = CurrentUser.layMaNguoiDung();
         Instant thoiDiem = clock.instant();
         String toKhai = dienSanService.khoaTruong(thuTuc, khongCoDuLieu ? "{}" : duLieuToKhai.toString(), idNguoiDung, true);
-        HoSo hoSo = hoSoRepository.save(HoSo.taoNhap(thuTuc, idNguoiDung, toKhai, thoiDiem));
+        int phienBan = phienBanBieuMau == null ? thuTuc.getPhienBan() : phienBanBieuMau;
+        HoSo hoSo = hoSoRepository.save(HoSo.taoNhap(thuTuc, phienBan, idNguoiDung, toKhai, thoiDiem));
         lichSuHoSoRepository.save(LichSuHoSo.tao(hoSo.getId(), idNguoiDung, LichSuHoSo.THAO_TAC_TAO,
                 null, TrangThaiHoSo.DRAFT, null, thoiDiem));
         log.info("application.created id={}", hoSo.getId());
@@ -212,7 +217,7 @@ public class HoSoService {
     private HoSoChiTiet taoChiTiet(HoSo hoSo) {
         var tepDinhKem = tepHoSoRepository.findByIdHoSoOrderByNgayTaiAscIdAsc(hoSo.getId()).stream()
                 .map(ThongTinTep::tao).toList();
-        return HoSoChiTiet.tao(hoSo, tepDinhKem, lichSuHoSoRepository.layTheoHoSo(hoSo.getId()));
+        return HoSoChiTiet.tao(hoSo, thuTucRepository.layBieuMau(hoSo.getThuTuc().getId(), hoSo.getPhienBanBieuMau()), tepDinhKem, lichSuHoSoRepository.layTheoHoSo(hoSo.getId()));
     }
 
     private String layThongBao(String code, Object... args) { return messages.getMessage(code, args, VI); }
