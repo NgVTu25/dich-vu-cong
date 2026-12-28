@@ -18,6 +18,8 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.namedparam.SqlParameterSource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.tthc.officer.domain.DongNhatKy;
+import vn.tthc.officer.domain.ThaoTac;
 import vn.tthc.officer.domain.TrangThaiNguoiDung;
 import vn.tthc.officer.security.CurrentUser;
 import vn.tthc.officer.web.ApiException;
@@ -39,9 +41,13 @@ public class TaiKhoanCongDanService {
     private final NamedParameterJdbcTemplate jdbc;
     private final KiemTraThongTinCoBan kiemTraThongTinCoBan;
 
-    public TaiKhoanCongDanService(NamedParameterJdbcTemplate jdbc, KiemTraThongTinCoBan kiemTraThongTinCoBan) {
+    private final NhatKyThaoTacService nhatKy;
+
+    public TaiKhoanCongDanService(NamedParameterJdbcTemplate jdbc, KiemTraThongTinCoBan kiemTraThongTinCoBan,
+                                   NhatKyThaoTacService nhatKy) {
         this.jdbc = jdbc;
         this.kiemTraThongTinCoBan = kiemTraThongTinCoBan;
+        this.nhatKy = nhatKy;
     }
 
     @Transactional(readOnly = true, timeout = 5)
@@ -138,6 +144,8 @@ public class TaiKhoanCongDanService {
         if (soDongCapNhat == 0) {
             throw ApiException.tao(HttpStatus.CONFLICT, "MSG-E019");
         }
+        nhatKy.ghiNgay(List.of(DongNhatKy.veTaiKhoan(
+                pheDuyet ? ThaoTac.ACCOUNT_APPROVE : ThaoTac.ACCOUNT_REJECT, nguoiDuyet, id, null)));
         log.info("account.reviewed id={} decision={} by={}", id, quyetDinh, nguoiDuyet);
         return layChiTiet(id);
     }
@@ -159,6 +167,7 @@ public class TaiKhoanCongDanService {
         Timestamp thoiDiem = Timestamp.from(Instant.now());
         List<String> cccdBiTuChoi = new ArrayList<>();
         List<SqlParameterSource> danhSachCapNhat = new ArrayList<>();
+        List<DongNhatKy> danhSachNhatKy = new ArrayList<>();
         for (Map<String, Object> dong : danhSachChoDuyet) {
             String soCccd = (String) dong.get("so_cccd");
             var ketQua = kiemTraThongTinCoBan.kiemTraTaiKhoan(
@@ -169,6 +178,7 @@ public class TaiKhoanCongDanService {
             }
             UUID maTaiKhoan = (UUID) dong.get("id");
             cccdBiTuChoi.add(soCccd != null ? soCccd : maTaiKhoan.toString());
+            danhSachNhatKy.add(DongNhatKy.veTaiKhoan(ThaoTac.ACCOUNT_AUTO_REJECT, maCanBo, maTaiKhoan, null));
             danhSachCapNhat.add(new MapSqlParameterSource(Map.of("maCanBo", maCanBo, "thoiDiem", thoiDiem, "id", maTaiKhoan, "lyDo",
                     "Tự động từ chối do không khớp thông tin cơ bản: " + String.join(", ", ketQua.truongLech()))));
         }
@@ -178,6 +188,8 @@ public class TaiKhoanCongDanService {
                        NGAY_SUA = :thoiDiem, NGUOI_SUA = :maCanBo
                  WHERE ID = :id""",
                 danhSachCapNhat.toArray(SqlParameterSource[]::new));
+
+        nhatKy.ghiNgay(danhSachNhatKy);
 
         log.info("account.auto_reject checked={} rejected={} by={}",
                 danhSachChoDuyet.size(), cccdBiTuChoi.size(), maCanBo);
