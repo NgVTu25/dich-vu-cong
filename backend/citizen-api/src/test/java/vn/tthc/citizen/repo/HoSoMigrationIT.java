@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.UUID;
+import javax.sql.DataSource;
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -22,6 +24,9 @@ class HoSoMigrationIT {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private DataSource dataSource;
 
     private void themHoSo(String trangThai) {
         jdbc.update("""
@@ -59,5 +64,34 @@ class HoSoMigrationIT {
     @Test
     void hoSo_tuChoiTrangThaiCu() {
         assertThatThrownBy(() -> themHoSo("SUPPLEMENT_REQUIRED")).isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    /** Chạy riêng trong một schema: dừng ở V11, tạo hồ sơ của phiên bản cũ rồi mới chạy tới V14. */
+    @Test
+    void UT_188_V14_backfillsVersionsOfExistingApplications() {
+        flyway("11").migrate();
+        for (int phienBan = 1; phienBan <= 3; phienBan++) {
+            jdbc.update("""
+                    INSERT INTO ut188.HO_SO (ID, ID_THU_TUC, ID_NGUOI_NOP, TRANG_THAI, PHIEN_BAN_BIEU_MAU, NGUOI_TAO, NGUOI_SUA)
+                    SELECT gen_random_uuid(), t.ID, n.ID, 'DRAFT', ?, n.ID, n.ID
+                      FROM ut188.THU_TUC t, ut188.NGUOI_DUNG n
+                     WHERE t.MA_THU_TUC = 'TAM_TRU' AND n.SO_CCCD = '001090000001'""", phienBan);
+        }
+        flyway("14").migrate();
+
+        int dangApDung = jdbc.queryForObject("SELECT PHIEN_BAN FROM ut188.THU_TUC WHERE MA_THU_TUC = 'TAM_TRU'", Integer.class);
+        assertThat(jdbc.queryForList("""
+                SELECT b.PHIEN_BAN || ' ' || b.TRANG_THAI FROM ut188.BIEU_MAU_THU_TUC b
+                  JOIN ut188.THU_TUC t ON t.ID = b.ID_THU_TUC
+                 WHERE t.MA_THU_TUC = 'TAM_TRU' AND b.PHIEN_BAN <= 3 ORDER BY b.PHIEN_BAN""", String.class))
+                .containsExactly(java.util.stream.IntStream.rangeClosed(1, 3)
+                        .mapToObj(v -> v + (v == dangApDung ? " ACTIVE" : " ARCHIVED")).toArray(String[]::new));
+        assertThatThrownBy(() -> jdbc.update("""
+                UPDATE ut188.HO_SO SET PHIEN_BAN_BIEU_MAU = 99""")).isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    private Flyway flyway(String target) {
+        return Flyway.configure().dataSource(dataSource).schemas("ut188").defaultSchema("ut188")
+                .locations("filesystem:../../database/migrations").target(target).load();
     }
 }

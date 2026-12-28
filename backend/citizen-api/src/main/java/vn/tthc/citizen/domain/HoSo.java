@@ -69,12 +69,12 @@ public class HoSo {
     protected HoSo() {
     }
 
-    public static HoSo taoNhap(ThuTuc thuTuc, UUID idNguoiNop, String duLieuToKhai, Instant thoiDiem) {
+    public static HoSo taoNhap(ThuTuc thuTuc, int phienBanBieuMau, UUID idNguoiNop, String duLieuToKhai, Instant thoiDiem) {
         HoSo hoSo = new HoSo();
         hoSo.thuTuc = thuTuc;
         hoSo.idNguoiNop = idNguoiNop;
         hoSo.duLieuToKhai = duLieuToKhai;
-        hoSo.phienBanBieuMau = thuTuc.getPhienBan();
+        hoSo.phienBanBieuMau = phienBanBieuMau;
         hoSo.ngayTao = thoiDiem;
         hoSo.nguoiTao = idNguoiNop;
         hoSo.capNhatNgaySua(idNguoiNop, thoiDiem);

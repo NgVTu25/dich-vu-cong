@@ -96,7 +96,7 @@ class NhatKyApiTest {
         jdbc.update("""
                 INSERT INTO HO_SO (ID, MA_HO_SO, ID_THU_TUC, ID_NGUOI_NOP, TRANG_THAI, DU_LIEU_TO_KHAI,
                                    PHIEN_BAN_BIEU_MAU, NGAY_NOP, HAN_GIAI_QUYET, NGUOI_TAO, NGUOI_SUA)
-                SELECT ?, 'HS-NKY-1', t.ID, ?, 'SUBMITTED', '{}'::jsonb, 1, now(), now()::date + 3, ?, ?
+                SELECT ?, 'HS-NKY-1', t.ID, ?, 'SUBMITTED', '{}'::jsonb, t.PHIEN_BAN, now(), now()::date + 3, ?, ?
                   FROM THU_TUC t WHERE t.MA_THU_TUC = 'TAM_TRU'""", hoSo, congDan, congDan, congDan);
         Instant goc = Instant.now().minusSeconds(60);
         int i = 0;

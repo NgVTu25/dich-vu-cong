@@ -53,7 +53,7 @@ public class HoSoController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public HoSoChiTiet taoNhap(@RequestBody YeuCauTaoHoSo yeuCau) {
-        return hoSoService.taoNhap(yeuCau.maThuTuc(), yeuCau.duLieuToKhai());
+        return hoSoService.taoNhap(yeuCau.maThuTuc(), yeuCau.duLieuToKhai(), yeuCau.phienBanBieuMau());
     }
 
     @PutMapping("/{id}")
