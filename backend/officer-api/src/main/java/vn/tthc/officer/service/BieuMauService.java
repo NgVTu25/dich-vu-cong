@@ -16,6 +16,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import vn.tthc.officer.domain.DongNhatKy;
+import vn.tthc.officer.domain.ThaoTac;
 import vn.tthc.officer.security.CurrentUser;
 import vn.tthc.officer.web.ApiException;
 import vn.tthc.officer.web.BieuMauDtos.PhienBanChiTiet;
@@ -31,8 +33,11 @@ public class BieuMauService {
     private final NamedParameterJdbcTemplate jdbc;
     private final KiemTraBieuMau kiemTraBieuMau;
     private final ObjectMapper mapper;
+    private final NhatKyThaoTacService nhatKy;
 
-    public BieuMauService(NamedParameterJdbcTemplate jdbc, KiemTraBieuMau kiemTraBieuMau, ObjectMapper mapper) {
+    public BieuMauService(NamedParameterJdbcTemplate jdbc, KiemTraBieuMau kiemTraBieuMau, ObjectMapper mapper,
+                          NhatKyThaoTacService nhatKy) {
+        this.nhatKy = nhatKy;
         this.jdbc = jdbc;
         this.kiemTraBieuMau = kiemTraBieuMau;
         this.mapper = mapper;
@@ -86,13 +91,17 @@ public class BieuMauService {
                     String.join("; ", lyDo.subList(0, Math.min(lyDo.size(), SO_LY_DO_TOI_DA))));
         }
         UUID idThuTuc = (UUID) khoaThuTuc(maThuTuc).get("id");
+        UUID idPhienBan = UUID.randomUUID();
         Integer phienBan = jdbc.queryForObject("""
                 INSERT INTO BIEU_MAU_THU_TUC (ID, ID_THU_TUC, PHIEN_BAN, TRANG_THAI, BIEU_MAU_JSON, NGUOI_TAO, NGUOI_SUA)
-                SELECT :id, :idThuTuc, max(PHIEN_BAN) + 1, 'DRAFT', :bieuMau::jsonb, :maNguoiDung, :maNguoiDung
+                SELECT :id, :idThuTuc,
+                       GREATEST(max(PHIEN_BAN), (SELECT PHIEN_BAN_DA_XOA FROM THU_TUC WHERE ID = :idThuTuc)) + 1,
+                       'DRAFT', :bieuMau::jsonb, :maNguoiDung, :maNguoiDung
                   FROM BIEU_MAU_THU_TUC
                  WHERE ID_THU_TUC = :idThuTuc
-                RETURNING PHIEN_BAN""", Map.of("id", UUID.randomUUID(), "idThuTuc", idThuTuc,
+                RETURNING PHIEN_BAN""", Map.of("id", idPhienBan, "idThuTuc", idThuTuc,
                 "bieuMau", bieuMau.toString(), "maNguoiDung", maNguoiDung), Integer.class);
+        ghiNhatKy(ThaoTac.FORM_SAVE, maNguoiDung, idPhienBan, maThuTuc, phienBan);
         log.info("form.saved maThuTuc={} phienBan={} by={}", maThuTuc, phienBan, maNguoiDung);
         return phienBan;
     }
@@ -104,7 +113,7 @@ public class BieuMauService {
         UUID maNguoiDung = CurrentUser.layMaNguoiDung();
         Map<String, Object> thamSo = Map.of("idThuTuc", thuTuc.get("id"), "phienBan", so, "maNguoiDung", maNguoiDung);
         List<Map<String, Object>> dong = jdbc.queryForList("""
-                SELECT TRANG_THAI, BIEU_MAU_JSON::text AS BIEU_MAU
+                SELECT ID, TRANG_THAI, BIEU_MAU_JSON::text AS BIEU_MAU
                   FROM BIEU_MAU_THU_TUC
                  WHERE ID_THU_TUC = :idThuTuc AND PHIEN_BAN = :phienBan""", thamSo);
         if (dong.isEmpty()) throw khongThay("phiên bản biểu mẫu");
@@ -123,7 +132,31 @@ public class BieuMauService {
                    SET BIEU_MAU_JSON = b.BIEU_MAU_JSON, PHIEN_BAN = b.PHIEN_BAN, NGAY_SUA = now(), NGUOI_SUA = :maNguoiDung
                   FROM BIEU_MAU_THU_TUC b
                  WHERE t.ID = :idThuTuc AND b.ID_THU_TUC = t.ID AND b.PHIEN_BAN = :phienBan""", thamSo);
+        ghiNhatKy(ThaoTac.FORM_ACTIVATE, maNguoiDung, (UUID) dong.get(0).get("id"), maThuTuc, so);
         log.info("form.activated maThuTuc={} tu={} den={} by={}", maThuTuc, thuTuc.get("phien_ban"), so, maNguoiDung);
+    }
+
+    /** Chỉ xóa bản nháp: bản đang áp dụng và lưu trữ còn được hồ sơ đọc theo. */
+    @Transactional(timeout = 5)
+    public void xoaBanNhap(String maThuTuc, String phienBan) {
+        int so = docPhienBan(phienBan);
+        Map<String, Object> thamSo = Map.of("idThuTuc", khoaThuTuc(maThuTuc).get("id"), "phienBan", so);
+        List<Map<String, Object>> dong = jdbc.queryForList("""
+                SELECT ID, TRANG_THAI
+                  FROM BIEU_MAU_THU_TUC
+                 WHERE ID_THU_TUC = :idThuTuc AND PHIEN_BAN = :phienBan""", thamSo);
+        if (dong.isEmpty()) throw khongThay("phiên bản biểu mẫu");
+        if (!"DRAFT".equals(dong.get(0).get("trang_thai"))) throw ApiException.tao(HttpStatus.CONFLICT, "MSG-E032");
+        UUID maNguoiDung = CurrentUser.layMaNguoiDung();
+        jdbc.update("DELETE FROM BIEU_MAU_THU_TUC WHERE ID_THU_TUC = :idThuTuc AND PHIEN_BAN = :phienBan", thamSo);
+        // Số đã xóa không được cấp lại: người đang mở danh sách cũ sẽ không kích hoạt hay xóa nhầm bản khác.
+        jdbc.update("UPDATE THU_TUC SET PHIEN_BAN_DA_XOA = GREATEST(PHIEN_BAN_DA_XOA, :phienBan) WHERE ID = :idThuTuc", thamSo);
+        ghiNhatKy(ThaoTac.FORM_DELETE, maNguoiDung, (UUID) dong.get(0).get("id"), maThuTuc, so);
+        log.info("form.deleted maThuTuc={} phienBan={} by={}", maThuTuc, so, maNguoiDung);
+    }
+
+    private void ghiNhatKy(ThaoTac thaoTac, UUID maNguoiDung, UUID idPhienBan, String maThuTuc, int phienBan) {
+        nhatKy.ghiNgay(List.of(DongNhatKy.veBieuMau(thaoTac, maNguoiDung, idPhienBan, maThuTuc + " v" + phienBan)));
     }
 
     /** Khóa dòng THU_TUC trước mọi câu ghi, để các thao tác trên cùng thủ tục chạy lần lượt. */

@@ -3,6 +3,7 @@ package vn.tthc.officer.web;
 
 import java.util.List;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -42,5 +43,11 @@ public class BieuMauController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void kichHoat(@PathVariable String maThuTuc, @PathVariable String phienBan) {
         bieuMauService.kichHoat(maThuTuc, phienBan);
+    }
+
+    @DeleteMapping("/{maThuTuc}/phien-ban/{phienBan}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void xoaBanNhap(@PathVariable String maThuTuc, @PathVariable String phienBan) {
+        bieuMauService.xoaBanNhap(maThuTuc, phienBan);
     }
 }

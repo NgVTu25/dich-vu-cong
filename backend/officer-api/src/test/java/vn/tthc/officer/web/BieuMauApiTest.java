@@ -67,6 +67,7 @@ class BieuMauApiTest {
     /** Các lớp test dùng chung CSDL nên trả thủ tục và phiên bản về như cũ. */
     @AfterEach
     void traLai() {
+        jdbc.update("DELETE FROM NHAT_KY_THAO_TAC WHERE LOAI_DOI_TUONG = 'FORM'");
         List<Object> id = phienBanGoc.stream().map(d -> d.get("id")).toList();
         jdbc.update("DELETE FROM BIEU_MAU_THU_TUC WHERE ID NOT IN ("
                 + String.join(",", id.stream().map(i -> "'" + i + "'").toList()) + ")");
@@ -77,7 +78,7 @@ class BieuMauApiTest {
         }
         for (var t : thuTucGoc) {
             jdbc.update("UPDATE THU_TUC SET PHIEN_BAN = ?, BIEU_MAU_JSON = ?::jsonb, ANH_XA_DIEN_SAN = ?::jsonb, "
-                            + "NGAY_SUA = ?, NGUOI_SUA = ? WHERE ID = ?",
+                            + "NGAY_SUA = ?, NGUOI_SUA = ?, PHIEN_BAN_DA_XOA = NULL WHERE ID = ?",
                     t.get("phien_ban"), t.get("json"), t.get("anh_xa"), t.get("ngay_sua"), t.get("nguoi_sua"), t.get("id"));
         }
     }
@@ -98,6 +99,58 @@ class BieuMauApiTest {
     private ResultActions kichHoat(String maThuTuc, Object phienBan) throws Exception {
         return mvc.perform(post("/api/thu-tuc/{ma}/phien-ban/{pb}/kich-hoat", maThuTuc, phienBan)
                 .header("Authorization", bearer("admin")));
+    }
+
+    private ResultActions xoa(String ten, Object phienBan) throws Exception {
+        return mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .delete("/api/thu-tuc/{ma}/phien-ban/{pb}", "TAM_TRU", phienBan).header("Authorization", bearer(ten)));
+    }
+
+    private List<String> nhatKyCua(int phienBan) {
+        return jdbc.queryForList("SELECT THAO_TAC FROM NHAT_KY_THAO_TAC WHERE LOAI_DOI_TUONG = 'FORM' AND CHI_TIET = ? "
+                + "ORDER BY THOI_DIEM", String.class, "TAM_TRU v" + phienBan);
+    }
+
+    @Test
+    void UT_265_luuVaKichHoat_ghiNhatKy() throws Exception {
+        jdbc.update("DELETE FROM NHAT_KY_THAO_TAC");
+        int moi = luuNhap("TAM_TRU", bieuMau("TAM_TRU"));
+        kichHoat("TAM_TRU", moi).andExpect(status().isNoContent());
+        kichHoat("TAM_TRU", moi).andExpect(status().isNoContent()); // đã ACTIVE: không ghi thêm
+        org.assertj.core.api.Assertions.assertThat(nhatKyCua(moi)).containsExactly("FORM_SAVE", "FORM_ACTIVATE");
+    }
+
+    @Test
+    void UT_266_xoaBanNhap_204VaGhiNhatKy() throws Exception {
+        jdbc.update("DELETE FROM NHAT_KY_THAO_TAC");
+        int moi = luuNhap("TAM_TRU", bieuMau("TAM_TRU"));
+        xoa("admin", moi).andExpect(status().isNoContent());
+        xem("/api/thu-tuc/TAM_TRU/phien-ban/" + moi).andExpect(status().isNotFound());
+        xoa("admin", moi).andExpect(status().isNotFound());
+        org.assertj.core.api.Assertions.assertThat(nhatKyCua(moi)).containsExactly("FORM_SAVE", "FORM_DELETE");
+    }
+
+    @Test
+    void UT_267_xoaBanDangApDungHoacLuuTru_409() throws Exception {
+        int cu = phienBan("TAM_TRU");
+        xoa("admin", cu).andExpect(status().isConflict());
+        kichHoat("TAM_TRU", luuNhap("TAM_TRU", bieuMau("TAM_TRU"))).andExpect(status().isNoContent());
+        xoa("admin", cu).andExpect(status().isConflict());
+        org.assertj.core.api.Assertions.assertThat(trangThai("TAM_TRU", cu)).isEqualTo("ARCHIVED");
+    }
+
+    @Test
+    void UT_268_xoa_canBoKhongDuocPhep403() throws Exception {
+        int moi = luuNhap("TAM_TRU", bieuMau("TAM_TRU"));
+        xoa("canbo1", moi).andExpect(status().isForbidden());
+        org.assertj.core.api.Assertions.assertThat(trangThai("TAM_TRU", moi)).isEqualTo("DRAFT");
+    }
+
+    @Test
+    void UT_269_xoaNhapMoiNhat_khongCapLaiSo() throws Exception {
+        int moi = luuNhap("TAM_TRU", bieuMau("TAM_TRU"));
+        xoa("admin", moi).andExpect(status().isNoContent());
+        org.assertj.core.api.Assertions.assertThat(luuNhap("TAM_TRU", bieuMau("TAM_TRU"))).isEqualTo(moi + 1);
     }
 
     private String bieuMau(String maThuTuc) {
