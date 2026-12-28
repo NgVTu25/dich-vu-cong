@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.slf4j.Logger;
@@ -16,10 +17,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.tthc.citizen.domain.DongNhatKy;
 import vn.tthc.citizen.domain.NguoiDung;
+import vn.tthc.citizen.domain.ThaoTac;
 import vn.tthc.citizen.domain.TrangThaiNguoiDung;
 import vn.tthc.citizen.domain.VaiTro;
 import vn.tthc.citizen.repo.NguoiDungRepository;
+import vn.tthc.citizen.service.NhatKyThaoTacService;
 import vn.tthc.citizen.web.ApiException;
 import vn.tthc.citizen.web.XacThucDtos.YeuCauDangKy;
 
@@ -43,14 +47,17 @@ public class XacThucService {
     private final JwtService jwtService;
     private final TokenLamMoiService tokenLamMoiService;
     private final MessageSource messages;
+    private final NhatKyThaoTacService nhatKy;
 
     public XacThucService(NguoiDungRepository nguoiDungRepository, PasswordEncoder passwordEncoder, JwtService jwtService, TokenLamMoiService tokenLamMoiService,
-                          MessageSource messages) {
+                          MessageSource messages,
+                          NhatKyThaoTacService nhatKy) {
         this.nguoiDungRepository = nguoiDungRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.tokenLamMoiService = tokenLamMoiService;
         this.messages = messages;
+        this.nhatKy = nhatKy;
     }
 
     @Transactional
@@ -61,21 +68,32 @@ public class XacThucService {
         if (!loiTruong.isEmpty()) throw ApiException.duLieuKhongHopLe(loiTruong);
 
         NguoiDung nguoiDung = nguoiDungRepository.findByTenDangNhap(tenDangNhap.trim().toLowerCase(Locale.ROOT))
-                .filter(u -> passwordEncoder.matches(matKhau, u.getMatKhauBam()))
-                .orElseThrow(() -> ApiException.chuaXacThuc("Sai tên đăng nhập hoặc mật khẩu"));
+                .orElse(null);
+        if (nguoiDung == null || !passwordEncoder.matches(matKhau, nguoiDung.getMatKhauBam())) {
+            // F-CM-007 bước 1.1: không đưa tên đăng nhập vào nhật ký.
+            ghiDangNhap(ThaoTac.LOGIN_FAILED, nguoiDung == null ? null : nguoiDung.getMaNguoiDung(), null);
+            throw ApiException.chuaXacThuc("Sai tên đăng nhập hoặc mật khẩu");
+        }
         if (!vaiTroChoPhep.contains(nguoiDung.getVaiTro())) {
+            ghiDangNhap(ThaoTac.LOGIN_BLOCKED, nguoiDung.getMaNguoiDung(), "WRONG_ROLE");
             throw ApiException.khongCoQuyen("Tài khoản không có quyền truy cập phân hệ này");
         }
         if (nguoiDung.getTrangThai() == TrangThaiNguoiDung.PENDING) {
             log.info("login.blocked userId={} status=PENDING", nguoiDung.getMaNguoiDung());
+            ghiDangNhap(ThaoTac.LOGIN_BLOCKED, nguoiDung.getMaNguoiDung(), "PENDING");
             throw ApiException.tao(HttpStatus.FORBIDDEN, "MSG-E017");
         }
         if (nguoiDung.getTrangThai() == TrangThaiNguoiDung.REJECTED) {
             log.info("login.blocked userId={} status=REJECTED", nguoiDung.getMaNguoiDung());
+            ghiDangNhap(ThaoTac.LOGIN_BLOCKED, nguoiDung.getMaNguoiDung(), "REJECTED");
             throw ApiException.tao(HttpStatus.FORBIDDEN, "MSG-E018", nguoiDung.getGhiChuDuyet());
         }
         return new PhienDangNhap(jwtService.phatHanh(nguoiDung), tokenLamMoiService.phatHanh(nguoiDung.getMaNguoiDung()),
                 ThongTinNguoiDung.tuNguoiDung(nguoiDung));
+    }
+
+    private void ghiDangNhap(ThaoTac thaoTac, UUID idTaiKhoan, String chiTiet) {
+        nhatKy.ghiSau(DongNhatKy.veTaiKhoan(thaoTac, null, idTaiKhoan, chiTiet));
     }
 
     // noRollbackFor: phiên bị thu hồi vì dùng lại token cũ phải được lưu dù trả 401.
