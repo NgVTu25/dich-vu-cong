@@ -14,6 +14,8 @@ import org.springframework.dao.QueryTimeoutException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.jdbc.CannotGetJdbcConnectionException;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.transaction.TransactionTimedOutException;
 import org.springframework.web.ErrorResponse;
 import org.springframework.validation.BindException;
@@ -62,9 +64,10 @@ public class ApiExceptionHandler {
     }
 
     // Timeout là lỗi tạm thời nên trả 503; TransactionTimedOutException không phải DataAccessException.
-    @ExceptionHandler({QueryTimeoutException.class, TransactionTimedOutException.class})
-    ResponseEntity<Map<String, Object>> xuLyTimeoutCsdl(Exception ex) {
-        log.error("Timeout CSDL", ex);
+    @ExceptionHandler({QueryTimeoutException.class, TransactionTimedOutException.class,
+            CannotCreateTransactionException.class, CannotGetJdbcConnectionException.class})
+    ResponseEntity<Map<String, Object>> xuLyCsdlBan(Exception ex) {
+        log.error("CSDL quá thời gian chờ hoặc hết kết nối", ex);
         return taoPhanHoiTheoMa(HttpStatus.SERVICE_UNAVAILABLE, "MSG-E999");
     }
 

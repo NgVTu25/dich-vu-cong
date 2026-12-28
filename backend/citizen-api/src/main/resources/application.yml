@@ -13,6 +13,7 @@ spring:
     hikari:
       pool-name: citizen-pool
       maximum-pool-size: ${DB_POOL_SIZE:10}
+      connection-timeout: 3000 # hết kết nối thì báo bận sau 3 giây, không bắt người dùng chờ 30 giây
   # Lớn hơn giới hạn 10 MB một chút để API tự kiểm tra và trả đúng thông báo.
   servlet:
     multipart:
@@ -53,3 +54,5 @@ tthc:
     access-key: ${S3_ACCESS_KEY:tthc-access}
     secret-key: ${S3_SECRET_KEY:tthc-secret-local-only}
     bucket: ${S3_BUCKET:tthc-documents}
+    # Mỗi tệp nằm trọn trong bộ nhớ; hết bộ nhớ thì mọi lần tải tệp sau đó đều lỗi tới khi khởi động lại.
+    max-concurrent-files: ${MAX_CONCURRENT_FILES:20}

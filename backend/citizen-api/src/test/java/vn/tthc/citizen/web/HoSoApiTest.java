@@ -1,4 +1,4 @@
-/* API hồ sơ của người dân trên PostgreSQL thật (UT-025..UT-051, UT-053..UT-058, UT-172..UT-176); kho lưu trữ được giả lập. */
+/* API hồ sơ của người dân trên PostgreSQL thật (UT-025..UT-051, UT-053..UT-058, UT-172..UT-176, UT-178, UT-179, UT-230, UT-232, UT-233); kho lưu trữ được giả lập. */
 package vn.tthc.citizen.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -13,6 +13,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -25,9 +26,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.zaxxer.hikari.HikariDataSource;
+import java.time.Clock;
 import java.time.DayOfWeek;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.List;
@@ -37,6 +42,7 @@ import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -50,6 +56,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -57,8 +64,12 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import vn.tthc.citizen.config.TthcProperties;
+import vn.tthc.citizen.repo.HoSoRepository;
 import vn.tthc.citizen.repo.NguoiDungRepository;
+import vn.tthc.citizen.repo.TepHoSoRepository;
 import vn.tthc.citizen.security.JwtService;
+import vn.tthc.citizen.service.DonTepMoCoiJob;
 import vn.tthc.citizen.service.LuuTruS3Exception;
 import vn.tthc.citizen.service.LuuTruS3Service;
 import vn.tthc.citizen.test.PostgresTestcontainer;
@@ -77,8 +88,13 @@ class HoSoApiTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
+    @Autowired HikariDataSource dataSource;
     @Autowired JwtService jwtService;
     @Autowired NguoiDungRepository users;
+    @Autowired TepHoSoRepository tepHoSoRepository;
+    @Autowired HoSoRepository hoSoRepository;
+    @Autowired GioiHanTepInterceptor gioiHanTep;
+    @Autowired TthcProperties props;
     @MockitoBean LuuTruS3Service luuTru;
 
     String congDan1;
@@ -369,6 +385,65 @@ class HoSoApiTest {
     }
 
     @Test
+    void UT_178_upload_holdsNoDatabaseConnectionWhileStoring() throws Exception {
+        String id = taoNhap(congDan1, "TAM_TRU");
+        AtomicInteger soKetNoi = new AtomicInteger(-1);
+        doAnswer(goi -> {
+            soKetNoi.set(dataSource.getHikariPoolMXBean().getActiveConnections());
+            return null;
+        }).when(luuTru).ghi(any(), any(), any());
+        themTep(id, "CT01");
+        assertThat(soKetNoi).hasValue(0);
+    }
+
+    @Test
+    void UT_230_fileLimit_returns503WhenFullAndReleasesSlots() throws Exception {
+        String id = taoNhap(congDan1, "TAM_TRU");
+        var yeuCauKhac = new MockHttpServletRequest("GET", "/");
+        int soLuotDaChiem = props.storage().maxConcurrentFiles() - 1;
+        for (int i = 0; i < soLuotDaChiem; i++) gioiHanTep.preHandle(yeuCauKhac, null, null);
+        try {
+            // Chỉ còn 1 lượt: lần tải lỗi và lần tải thành công đều phải trả lại lượt.
+            taiLen(congDan1, id, "KHONG_CO", "a.pdf", PDF).andExpect(status().isBadRequest());
+            String idTep = themTep(id, "CT01");
+            gioiHanTep.preHandle(yeuCauKhac, null, null);
+            soLuotDaChiem++;
+            taiLen(congDan1, id, "CT01", "a.pdf", PDF).andExpect(status().isServiceUnavailable())
+                    .andExpect(jsonPath("$.code").value("MSG-E999"));
+            assertThat(demTep(id)).isEqualTo(1);
+            xoaTep(congDan1, id, idTep).andExpect(status().isNoContent());
+        } finally {
+            for (int i = 0; i < soLuotDaChiem; i++) gioiHanTep.afterCompletion(yeuCauKhac, null, null, null);
+        }
+        themTep(id, "CT01");
+    }
+
+    DonTepMoCoiJob taoJobDonTep(Instant hienTai) {
+        return new DonTepMoCoiJob(luuTru, tepHoSoRepository, hoSoRepository, Clock.fixed(hienTai, ZoneOffset.UTC));
+    }
+
+    @Test
+    void UT_232_cleanup_deletesOnlyOrphansOfKnownApplications() throws Exception {
+        String id = taoNhap(congDan1, "TAM_TRU");
+        String khoaDangDung = "applications/" + id + "/" + themTep(id, "CT01") + ".pdf";
+        String khoaMoCoi = "applications/" + id + "/" + UUID.randomUUID() + ".pdf";
+        String khoaMoiTruongKhac = "applications/" + UUID.randomUUID() + "/" + UUID.randomUUID() + ".pdf";
+        when(luuTru.layKhoaGhiTruoc(Instant.parse("2026-12-28T08:00:00Z")))
+                .thenReturn(List.of(khoaDangDung, khoaMoCoi, khoaMoiTruongKhac));
+        taoJobDonTep(Instant.parse("2026-12-28T10:00:00Z")).chay();
+        verify(luuTru).xoa(khoaMoCoi);
+        verify(luuTru, never()).xoa(khoaDangDung);
+        verify(luuTru, never()).xoa(khoaMoiTruongKhac);
+    }
+
+    @Test
+    void UT_233_cleanup_storageFailure_isLogged(CapturedOutput log) {
+        when(luuTru.layKhoaGhiTruoc(any())).thenThrow(new LuuTruS3Exception("S3 down", null));
+        taoJobDonTep(Instant.now()).chay();
+        assertThat(log).contains("document.orphans.failed");
+    }
+
+    @Test
     void UT_040_upload_storageFailure_returns503WithoutRow() throws Exception {
         String id = taoNhap(congDan1, "TAM_TRU");
         doThrow(new LuuTruS3Exception("S3 down", null)).when(luuTru).ghi(anyString(), any(), anyString());
@@ -416,6 +491,22 @@ class HoSoApiTest {
         xoaTep(congDan1, id, idTepDaNop).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("MSG-E011"));
         assertThat(demTep(id)).isEqualTo(1);
+    }
+
+    @Test
+    void UT_179_deleteFile_isCommittedAndHoldsNoDatabaseConnectionBeforeObjectIsRemoved() throws Exception {
+        String id = taoNhap(congDan1, "TAM_TRU");
+        String idTep = themTep(id, "CT01");
+        AtomicInteger soKetNoi = new AtomicInteger(-1);
+        AtomicInteger soTep = new AtomicInteger(-1);
+        doAnswer(goi -> {
+            soKetNoi.set(dataSource.getHikariPoolMXBean().getActiveConnections());
+            soTep.set(demTep(id));
+            return null;
+        }).when(luuTru).xoa(any());
+        xoaTep(congDan1, id, idTep).andExpect(status().isNoContent());
+        assertThat(soKetNoi).hasValue(0);
+        assertThat(soTep).hasValue(0);
     }
 
     @Test

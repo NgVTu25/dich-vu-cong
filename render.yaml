@@ -29,6 +29,8 @@ services:
         fromDatabase: { name: tthc-db, property: password }
       - key: DB_POOL_SIZE
         value: 5 # free Postgres allows 50 connections in total
+      - key: MAX_CONCURRENT_FILES
+        value: 5 # each file is held in memory and the free plan has 512 MB
       - key: JWT_SECRET
         generateValue: true
       - key: INTERNAL_API_KEY
@@ -63,6 +65,8 @@ services:
         fromDatabase: { name: tthc-db, property: password }
       - key: DB_POOL_SIZE
         value: 5 # free Postgres allows 50 connections in total
+      - key: MAX_CONCURRENT_FILES
+        value: 5 # each file is held in memory and the free plan has 512 MB
       - key: JWT_SECRET
         generateValue: true
       - key: INTERNAL_API_KEY

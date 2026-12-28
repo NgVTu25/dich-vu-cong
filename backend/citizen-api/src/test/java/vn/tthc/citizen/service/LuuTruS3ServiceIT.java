@@ -8,6 +8,7 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -63,7 +64,7 @@ class LuuTruS3ServiceIT {
 
     private static LuuTruS3Service newService(String targetEndpoint, String secretKey) {
         return new LuuTruS3Service(new TthcProperties(null, null, new TthcProperties.Storage(
-                targetEndpoint, cfg.region(), cfg.accessKey(), secretKey, cfg.bucket())));
+                targetEndpoint, cfg.region(), cfg.accessKey(), secretKey, cfg.bucket(), 1)));
     }
 
     private static void waitReady() throws Exception {
@@ -78,6 +79,16 @@ class LuuTruS3ServiceIT {
             }
         }
         throw last != null ? last : new IllegalStateException("SeaweedFS S3 chưa sẵn sàng");
+    }
+
+    @Test
+    void UT_234_listOldKeys_onlyDocumentsWrittenBeforeCutoff() {
+        storage.ghi("applications/a/b.pdf", new byte[] {1}, "application/pdf");
+        storage.ghi("khac/c.pdf", new byte[] {1}, "application/pdf");
+
+        assertThat(storage.layKhoaGhiTruoc(Instant.now().plusSeconds(3600)))
+                .contains("applications/a/b.pdf").doesNotContain("khac/c.pdf");
+        assertThat(storage.layKhoaGhiTruoc(Instant.now().minusSeconds(3600))).isEmpty();
     }
 
     @Test

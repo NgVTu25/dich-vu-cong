@@ -22,6 +22,9 @@ public interface TepHoSoRepository extends JpaRepository<TepHoSo, UUID> {
 
     List<TepHoSo> findByIdHoSoOrderByNgayTaiAscIdAsc(UUID idHoSo);
 
+    @Query("select t.khoaLuuTru from TepHoSo t")
+    Set<String> layMoiKhoaLuuTru();
+
     @Query("select distinct t.maGiayTo from TepHoSo t where t.idHoSo = :idHoSo")
     Set<String> layMaGiayToDaDinhKem(@Param("idHoSo") UUID idHoSo);
 }
