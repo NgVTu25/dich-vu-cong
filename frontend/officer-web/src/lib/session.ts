@@ -26,7 +26,7 @@ export async function luuPhien(res: Response): Promise<Phien | null> {
   const phien: Phien | null = await res.json().catch(() => null);
   const saiHan = (han: string | null) => Number.isNaN(Date.parse(han ?? ""));
   if (!phien?.token || !phien.nguoiDung || saiHan(phien.hetHanLuc) || (phien.tokenLamMoi && saiHan(phien.tokenLamMoiHetHanLuc))) {
-    console.error(`session.invalid_response status=${res.status}`);
+    console.error(`session.invalid_response status=${res.status} traceId=${res.headers.get("X-Trace-Id")}`);
     return null;
   }
   const kho = await cookies();
@@ -45,7 +45,7 @@ export async function xoaPhien() {
 export async function lamMoiPhien(tokenLamMoi: string): Promise<string | undefined | Response> {
   const res = await goiVoiTokenLamMoi("/api/xac-thuc/lam-moi", tokenLamMoi);
   if (res.status === 401) return xoaPhien().then(() => undefined);
-  return (res.ok && (await luuPhien(res))?.token) || busy(502);
+  return (res.ok && (await luuPhien(res))?.token) || busy(502, res.headers.get("X-Trace-Id"));
 }
 
 /** Trả response 403 khi Origin không khớp địa chỉ web, null khi hợp lệ. */

@@ -321,4 +321,55 @@ class DangKyApiTest {
         assertThat(jdbc.queryForObject("SELECT ID_NGUOI_DUYET IS NULL AND NGAY_DUYET IS NULL AND GHI_CHU_DUYET IS NULL "
                 + "FROM NGUOI_DUNG WHERE ID = ?", Boolean.class, u.getMaNguoiDung())).isTrue();
     }
+
+    private NguoiDung registerThenReject(Map<String, Object> body) throws Exception {
+        register(body).andExpect(status().isCreated());
+        jdbc.update("UPDATE NGUOI_DUNG SET TRANG_THAI = 'REJECTED', GHI_CHU_DUYET = 'Sai số điện thoại', NGAY_DUYET = now(), "
+                + "NGAY_TAO = now() - INTERVAL '3 days' WHERE SO_CCCD = ?", body.get("soCccd"));
+        return users.findByTenDangNhap((String) body.get("soCccd")).orElseThrow();
+    }
+
+    @Test
+    void rejectedAccount_canRegisterAgain_andWaitsForNewReview() throws Exception {
+        Map<String, Object> body = d0();
+        NguoiDung rejected = registerThenReject(body);
+        body.put("hoTen", "Trần Thị Chủ Thật");
+        body.put("matKhau", "Matkhau2");
+        body.put("email", "that-" + body.get("email"));
+        register(body).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(rejected.getMaNguoiDung().toString()))
+                .andExpect(jsonPath("$.hoTen").value("Trần Thị Chủ Thật"));
+
+        NguoiDung u = users.findById(rejected.getMaNguoiDung()).orElseThrow();
+        assertThat(u.getTrangThai()).isEqualTo(TrangThaiNguoiDung.PENDING);
+        assertThat(u.getGhiChuDuyet()).isNull();
+        assertThat(u.getNgayDuyet()).isNull();
+        assertThat(u.getEmail()).isEqualTo(body.get("email"));
+        assertThat(u.getNgayTao()).isAfter(rejected.getNgayTao());
+        assertThat(passwordEncoder.matches("Matkhau2", u.getMatKhauBam())).isTrue();
+        register(body).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("MSG-E005"));
+    }
+
+    @Test
+    void rejectedAccount_doesNotKeepEmailOfSomeoneElse() throws Exception {
+        Map<String, Object> body = d0();
+        NguoiDung rejected = registerThenReject(body);
+        register(d0("email", body.get("email"))).andExpect(status().isCreated());
+        NguoiDung u = users.findById(rejected.getMaNguoiDung()).orElseThrow();
+        assertThat(u.getEmail()).isNull();
+        assertThat(u.getTrangThai()).isEqualTo(TrangThaiNguoiDung.REJECTED);
+    }
+
+    @Test
+    void rejectedAccount_registerAgainWithEmailInUse_returns409AndChangesNothing() throws Exception {
+        Map<String, Object> other = d0();
+        register(other).andExpect(status().isCreated());
+        Map<String, Object> body = d0();
+        NguoiDung rejected = registerThenReject(body);
+        String oldEmail = (String) body.put("email", other.get("email"));
+        register(body).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("MSG-E005"));
+        NguoiDung u = users.findById(rejected.getMaNguoiDung()).orElseThrow();
+        assertThat(u.getTrangThai()).isEqualTo(TrangThaiNguoiDung.REJECTED);
+        assertThat(u.getEmail()).isEqualTo(oldEmail);
+    }
 }

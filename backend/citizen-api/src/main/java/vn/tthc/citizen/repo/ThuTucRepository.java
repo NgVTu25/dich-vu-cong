@@ -21,6 +21,17 @@ public interface ThuTucRepository extends JpaRepository<ThuTuc, UUID> {
             """)
     List<ThuTucTomTat> layDanhSachDangApDung();
 
+    /** Biểu mẫu của một phiên bản (TBL-015); khóa ngoại FK_HO_SO_BIEU_MAU bảo đảm hồ sơ nào cũng có. */
+    @Query(value = "SELECT BIEU_MAU_JSON::text FROM BIEU_MAU_THU_TUC WHERE ID_THU_TUC = :idThuTuc AND PHIEN_BAN = :phienBan",
+            nativeQuery = true)
+    String layBieuMau(UUID idThuTuc, int phienBan);
+
+    /** Phiên bản đã từng áp dụng (không phải bản nháp) mới được gắn vào hồ sơ. */
+    @Query(value = """
+            SELECT count(*) > 0 FROM BIEU_MAU_THU_TUC
+             WHERE ID_THU_TUC = :idThuTuc AND PHIEN_BAN = :phienBan AND TRANG_THAI <> 'DRAFT'""", nativeQuery = true)
+    boolean coPhienBanDaApDung(UUID idThuTuc, int phienBan);
+
     /** SQL-02. */
     Optional<ThuTuc> findByMaThuTucAndDangApDungTrue(String maThuTuc);
 }

@@ -8,6 +8,7 @@ import java.util.Locale;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.context.MessageSource;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.QueryTimeoutException;
@@ -98,6 +99,7 @@ public class ApiExceptionHandler {
         body.put("message", message);
         if (fields != null) body.put("fields", fields);
         body.put("timestamp", Instant.now().toString());
+        if (status.is5xxServerError()) body.put("traceId", MDC.get("traceId"));
         return ResponseEntity.status(status).body(body);
     }
 }
