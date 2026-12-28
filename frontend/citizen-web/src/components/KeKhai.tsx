@@ -23,7 +23,7 @@ const GHI_CHU_TOI_DA = 1000;
 /** Nộp mới theo thủ tục, hoặc bổ sung hồ sơ đã nộp. */
 type Props = { maThuTuc: string; idBoSung?: undefined } | { maThuTuc?: undefined; idBoSung: string };
 type BanDau = {
-  thuTuc: Pick<ThuTucChiTiet, "tenThuTuc" | "giayToYeuCau" | "bieuMau">;
+  thuTuc: Pick<ThuTucChiTiet, "tenThuTuc" | "giayToYeuCau" | "bieuMau" | "phienBanBieuMau">;
   nhap: HoSoChiTiet | null;
   truongDienSan: TruongDienSan[];
 };
@@ -144,7 +144,7 @@ function NoiDungKeKhai({ maThuTuc, idBoSung }: Props) {
 
   async function luuToKhai() {
     const banGui = JSON.stringify(layDuLieu());
-    const hoSo = idHoSo ? await luuHoSoNhap(idHoSo, layDuLieu()) : await taoHoSoNhap(maThuTuc!, layDuLieu());
+    const hoSo = idHoSo ? await luuHoSoNhap(idHoSo, layDuLieu()) : await taoHoSoNhap(maThuTuc!, layDuLieu(), banDau!.thuTuc.phienBanBieuMau);
     banDaLuu.current = banGui;
     setIdHoSo(hoSo.id);
     return hoSo.id;

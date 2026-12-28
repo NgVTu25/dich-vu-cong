@@ -36,8 +36,8 @@ export async function timHoSoNhap(maThuTuc: string): Promise<HoSoChiTiet | null>
   return danhSach[0] ? layHoSo(danhSach[0].id) : null;
 }
 
-export function taoHoSoNhap(maThuTuc: string, duLieuToKhai: DuLieuToKhai) {
-  return api<HoSoChiTiet>("/api/ho-so", { method: "POST", body: JSON.stringify({ maThuTuc, duLieuToKhai }) });
+export function taoHoSoNhap(maThuTuc: string, duLieuToKhai: DuLieuToKhai, phienBanBieuMau: number) {
+  return api<HoSoChiTiet>("/api/ho-so", { method: "POST", body: JSON.stringify({ maThuTuc, duLieuToKhai, phienBanBieuMau }) });
 }
 
 export function luuHoSoNhap(id: string, duLieuToKhai: DuLieuToKhai) {
