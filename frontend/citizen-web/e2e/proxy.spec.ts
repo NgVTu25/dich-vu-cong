@@ -100,6 +100,14 @@ test.describe("Mã tra cứu (DD_F-CM-003)", () => {
     await expect(page.getByText("Mã tra cứu")).toHaveCount(0);
   });
 
+  test("UT-S104 BE tắt lúc làm mới phiên thì vẫn có mã tra cứu", async ({ request }) => {
+    server.closeAllConnections();
+    server.close();
+    const res = await request.get("/api/ho-so", { headers: { Cookie: "tthc_citizen_refresh=r" } });
+    expect(res.status()).toBe(502);
+    expect((await res.json()).traceId).toMatch(UUID);
+  });
+
   test("UT-S104 BE trả đăng nhập sai cấu trúc thì có mã tra cứu", async ({ request }) => {
     const res = await request.post("/api/xac-thuc/dang-nhap", { headers: { Origin: process.env.E2E_BASE_URL! }, data: {} });
     expect(res.status()).toBe(502);

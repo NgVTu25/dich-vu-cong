@@ -4,7 +4,7 @@ import { msg } from "@/lib/messages";
 export const NO_STORE = { "Cache-Control": "no-store" };
 
 export function busy(status: 403 | 502, traceId?: string | null): Response {
-  return Response.json({ message: msg("MSG-E999"), ...(traceId && { traceId }) }, { status, headers: NO_STORE });
+  return Response.json({ message: msg("MSG-E999"), ...(traceId && { traceId }) }, { status, headers: { ...NO_STORE, ...(traceId && { "X-Trace-Id": traceId }) } });
 }
 
 /** Chuyển request tới `url`; chỉ gửi đi Content-Type và `headersThem`, chỉ trả về status, Content-Type và body. */
