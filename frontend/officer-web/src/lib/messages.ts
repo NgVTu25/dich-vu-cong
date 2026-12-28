@@ -1,7 +1,10 @@
 /* Thông báo chuẩn dùng cho cổng nghiệp vụ cán bộ. */
 const MESSAGES = {
   "MSG-E001": "Vui lòng nhập {0}.",
+  "MSG-E002": "{0} không đúng định dạng.",
   "MSG-E007": "{0} không được vượt quá {1} ký tự.",
+  "MSG-E027": "Bạn không có quyền sử dụng chức năng này.",
+  "MSG-E031": "Đến ngày không được trước Từ ngày.",
   "MSG-E999": "Hệ thống đang bận, vui lòng thử lại sau.",
   "MSG-I004": "Không có dữ liệu dân cư của {0}.",
   "MSG-I008": "Đã tiếp nhận xử lý hồ sơ.",

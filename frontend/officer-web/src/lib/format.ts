@@ -6,6 +6,7 @@ const VN_PARTS = new Intl.DateTimeFormat("en-GB", {
   year: "numeric",
   hour: "2-digit",
   minute: "2-digit",
+  second: "2-digit",
   hourCycle: "h23",
 });
 
@@ -15,12 +16,16 @@ export function formatDate(isoDate: string | null | undefined): string {
   return y && m && d ? `${d}/${m}/${y}` : isoDate;
 }
 
-export function formatDateTime(instant: string | null | undefined): string {
+export function formatDateTimeSeconds(instant: string | null | undefined): string {
   if (!instant) return "";
   const date = new Date(instant);
   if (Number.isNaN(date.getTime())) return "";
   const parts = Object.fromEntries(VN_PARTS.formatToParts(date).map((p) => [p.type, p.value]));
-  return `${parts.day}/${parts.month}/${parts.year} ${parts.hour}:${parts.minute}`;
+  return `${parts.day}/${parts.month}/${parts.year} ${parts.hour}:${parts.minute}:${parts.second}`;
+}
+
+export function formatDateTime(instant: string | null | undefined): string {
+  return formatDateTimeSeconds(instant).slice(0, -3);
 }
 
 export function formatSize(bytes: number): string {
