@@ -152,7 +152,8 @@ export type PhienBanChiTiet = { phienBan: number; trangThai: TrangThaiPhienBan; 
 export type ThaoTac =
   | "LOGIN_SUCCESS" | "LOGIN_FAILED" | "LOGIN_BLOCKED" | "PASSWORD_CHANGE" | "PROFILE_UPDATE"
   | "ACCOUNT_APPROVE" | "ACCOUNT_REJECT" | "ACCOUNT_AUTO_REJECT"
-  | "APPLICATION_VIEW" | "ACCOUNT_VIEW" | "DOCUMENT_DOWNLOAD";
+  | "APPLICATION_VIEW" | "ACCOUNT_VIEW" | "DOCUMENT_DOWNLOAD"
+  | "FORM_SAVE" | "FORM_ACTIVATE" | "FORM_DELETE";
 
 export type NhatKy = {
   id: string;
@@ -160,7 +161,7 @@ export type NhatKy = {
   thaoTac: ThaoTac;
   tenNguoiThucHien: string | null;
   vaiTroNguoiThucHien: string | null;
-  loaiDoiTuong: "ACCOUNT" | "APPLICATION" | null;
+  loaiDoiTuong: "ACCOUNT" | "APPLICATION" | "FORM" | null;
   tenDoiTuong: string | null;
   chiTiet: string | null;
 };
