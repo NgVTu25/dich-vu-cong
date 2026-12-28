@@ -1,13 +1,20 @@
 /** Kiểm thử tích hợp API đăng nhập và /api/xac-thuc/toi trên officer-api (PostgreSQL thật). */
 package vn.tthc.officer.web;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Executors;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -15,6 +22,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -35,6 +43,7 @@ class XacThucApiTest {
     @Autowired TthcProperties props;
     @Autowired JdbcTemplate jdbc;
     @Autowired NguoiDungRepository nguoiDungRepository;
+    @Autowired PasswordEncoder passwordEncoder;
 
     private ResultActions dangNhap(String tenDangNhap, String matKhau) throws Exception {
         return mvc.perform(post("/api/xac-thuc/dang-nhap").contentType(MediaType.APPLICATION_JSON)
@@ -117,5 +126,40 @@ class XacThucApiTest {
         String token = new JwtService(new TthcProperties(jwt, null, null))
                 .phatHanh(nguoiDungRepository.findByTenDangNhap("canbo1").orElseThrow()).value();
         mvc.perform(get("/api/xac-thuc/toi").header("Authorization", "Bearer " + token)).andExpect(status().isUnauthorized());
+    }
+
+    private String taoTaiKhoan() {
+        String tenDangNhap = "khoa-" + UUID.randomUUID();
+        jdbc.update("INSERT INTO NGUOI_DUNG (ID, TEN_DANG_NHAP, MAT_KHAU_BAM, HO_TEN, VAI_TRO, NGUOI_TAO, NGUOI_SUA) "
+                + "SELECT gen_random_uuid(), ?, ?, 'Người Thử Khóa', 'OFFICER', ID, ID FROM NGUOI_DUNG WHERE TEN_DANG_NHAP = 'canbo1'",
+                tenDangNhap, passwordEncoder.encode("Matkhau1"));
+        return tenDangNhap;
+    }
+
+    @Test
+    void saiMatKhau5Lan_biKhoaTam_hetHanThiDangNhapDuoc() throws Exception {
+        String tenDangNhap = taoTaiKhoan();
+        for (int i = 0; i < 4; i++) dangNhap(tenDangNhap, "sai-mat-khau").andExpect(status().isUnauthorized());
+        dangNhap(tenDangNhap, "Matkhau1").andExpect(status().isOk()); // nhập đúng thì đếm lại từ đầu
+        for (int i = 0; i < 5; i++) dangNhap(tenDangNhap, "sai-mat-khau").andExpect(status().isUnauthorized());
+        dangNhap(tenDangNhap, "Matkhau1").andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("MSG-E031"))
+                .andExpect(jsonPath("$.message").value("Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút."));
+
+        jdbc.update("UPDATE NGUOI_DUNG SET KHOA_DANG_NHAP_DEN = now() WHERE TEN_DANG_NHAP = ?", tenDangNhap);
+        dangNhap(tenDangNhap, "sai-mat-khau").andExpect(status().isUnauthorized());
+        dangNhap(tenDangNhap, "Matkhau1").andExpect(status().isOk());
+    }
+
+    @Test
+    void saiMatKhauCungLuc_chiThuDuoc5Lan() throws Exception {
+        String tenDangNhap = taoTaiKhoan();
+        Callable<Integer> lanThu = () -> dangNhap(tenDangNhap, "sai-mat-khau").andReturn().getResponse().getStatus();
+        List<Integer> maHttp = new ArrayList<>();
+        try (var luong = Executors.newFixedThreadPool(10)) {
+            for (var ketQua : luong.invokeAll(Collections.nCopies(20, lanThu))) maHttp.add(ketQua.get());
+        }
+        assertThat(maHttp).containsOnly(401, 429);
+        assertThat(Collections.frequency(maHttp, 401)).isEqualTo(5);
     }
 }

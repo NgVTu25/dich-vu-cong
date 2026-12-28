@@ -5,9 +5,11 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.MessageSource;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,6 +30,7 @@ public class XacThucService {
     private final JwtService jwtService;
     private final TokenLamMoiService tokenLamMoiService;
     private final MessageSource messages;
+    private final String matKhauBamGia;
 
     public XacThucService(NguoiDungRepository nguoiDungRepository, PasswordEncoder passwordEncoder,
                           JwtService jwtService, TokenLamMoiService tokenLamMoiService, MessageSource messages) {
@@ -36,9 +39,10 @@ public class XacThucService {
         this.jwtService = jwtService;
         this.tokenLamMoiService = tokenLamMoiService;
         this.messages = messages;
+        this.matKhauBamGia = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
-    @Transactional
+    // Không @Transactional: lần sai phải được lưu dù trả 401, và không giữ kết nối CSDL trong lúc chạy BCrypt.
     public PhienDangNhap dangNhap(String tenDangNhap, String matKhau, Set<VaiTro> vaiTroChoPhep) {
         Map<String, String> loiTruong = new LinkedHashMap<>();
         if (tenDangNhap == null || tenDangNhap.isBlank()) {
@@ -50,8 +54,15 @@ public class XacThucService {
         if (!loiTruong.isEmpty()) throw ApiException.duLieuKhongHopLe(loiTruong);
 
         NguoiDung nguoiDung = nguoiDungRepository.findByTenDangNhap(tenDangNhap.trim().toLowerCase(Locale.ROOT))
-                .filter(u -> passwordEncoder.matches(matKhau, u.getMatKhauBam()))
-                .orElseThrow(() -> ApiException.chuaXacThuc("Sai tên đăng nhập hoặc mật khẩu"));
+                .orElse(null);
+        if (nguoiDung != null && nguoiDungRepository.tinhLanDangNhapSai(nguoiDung.getMaNguoiDung()) == 0) {
+            log.warn("login.locked userId={}", nguoiDung.getMaNguoiDung());
+            throw ApiException.tao(HttpStatus.TOO_MANY_REQUESTS, "MSG-E031");
+        }
+        // Tên đăng nhập không tồn tại vẫn chạy BCrypt để thời gian trả lời không lộ tài khoản nào có thật.
+        boolean dungMatKhau = passwordEncoder.matches(matKhau, nguoiDung == null ? matKhauBamGia : nguoiDung.getMatKhauBam());
+        if (nguoiDung == null || !dungMatKhau) throw ApiException.chuaXacThuc("Sai tên đăng nhập hoặc mật khẩu");
+        nguoiDungRepository.xoaLanDangNhapSai(nguoiDung.getMaNguoiDung());
         if (!vaiTroChoPhep.contains(nguoiDung.getVaiTro())) {
             throw ApiException.khongCoQuyen("Tài khoản không có quyền truy cập phân hệ này");
         }

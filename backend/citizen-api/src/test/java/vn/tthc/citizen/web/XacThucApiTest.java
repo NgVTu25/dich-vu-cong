@@ -1,6 +1,7 @@
 /* Đăng nhập và /toi của người dân trên PostgreSQL thật (UT-092..UT-095); đăng ký nằm ở DangKyApiTest. */
 package vn.tthc.citizen.web;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.notNullValue;
@@ -12,7 +13,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicLong;
 import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.Test;
@@ -194,5 +201,40 @@ class XacThucApiTest {
 
     private static JwtService jwtService(String secret) {
         return new JwtService(new TthcProperties(new TthcProperties.Jwt(secret, "test", 1, 1), null, null));
+    }
+
+    private String activeAccount() {
+        String tenDangNhap = "khoa-" + UUID.randomUUID();
+        jdbc.update("INSERT INTO NGUOI_DUNG (ID, TEN_DANG_NHAP, MAT_KHAU_BAM, HO_TEN, VAI_TRO, NGUOI_TAO, NGUOI_SUA) "
+                + "SELECT gen_random_uuid(), ?, ?, 'Người Thử Khóa', 'CITIZEN', ID, ID FROM NGUOI_DUNG WHERE TEN_DANG_NHAP = 'canbo1'",
+                tenDangNhap, passwordEncoder.encode("Matkhau1"));
+        return tenDangNhap;
+    }
+
+    @Test
+    void loginLockedAfterFiveWrongPasswords_thenOpensAgain() throws Exception {
+        String tenDangNhap = activeAccount();
+        for (int i = 0; i < 4; i++) login(tenDangNhap, "sai-mat-khau").andExpect(status().isUnauthorized());
+        login(tenDangNhap, "Matkhau1").andExpect(status().isOk()); // nhập đúng thì đếm lại từ đầu
+        for (int i = 0; i < 5; i++) login(tenDangNhap, "sai-mat-khau").andExpect(status().isUnauthorized());
+        login(tenDangNhap, "Matkhau1").andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("MSG-E031"))
+                .andExpect(jsonPath("$.message").value("Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút."));
+
+        jdbc.update("UPDATE NGUOI_DUNG SET KHOA_DANG_NHAP_DEN = now() WHERE TEN_DANG_NHAP = ?", tenDangNhap);
+        login(tenDangNhap, "sai-mat-khau").andExpect(status().isUnauthorized());
+        login(tenDangNhap, "Matkhau1").andExpect(status().isOk());
+    }
+
+    @Test
+    void loginConcurrentWrongPasswords_onlyFiveAreChecked() throws Exception {
+        String tenDangNhap = activeAccount();
+        Callable<Integer> lanThu = () -> login(tenDangNhap, "sai-mat-khau").andReturn().getResponse().getStatus();
+        List<Integer> maHttp = new ArrayList<>();
+        try (var luong = Executors.newFixedThreadPool(10)) {
+            for (var ketQua : luong.invokeAll(Collections.nCopies(20, lanThu))) maHttp.add(ketQua.get());
+        }
+        assertThat(maHttp).containsOnly(401, 429);
+        assertThat(Collections.frequency(maHttp, 401)).isEqualTo(5);
     }
 }
