@@ -62,9 +62,14 @@ export function apDungDienSan(
       }
       daKhoa.add(khoa);
     } else if (truong) {
-      if (toKhaiMoi && !daDien.has(khoa) && dangTrong(o.dataValue)) {
-        daDien.set(khoa, truong.giaTri);
-        o.setValue(truong.giaTri);
+      if (!daDien.has(khoa)) {
+        if (toKhaiMoi && dangTrong(o.dataValue)) {
+          daDien.set(khoa, truong.giaTri);
+          o.setValue(truong.giaTri);
+        } else if (!toKhaiMoi && o.dataValue === truong.giaTri) {
+          // Nháp mở lại còn giá trị đã điền lần trước: nhớ để xóa khi chuyển sang khai hộ.
+          daDien.set(khoa, truong.giaTri);
+        }
       }
     } else if (daKhoa.delete(khoa)) {
       if (!dangTrong(o.dataValue)) o.setValue("");
