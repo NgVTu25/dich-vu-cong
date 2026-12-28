@@ -3,6 +3,8 @@ package vn.tthc.officer.service;
 
 import java.net.URI;
 import java.time.Duration;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
@@ -15,6 +17,8 @@ import vn.tthc.officer.config.TthcProperties;
 
 @Service
 public class LuuTruS3Service {
+
+    private static final Logger log = LoggerFactory.getLogger(LuuTruS3Service.class);
 
     private final S3Client s3;
     private final String bucket;
@@ -38,6 +42,7 @@ public class LuuTruS3Service {
         try {
             return s3.getObjectAsBytes(b -> b.bucket(bucket).key(key)).asByteArray();
         } catch (SdkException e) {
+            log.error("storage.get.failed key={}", key); // khóa chỉ gồm ID; stacktrace do ApiExceptionHandler ghi
             throw new LuuTruS3Exception("Không đọc được đối tượng " + key, e);
         }
     }
