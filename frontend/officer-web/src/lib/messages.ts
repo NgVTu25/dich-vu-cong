@@ -10,6 +10,7 @@ const MESSAGES = {
   "MSG-I011": "Đã gửi yêu cầu bổ sung hồ sơ.",
   "MSG-I006": "Đã duyệt tài khoản.",
   "MSG-I007": "Đã từ chối tài khoản.",
+  "MSG-I019": "Mã tra cứu: {0}",
 } as const;
 
 export type MessageId = keyof typeof MESSAGES;
