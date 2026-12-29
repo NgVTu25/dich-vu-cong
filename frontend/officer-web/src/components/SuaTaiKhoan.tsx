@@ -73,8 +73,8 @@ export function SuaTaiKhoan({ user }: { user: ThongTinNguoiDung }) {
         <h2 className="font-official text-lg font-bold">Thông tin liên hệ</h2>
         {daLuu && <Notice>{msg("MSG-I014")}</Notice>}
         {loiLienHe.chung && <Alert>{loiLienHe.chung}</Alert>}
-        <Field label="Email" name="email" type="email" autoComplete="email" defaultValue={user.email} error={loiLienHe.truong?.email} />
-        <Field label="Số điện thoại" name="soDienThoai" inputMode="numeric" autoComplete="tel" defaultValue={user.soDienThoai} error={loiLienHe.truong?.soDienThoai} />
+        <Field label="Email" name="email" type="email" autoComplete="email" defaultValue={user.email ?? ""} error={loiLienHe.truong?.email} />
+        <Field label="Số điện thoại" name="soDienThoai" inputMode="numeric" autoComplete="tel" defaultValue={user.soDienThoai ?? ""} error={loiLienHe.truong?.soDienThoai} />
         <Button type="submit" disabled={dangGui !== null}>Lưu thay đổi</Button>
       </form>
       <form onSubmit={doiMatKhau} noValidate className="space-y-3">

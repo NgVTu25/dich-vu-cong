@@ -18,6 +18,11 @@ public interface NguoiDungRepository extends JpaRepository<NguoiDung, UUID> {
 
     Optional<NguoiDung> findByTenDangNhap(String tenDangNhap);
 
+    /** Khóa dòng trước khi sửa, để không ghi đè mật khẩu hay trạng thái vừa được đổi bởi request khác. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT n FROM NguoiDung n WHERE n.maNguoiDung = :maNguoiDung")
+    Optional<NguoiDung> khoaTheoMa(@Param("maNguoiDung") UUID maNguoiDung);
+
     /** Khóa dòng để hai lượt đăng ký lại cùng lúc không ghi đè nhau: lượt sau không còn thấy dòng REJECTED. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
