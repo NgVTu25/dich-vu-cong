@@ -8,7 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
-import vn.tthc.officer.service.LuuTruS3Service;
+import vn.tthc.officer.tep.LuuTruS3Service;
 import vn.tthc.officer.test.PostgresTestcontainer;
 
 /** Ứng dụng khởi động được với PostgreSQL thật và lược đồ từ database/migrations. */
