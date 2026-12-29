@@ -16,6 +16,7 @@ export const NHAN_THAO_TAC: Record<ThaoTac, string> = {
   APPLICATION_VIEW: "Xem hồ sơ",
   ACCOUNT_VIEW: "Xem tài khoản",
   DOCUMENT_DOWNLOAD: "Tải tệp",
+  APPLICATION_DELETE: "Xóa hồ sơ nháp",
   FORM_SAVE: "Lưu nháp biểu mẫu",
   FORM_ACTIVATE: "Kích hoạt biểu mẫu",
   FORM_DELETE: "Xóa nháp biểu mẫu",

@@ -8,7 +8,7 @@ import { NhanTrangThai } from "@/components/NhanTrangThai";
 import { Alert, Button, Field, SelectField } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
-import { layDanhSachHoSo, NHAN_TRANG_THAI_HO_SO } from "@/lib/ho-so";
+import { layDanhSachHoSo, NHAN_TRANG_THAI_HO_SO, xoaHoSoNhap } from "@/lib/ho-so";
 import { msg } from "@/lib/messages";
 import type { HoSoTomTat, KetQuaTrang, ThuTucTomTat } from "@/lib/types";
 
@@ -25,6 +25,8 @@ function DanhSachHoSo() {
   const [trang, setTrang] = useState(0);
   const [duLieu, setDuLieu] = useState<KetQuaTrang<HoSoTomTat> | null>(null);
   const [loi, setLoi] = useState<string | null>(null);
+  const [lanTai, setLanTai] = useState(0);
+  const [dangXoa, setDangXoa] = useState(false);
 
   useEffect(() => {
     // Lỗi thì chỉ thiếu lựa chọn lọc theo thủ tục, danh sách hồ sơ vẫn dùng được.
@@ -42,13 +44,28 @@ function DanhSachHoSo() {
       setDuLieu(null);
       setLoi(null);
     };
-  }, [loc, trang]);
+  }, [loc, trang, lanTai]);
 
   function khiLoc(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const daNhap = [...new FormData(e.currentTarget)].filter(([, giaTri]) => giaTri) as [string, string][];
     setLoc(new URLSearchParams(daNhap).toString());
     setTrang(0);
+  }
+
+  async function xoaNhap(h: HoSoTomTat) {
+    if (!window.confirm(`Xóa hồ sơ nháp "${h.tenThuTuc}"? Tờ khai và tệp đính kèm sẽ mất hẳn.`)) return;
+    setDangXoa(true);
+    try {
+      await xoaHoSoNhap(h.id);
+      // Xóa dòng cuối của trang sau thì lùi một trang, không để trang trống.
+      if (trang > 0 && duLieu?.danhSach.length === 1) setTrang(trang - 1);
+      else setLanTai(lanTai + 1);
+    } catch (e) {
+      setLoi(e instanceof ApiError ? e.message : msg("MSG-E999"));
+    } finally {
+      setDangXoa(false);
+    }
   }
 
   return (
@@ -87,6 +104,10 @@ function DanhSachHoSo() {
                     <Link href={`/ho-so/${h.id}`} aria-label={`Xem ${h.maHoSo ?? `nháp ${h.tenThuTuc}`}`}>Xem</Link>
                     {h.trangThai === "DRAFT" && (
                       <Link href={`/thu-tuc/${encodeURIComponent(h.maThuTuc)}/nop-ho-so`}>Tiếp tục kê khai</Link>
+                    )}
+                    {h.trangThai === "DRAFT" && (
+                      <button type="button" className="font-semibold hover:underline disabled:opacity-60" disabled={dangXoa}
+                        aria-label={`Xóa nháp ${h.tenThuTuc}`} onClick={() => xoaNhap(h)}>Xóa</button>
                     )}
                     {h.trangThai === "NEED_SUPPLEMENT" && <Link href={`/ho-so/${h.id}/bo-sung`}>Bổ sung hồ sơ</Link>}
                   </td>

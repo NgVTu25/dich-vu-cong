@@ -59,6 +59,10 @@ export function taiTepLen(id: string, maGiayTo: string, tep: File) {
   return api<ThongTinTep>(`${duongDan(id)}/tep`, { method: "POST", body });
 }
 
+export function xoaHoSoNhap(id: string) {
+  return api<void>(duongDan(id), { method: "DELETE" });
+}
+
 export function xoaTep(id: string, idTep: string) {
   return api<void>(`${duongDan(id)}/tep/${encodeURIComponent(idTep)}`, { method: "DELETE" });
 }

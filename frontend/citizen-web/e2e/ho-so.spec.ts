@@ -82,6 +82,39 @@ test("Lọc theo trạng thái, thủ tục, mã hồ sơ và về trang đầu;
   ]);
 });
 
+test("Xóa nháp: hỏi lại, hủy thì giữ, đồng ý thì dòng biến mất; hồ sơ đã nộp không có nút xóa", async ({ page }) => {
+  await giaLap(page);
+  let soLanXoa = 0;
+  await page.route("**/api/ho-so/h2", async (r) => {
+    soLanXoa++;
+    await giaLap(page, [DA_NOP]);
+    return r.fulfill({ status: 204 });
+  });
+  await page.goto("/ho-so");
+  const bang = page.getByTestId("application-list");
+  await expect(bang.getByRole("button", { name: /^Xóa/ })).toHaveCount(1);
+  const xoa = bang.getByRole("button", { name: "Xóa nháp Đăng ký tạm trú" });
+  page.once("dialog", (d) => d.dismiss());
+  await xoa.click();
+  await expect(bang.getByRole("row")).toHaveCount(3);
+  expect(soLanXoa).toBe(0);
+  await page.screenshot({ path: "test-results/xoa-nhap.png", fullPage: true });
+  page.once("dialog", (d) => d.accept());
+  await xoa.click();
+  await expect(bang.getByRole("row")).toHaveCount(2);
+  expect(soLanXoa).toBe(1);
+});
+
+test("Xóa nháp lỗi thì hiện thông báo của API và giữ dòng", async ({ page }) => {
+  await giaLap(page);
+  await page.route("**/api/ho-so/h2", (r) => r.fulfill({ status: 409, json: { code: "MSG-E011", message: "Hồ sơ đã nộp." } }));
+  await page.goto("/ho-so");
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Xóa nháp Đăng ký tạm trú" }).click();
+  await expect(page.getByTestId("form-error")).toHaveText("Hồ sơ đã nộp.");
+  await expect(page.getByTestId("application-list").getByRole("row")).toHaveCount(3);
+});
+
 test("UT-S17 chi tiết: tờ khai chỉ đọc, tải được tệp, thấy lý do từ chối", async ({ page }) => {
   await giaLap(page);
   await page.goto("/ho-so");
