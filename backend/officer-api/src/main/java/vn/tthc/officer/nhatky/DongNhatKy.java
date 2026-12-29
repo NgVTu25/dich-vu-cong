@@ -1,5 +1,7 @@
 package vn.tthc.officer.nhatky;
 
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.time.Instant;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -12,8 +14,10 @@ public record DongNhatKy(UUID id, Instant thoiDiem, ThaoTac thaoTac, UUID idNguo
 
     /** Thuộc tính request do KhoaNoiBoFilter đặt. */
     public static final String THUOC_TINH_IP = "diaChiIp";
-    // Chỉ nhận dạng IPv4, IPv6: giá trị khác (dài quá cột, số CCCD giả làm IP) thì bỏ.
-    private static final Pattern DANG_IP = Pattern.compile("(?=.*[.:])[0-9a-fA-F.:]{2,45}");
+    // Chỉ nhận địa chỉ IPv4, IPv6 đúng: giá trị khác (dài quá cột, số CCCD giả làm IP) thì bỏ.
+    private static final String SO_IPV4 = "(25[0-5]|2[0-4]\\d|1?\\d?\\d)";
+    private static final Pattern IPV4 = Pattern.compile("(" + SO_IPV4 + "\\.){3}" + SO_IPV4);
+    private static final Pattern KY_TU_IPV6 = Pattern.compile("(?=.*:)[0-9a-fA-F.:]{2,45}");
 
     public static DongNhatKy veTaiKhoan(ThaoTac thaoTac, UUID idNguoiThucHien, UUID idTaiKhoan, String chiTiet) {
         return taoDong(thaoTac, idNguoiThucHien, "ACCOUNT", idTaiKhoan, chiTiet);
@@ -37,6 +41,17 @@ public record DongNhatKy(UUID id, Instant thoiDiem, ThaoTac thaoTac, UUID idNguo
         var yeuCau = RequestContextHolder.getRequestAttributes();
         if (yeuCau == null) return null;
         Object ip = yeuCau.getAttribute(THUOC_TINH_IP, RequestAttributes.SCOPE_REQUEST);
-        return ip instanceof String s && DANG_IP.matcher(s).matches() ? s : null;
+        return ip instanceof String s && laDiaChiIp(s) ? s : null;
+    }
+
+    private static boolean laDiaChiIp(String s) {
+        if (IPV4.matcher(s).matches()) return true;
+        if (!KY_TU_IPV6.matcher(s).matches()) return false;
+        try {
+            InetAddress.getByName(s); // chuỗi có dấu ":" được đọc như địa chỉ, không tra DNS
+            return true;
+        } catch (UnknownHostException e) {
+            return false;
+        }
     }
 }
