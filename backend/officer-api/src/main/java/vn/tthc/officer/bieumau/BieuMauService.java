@@ -1,6 +1,7 @@
 /* Đọc, lưu và kích hoạt phiên bản biểu mẫu (F-OFF-010..012, TBL-015). */
 package vn.tthc.officer.bieumau;
 
+import vn.tthc.officer.common.CurrentUser;
 import vn.tthc.officer.nhatky.NhatKyThaoTacService;
 import java.sql.Timestamp;
 import java.util.ArrayList;
@@ -19,7 +20,6 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import vn.tthc.officer.nhatky.DongNhatKy;
 import vn.tthc.officer.nhatky.ThaoTac;
-import vn.tthc.officer.xacthuc.CurrentUser;
 import vn.tthc.officer.common.ApiException;
 import vn.tthc.officer.bieumau.BieuMauDtos.PhienBanChiTiet;
 import vn.tthc.officer.bieumau.BieuMauDtos.PhienBanTomTat;

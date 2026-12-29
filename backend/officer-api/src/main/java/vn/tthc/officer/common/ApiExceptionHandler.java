@@ -21,7 +21,6 @@ import org.springframework.transaction.TransactionTimedOutException;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import vn.tthc.officer.tep.LuuTruS3Exception;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {

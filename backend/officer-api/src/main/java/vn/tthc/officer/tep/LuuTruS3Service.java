@@ -13,6 +13,7 @@ import software.amazon.awssdk.core.checksums.ResponseChecksumValidation;
 import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
+import vn.tthc.officer.common.LuuTruS3Exception;
 import vn.tthc.officer.config.TthcProperties;
 
 @Service

@@ -1,5 +1,5 @@
 /** Tiện ích lấy mã cán bộ hiện tại từ JWT đã xác thực. */
-package vn.tthc.officer.xacthuc;
+package vn.tthc.officer.common;
 
 import java.util.UUID;
 import org.springframework.security.core.context.SecurityContextHolder;

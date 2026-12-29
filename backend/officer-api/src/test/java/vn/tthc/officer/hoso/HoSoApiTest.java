@@ -1,6 +1,7 @@
 /** Kiểm thử tích hợp API hồ sơ phía cán bộ (UT-081..UT-090, UT-136, UT-137, UT-229, UT-231); kho lưu trữ được giả lập. */
 package vn.tthc.officer.hoso;
 
+import vn.tthc.officer.common.LuuTruS3Exception;
 import vn.tthc.officer.tep.GioiHanTepInterceptor;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
@@ -32,7 +33,6 @@ import org.springframework.transaction.CannotCreateTransactionException;
 import vn.tthc.officer.config.TthcProperties;
 import vn.tthc.officer.taikhoan.NguoiDungRepository;
 import vn.tthc.officer.xacthuc.JwtService;
-import vn.tthc.officer.tep.LuuTruS3Exception;
 import vn.tthc.officer.tep.LuuTruS3Service;
 import vn.tthc.officer.test.PostgresTestcontainer;
 

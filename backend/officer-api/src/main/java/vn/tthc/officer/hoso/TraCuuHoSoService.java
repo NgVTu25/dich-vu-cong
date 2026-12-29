@@ -1,6 +1,7 @@
 /** Tra cứu hồ sơ phía cán bộ (F-OFF-002, F-OFF-004). Mọi câu đọc đều loại hồ sơ DRAFT. */
 package vn.tthc.officer.hoso;
 
+import vn.tthc.officer.common.CurrentUser;
 import vn.tthc.officer.tep.LuuTruS3Service;
 import static vn.tthc.officer.common.DocCot.layThoiDiem;
 
@@ -15,7 +16,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import vn.tthc.officer.xacthuc.CurrentUser;
 import vn.tthc.officer.common.ApiException;
 import vn.tthc.officer.hoso.HoSoDtos.HoSoChiTiet;
 import vn.tthc.officer.hoso.HoSoDtos.HoSoTomTat;

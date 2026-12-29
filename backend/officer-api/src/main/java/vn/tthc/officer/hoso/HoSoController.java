@@ -2,6 +2,7 @@
 package vn.tthc.officer.hoso;
 
 import vn.tthc.officer.common.ApiException;
+import vn.tthc.officer.common.CurrentUser;
 import vn.tthc.officer.common.KetQuaTrang;
 import vn.tthc.officer.common.Params;
 import java.nio.charset.StandardCharsets;
@@ -21,7 +22,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.tthc.officer.nhatky.DongNhatKy;
 import vn.tthc.officer.nhatky.ThaoTac;
-import vn.tthc.officer.xacthuc.CurrentUser;
 import vn.tthc.officer.nhatky.NhatKyThaoTacService;
 import vn.tthc.officer.hoso.HoSoDtos.HoSoChiTiet;
 import vn.tthc.officer.hoso.HoSoDtos.HoSoTomTat;

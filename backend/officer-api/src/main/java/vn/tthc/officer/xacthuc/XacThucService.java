@@ -13,6 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.tthc.officer.common.CurrentUser;
 import vn.tthc.officer.nhatky.DongNhatKy;
 import vn.tthc.officer.taikhoan.NguoiDung;
 import vn.tthc.officer.nhatky.ThaoTac;

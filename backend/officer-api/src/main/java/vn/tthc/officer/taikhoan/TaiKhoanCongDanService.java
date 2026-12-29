@@ -2,6 +2,7 @@
 package vn.tthc.officer.taikhoan;
 
 import static vn.tthc.officer.common.DocCot.layThoiDiem;
+import vn.tthc.officer.common.CurrentUser;
 import vn.tthc.officer.doichieu.KiemTraThongTinCoBan;
 import vn.tthc.officer.nhatky.NhatKyThaoTacService;
 import java.sql.ResultSet;
@@ -23,7 +24,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.tthc.officer.nhatky.DongNhatKy;
 import vn.tthc.officer.nhatky.ThaoTac;
-import vn.tthc.officer.xacthuc.CurrentUser;
 import vn.tthc.officer.common.ApiException;
 import vn.tthc.officer.doichieu.DoiChieuDtos.MucDoiChieu;
 import vn.tthc.officer.doichieu.DoiChieuDtos.TongHopDoiChieu;

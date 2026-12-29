@@ -1,6 +1,7 @@
 /** Xử lý hồ sơ của cán bộ: tiếp nhận (API-OFF-008); phê duyệt, từ chối, yêu cầu bổ sung (API-OFF-009). */
 package vn.tthc.officer.hoso;
 
+import vn.tthc.officer.common.CurrentUser;
 import vn.tthc.officer.doichieu.KiemTraThongTinCoBan;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -13,7 +14,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import vn.tthc.officer.xacthuc.CurrentUser;
 import vn.tthc.officer.common.ApiException;
 import vn.tthc.officer.hoso.HoSoDtos.HoSoChiTiet;
 
