@@ -1,6 +1,7 @@
 /** Tra cứu hồ sơ phía cán bộ (F-OFF-002, F-OFF-004). Mọi câu đọc đều loại hồ sơ DRAFT. */
 package vn.tthc.officer.hoso;
 
+import java.io.InputStream;
 import vn.tthc.officer.common.CurrentUser;
 import vn.tthc.officer.tep.LuuTruS3Service;
 import static vn.tthc.officer.common.DocCot.layThoiDiem;
@@ -36,7 +37,7 @@ public class TraCuuHoSoService {
         this.luuTruS3Service = luuTruS3Service;
     }
 
-    public record NoiDungTep(String tenTep, String loaiTep, byte[] noiDung) {}
+    public record NoiDungTep(String tenTep, String loaiTep, InputStream noiDung) {}
 
     private record ThongTinLuuTru(String tenTep, String loaiTep, String khoaLuuTru) {}
 
@@ -119,7 +120,7 @@ public class TraCuuHoSoService {
                         rs.getString("loai_tep"), rs.getString("khoa_luu_tru")))
                 .stream().findFirst()
                 .orElseThrow(() -> ApiException.tao(HttpStatus.NOT_FOUND, "MSG-E010", "tệp đính kèm"));
-        byte[] noiDung = luuTruS3Service.doc(tep.khoaLuuTru());
+        InputStream noiDung = luuTruS3Service.doc(tep.khoaLuuTru());
         log.info("document.downloaded applicationId={} documentId={} by={}", id, idTep, CurrentUser.layMaNguoiDung());
         return new NoiDungTep(tep.tenTep(), tep.loaiTep(), noiDung);
     }
