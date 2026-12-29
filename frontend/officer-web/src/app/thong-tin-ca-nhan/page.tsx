@@ -14,7 +14,7 @@ export default function TrangThongTinCaNhan() {
         <dt>Họ và tên</dt><dd>{user.hoTen}</dd>
         <dt>Tên đăng nhập</dt><dd>{user.tenDangNhap}</dd>
         <dt>Vai trò</dt><dd>{user.vaiTro === "ADMIN" ? "Quản trị" : "Cán bộ"}</dd>
-        <dt>Đơn vị</dt><dd>{user.donVi}</dd>
+        <dt>Đơn vị</dt><dd>{user.donVi || "—"}</dd>
       </dl>
       <SuaTaiKhoan user={user} />
     </section>

@@ -183,6 +183,7 @@ public class XacThucService {
 
     private NguoiDung layTaiKhoan() {
         return nguoiDungRepository.khoaTheoMa(CurrentUser.layMaNguoiDung())
+                .filter(u -> u.getTrangThai() == TrangThaiNguoiDung.ACTIVE)
                 .orElseThrow(() -> ApiException.chuaXacThuc("Tài khoản không còn tồn tại"));
     }
 
