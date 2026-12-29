@@ -31,8 +31,8 @@ public class NhatKyThaoTacService {
     private static final long THOI_GIAN_TAT = TimeUnit.SECONDS.toNanos(10);
     private static final long NHIP = TimeUnit.MILLISECONDS.toNanos(100);
     private static final String SQL_CHEN = """
-            INSERT INTO NHAT_KY_THAO_TAC (ID, THOI_DIEM, THAO_TAC, ID_NGUOI_THUC_HIEN, LOAI_DOI_TUONG, ID_DOI_TUONG, CHI_TIET)
-            VALUES (:id, :thoiDiem, :thaoTac, :idNguoiThucHien, :loaiDoiTuong, :idDoiTuong, :chiTiet)
+            INSERT INTO NHAT_KY_THAO_TAC (ID, THOI_DIEM, THAO_TAC, ID_NGUOI_THUC_HIEN, LOAI_DOI_TUONG, ID_DOI_TUONG, CHI_TIET, DIA_CHI_IP)
+            VALUES (:id, :thoiDiem, :thaoTac, :idNguoiThucHien, :loaiDoiTuong, :idDoiTuong, :chiTiet, :diaChiIp)
             ON CONFLICT (ID) DO NOTHING""";
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -162,6 +162,7 @@ public class NhatKyThaoTacService {
                 .addValue("idNguoiThucHien", d.idNguoiThucHien())
                 .addValue("loaiDoiTuong", d.loaiDoiTuong())
                 .addValue("idDoiTuong", d.idDoiTuong())
-                .addValue("chiTiet", d.chiTiet())).toArray(SqlParameterSource[]::new));
+                .addValue("chiTiet", d.chiTiet())
+                .addValue("diaChiIp", d.diaChiIp())).toArray(SqlParameterSource[]::new));
     }
 }

@@ -18,5 +18,5 @@ public record TthcProperties(Jwt jwt, Security security, Storage storage) {
     public record Security(List<String> allowedRoles, List<String> publicPaths, String internalKey) {}
 
     public record Storage(String endpoint, String region, String accessKey, String secretKey, String bucket,
-                          int maxConcurrentFiles) {}
+                          int maxConcurrentFiles, int maxUploadsPerUser) {}
 }

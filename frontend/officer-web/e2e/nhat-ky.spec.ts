@@ -28,20 +28,24 @@ test("UT-S105 bảng hiện đúng nhãn, giờ Việt Nam và khoảng ngày m�
     PASSWORD_CHANGE: "Đổi mật khẩu", PROFILE_UPDATE: "Sửa thông tin cá nhân", ACCOUNT_APPROVE: "Duyệt tài khoản",
     ACCOUNT_REJECT: "Từ chối tài khoản", ACCOUNT_AUTO_REJECT: "Tự động từ chối tài khoản",
     APPLICATION_VIEW: "Xem hồ sơ", ACCOUNT_VIEW: "Xem tài khoản", DOCUMENT_DOWNLOAD: "Tải tệp",
+    APPLICATION_LIST: "Xem danh sách hồ sơ", ACCOUNT_LIST: "Xem danh sách tài khoản",
+    DOCUMENT_UPLOAD: "Tải tệp lên", DOCUMENT_DELETE: "Xóa tệp",
   };
-  const chiTiet: Record<string, string> = { LOGIN_BLOCKED: "WRONG_ROLE", PROFILE_UPDATE: "email,soDienThoai", DOCUMENT_DOWNLOAD: "t-1" };
+  const chiTiet: Record<string, string> = { LOGIN_BLOCKED: "WRONG_ROLE", PROFILE_UPDATE: "email,soDienThoai", DOCUMENT_DOWNLOAD: "t-1", APPLICATION_LIST: "tuKhoa", DOCUMENT_DELETE: "t-2 CT01" };
   const dong = Object.keys(nhan).map((thaoTac, i) => ({ ...DONG, id: `d${i}`, thaoTac, chiTiet: chiTiet[thaoTac] ?? null }));
   dong[1] = { ...dong[1], tenNguoiThucHien: null as unknown as string, tenDoiTuong: null as unknown as string };
   const daGoi = await moTrang(page, ADMIN, () => ({ json: trangKetQua(dong) }));
 
   const hang = page.getByTestId("audit-row");
-  await expect(hang).toHaveCount(11);
+  await expect(hang).toHaveCount(15);
   for (const [i, ten] of Object.values(nhan).entries()) await expect(hang.nth(i).locator("td").nth(2)).toHaveText(ten);
   await expect(hang.nth(0).locator("td").first()).toHaveText("16/12/2026 08:02:03");
   await expect(hang.nth(1).locator("td")).toContainText(["08:02:03", "—", "Đăng nhập sai", "—", "—"]);
   await expect(hang.nth(2)).toContainText("Sai phân hệ");
   await expect(hang.nth(4)).toContainText("Email, Số điện thoại");
   await expect(hang.nth(10)).toContainText("Tệp t-1");
+  await expect(hang.nth(11)).toContainText("Có từ khóa tìm kiếm");
+  await expect(hang.nth(14)).toContainText("Tệp t-2 CT01");
   expect(daGoi[0].searchParams.get("tuNgay")).toBe(ngayVn(6));
   expect(daGoi[0].searchParams.get("denNgay")).toBe(ngayVn(0));
   await expect(page.getByRole("link", { name: "Nhật ký" })).toBeVisible();
