@@ -23,6 +23,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
@@ -40,6 +41,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
 import vn.tthc.officer.tep.LuuTruS3Service;
 import vn.tthc.officer.test.PostgresTestcontainer;
+import vn.tthc.officer.xacthuc.KhoaNoiBoFilter;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -53,6 +55,7 @@ class NhatKyThaoTacApiTest {
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager quanLyGiaoDich;
+    @Value("${tthc.security.internal-key}") String khoaNoiBo;
     @MockitoSpyBean NhatKyThaoTacService nhatKy;
     @MockitoBean LuuTruS3Service luuTru;
 
@@ -240,6 +243,16 @@ class NhatKyThaoTacApiTest {
                 .containsExactly(
                         org.assertj.core.groups.Tuple.tuple("APPLICATION_LIST", canBo, null, null, "tuKhoa"),
                         org.assertj.core.groups.Tuple.tuple("ACCOUNT_LIST", canBo, null, null, null));
+    }
+
+    /** Cán bộ đã đăng nhập: IP lấy từ header chỉ khi request có khóa nội bộ, ngược lại lấy IP kết nối. */
+    @Test
+    void diaChiIp_chiTinHeaderCuaMayChuWeb() throws Exception {
+        for (String khoa : new String[] {khoaNoiBo, "khoa-sai"}) {
+            mvc.perform(get("/api/ho-so").header("Authorization", token).header(KhoaNoiBoFilter.HEADER, khoa)
+                    .header(KhoaNoiBoFilter.HEADER_IP, "203.0.113.7")).andExpect(status().isOk());
+        }
+        assertThat(choDu(2)).extracting(d -> d.get("dia_chi_ip")).containsExactly("203.0.113.7", "127.0.0.1");
     }
 
     @Test
