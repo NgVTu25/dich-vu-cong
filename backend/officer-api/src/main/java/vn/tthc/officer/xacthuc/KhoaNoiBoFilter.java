@@ -12,10 +12,13 @@ import org.springframework.http.MediaType;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 import vn.tthc.officer.config.TthcProperties;
+import vn.tthc.officer.nhatky.DongNhatKy;
 
 public class KhoaNoiBoFilter extends OncePerRequestFilter {
 
     public static final String HEADER = "X-Internal-Key";
+    /** IP của trình duyệt do máy chủ web gửi; chỉ tin khi kèm đúng khóa nội bộ. */
+    public static final String HEADER_IP = "X-Client-IP";
 
     private final byte[] khoaNoiBo;
 
@@ -36,7 +39,9 @@ public class KhoaNoiBoFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         boolean daDangNhap = SecurityContextHolder.getContext().getAuthentication() != null;
         String khoaNhan = req.getHeader(HEADER);
-        if (daDangNhap || khoaNhan != null && MessageDigest.isEqual(khoaNoiBo, khoaNhan.getBytes(StandardCharsets.UTF_8))) {
+        boolean quaMayChuWeb = khoaNhan != null && MessageDigest.isEqual(khoaNoiBo, khoaNhan.getBytes(StandardCharsets.UTF_8));
+        if (daDangNhap || quaMayChuWeb) {
+            req.setAttribute(DongNhatKy.THUOC_TINH_IP, quaMayChuWeb ? req.getHeader(HEADER_IP) : req.getRemoteAddr());
             chain.doFilter(req, res);
             return;
         }
