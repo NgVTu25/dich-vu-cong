@@ -147,9 +147,11 @@ test("Thông tin cá nhân mở từ tên trên tiêu đề", async ({ page }) =
   await page.goto("/ho-so");
   await page.getByRole("link", { name: "Nguyễn Văn An" }).click();
   await expect(page).toHaveURL("/thong-tin-ca-nhan");
-  for (const giaTri of ["001090000001", "an@example.com", "0900000001", "Số 1, Phường Ba Đình, Hà Nội"]) {
+  for (const giaTri of ["001090000001", "Số 1, Phường Ba Đình, Hà Nội"]) {
     await expect(page.getByRole("main")).toContainText(giaTri);
   }
+  await expect(page.getByLabel("Email")).toHaveValue("an@example.com");
+  await expect(page.getByLabel("Số điện thoại")).toHaveValue("0900000001");
 });
 
 for (const duongDan of ["/ho-so", "/ho-so/h1", "/thong-tin-ca-nhan"]) {

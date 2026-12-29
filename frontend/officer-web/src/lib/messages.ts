@@ -21,6 +21,9 @@ const MESSAGES = {
   "MSG-I006": "Đã duyệt tài khoản.",
   "MSG-I007": "Đã từ chối tài khoản.",
   "MSG-I019": "Mã tra cứu: {0}",
+  "MSG-I014": "Đã cập nhật thông tin liên hệ.",
+  "MSG-I015": "Đổi mật khẩu thành công. Vui lòng đăng nhập lại.",
+  "MSG-E004": "Mật khẩu xác nhận không khớp.",
 } as const;
 
 export type MessageId = keyof typeof MESSAGES;
