@@ -70,6 +70,7 @@ public class KiemTraToKhai {
         duLieu.properties().forEach(muc -> goc.set(muc.getKey(), muc.getValue()));
         Map<String, String> loi = new LinkedHashMap<>();
         duyet(thanhPhan, duLieu, goc, "duLieuToKhai.", loi);
+        kiemTraOKhoa(thanhPhan, duLieu, "duLieuToKhai.", false, loi);
         // Giá trị bịa ở ô điều khiển sẽ ẩn cả khối, nên phải thuộc danh sách lựa chọn.
         kiemTraLuaChon(thanhPhan, duLieu, oDieuKhien, loi);
         return loi;
@@ -141,6 +142,33 @@ public class KiemTraToKhai {
                 kiemTraTruong(tp, dong, tienTo, loi);
             }
         }
+    }
+
+    /**
+     * Ô khóa sẵn vẫn được lưu nên API gọi thẳng không được đổi giá trị mặc định, kể cả khi ô hoặc khối chứa nó đang ẩn.
+     * shortcut: ô khóa không khai defaultValue chưa kiểm tra vì có thể do server điền sẵn; xét thêm khi biểu mẫu dùng tới.
+     */
+    private void kiemTraOKhoa(JsonNode nut, JsonNode dong, String tienTo, boolean khoaTuKhoiCha, Map<String, String> loi) {
+        boolean khoa = khoaTuKhoiCha || nut.path("disabled").asBoolean(false);
+        String ten = nut.path("key").asString("");
+        if (nut.path("type").asString("").equals("datagrid")) {
+            JsonNode cacDong = dong.path(ten);
+            for (int i = 0; cacDong.isArray() && i < cacDong.size(); i++) {
+                kiemTraOKhoa(nut.path("components"), cacDong.get(i), tienTo + ten + "[" + i + "].", khoa, loi);
+            }
+            return;
+        }
+        JsonNode macDinh = nut.path("defaultValue");
+        JsonNode giaTri = dong.path(ten);
+        boolean coMacDinh = !macDinh.isMissingNode() && !macDinh.isNull() && !(macDinh.isString() && macDinh.asString().isEmpty());
+        boolean coGiaTri = !giaTri.isMissingNode() && !giaTri.isNull() && !(giaTri.isString() && giaTri.asString().isEmpty());
+        if (khoa && nut.has("type") && coMacDinh && coGiaTri
+                && (giaTri.isContainer() ? !giaTri.equals(macDinh) : !khopLuaChon(macDinh.asString(""), giaTri))) {
+            loi.put(tienTo + ten, thongBao("MSG-E002", nhan(nut)));
+        }
+        nut.path("components").forEach(con -> kiemTraOKhoa(con, dong, tienTo, khoa, loi));
+        nut.path("columns").forEach(cot -> kiemTraOKhoa(cot, dong, tienTo, khoa, loi));
+        if (nut.isArray()) nut.forEach(con -> kiemTraOKhoa(con, dong, tienTo, khoa, loi));
     }
 
     private void kiemTraBang(JsonNode tp, JsonNode dong, JsonNode goc, String tienTo, Map<String, String> loi) {

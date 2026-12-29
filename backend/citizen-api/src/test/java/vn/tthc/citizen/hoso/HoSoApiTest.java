@@ -597,6 +597,17 @@ class HoSoApiTest {
     }
 
     @Test
+    void draft_oversizedForm_isRejectedOnCreateAndUpdate() throws Exception {
+        String quaLon = "{\"ghiChu\":\"" + "a".repeat(HoSoService.SO_KY_TU_TO_KHAI_TOI_DA) + "\"}";
+        tao(congDan1, "{\"maThuTuc\":\"TAM_VANG\",\"duLieuToKhai\":" + quaLon + "}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.duLieuToKhai").exists());
+        String id = taoNhap(congDan1, "TAM_VANG");
+        mvc.perform(put("/api/ho-so/{id}", id).header("Authorization", congDan1).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"duLieuToKhai\":" + quaLon + "}")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.duLieuToKhai").exists());
+    }
+
+    @Test
     void submit_otherOwner_returns404() throws Exception {
         nop(congDan2, taoNhap(congDan1, "TAM_VANG")).andExpect(status().isNotFound());
     }

@@ -63,6 +63,29 @@ class KiemTraToKhaiTest {
     }
 
     @Test
+    void oKhoaSanKhongDoiDuoc() {
+        String form = "{'type':'textfield','key':'tt','defaultValue':'Chưa gửi','disabled':true},"
+                + "{'type':'number','key':'phi','defaultValue':7000,'disabled':true,"
+                + "'conditional':{'show':true,'when':'co','eq':'x'}}";
+        for (String rac : new String[]{"'Đã xác nhận'", "true", "['Chưa gửi']", "{'a':1}"}) {
+            assertThat(loi(form, "{'tt':" + rac + "}")).as(rac).containsKey("duLieuToKhai.tt");
+        }
+        assertThat(loi(form, "{'phi':0}")).containsKey("duLieuToKhai.phi");
+        assertThat(loi(form, "{'tt':'Chưa gửi','phi':7000}")).isEmpty();
+        assertThat(loi(form, "{'tt':'','phi':null}")).isEmpty();
+        assertThat(loi(form, "{}")).isEmpty();
+        String o = "{'type':'number','key':'phi','defaultValue':7000}";
+        for (String khoi : new String[]{
+                "{'type':'panel','key':'p','disabled':true,'components':[" + o + "]}",
+                "{'type':'panel','key':'p','hidden':true,'components':[{'type':'columns','key':'c','disabled':true,'columns':[{'components':[" + o + "]}]}]}"}) {
+            assertThat(loi(khoi, "{'phi':0}")).as(khoi).containsKey("duLieuToKhai.phi");
+        }
+        String bang = "{'type':'datagrid','key':'ds','initEmpty':true,'disabled':true,'components':[" + o + "]}";
+        assertThat(loi(bang, "{'ds':[{'phi':0}]}")).containsKey("duLieuToKhai.ds[0].phi");
+        assertThat(loi("{'type':'textfield','key':'ten','disabled':true,'defaultValue':''}", "{'ten':'An'}")).isEmpty();
+    }
+
+    @Test
     void duyetTrongPanelVaColumns() {
         String form = "{'type':'panel','key':'p','components':[{'type':'columns','key':'c','columns':[{'components':[" + HO_TEN + "]}]}]}";
         assertThat(loi(form, "{}")).containsKey("duLieuToKhai.hoTen");
