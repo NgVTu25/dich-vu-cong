@@ -36,7 +36,7 @@ import vn.tthc.citizen.hoso.HoSoDtos.YeuCauLietKe;
 @Service
 public class HoSoService {
 
-    static final int SO_KY_TU_TO_KHAI_TOI_DA = 500_000;
+    static final int SO_KY_TU_TO_KHAI_TOI_DA = 50_000;
     static final int SO_NHAP_TOI_DA = 20;
 
     private static final Locale VI = Locale.forLanguageTag("vi");
