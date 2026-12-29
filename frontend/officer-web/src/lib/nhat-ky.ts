@@ -34,6 +34,8 @@ const NHAN_CHI_TIET: Record<string, string> = {
   PENDING: "Chờ duyệt",
   REJECTED: "Đã từ chối",
   WRONG_ROLE: "Sai phân hệ",
+  LOCKED: "Tài khoản đang bị khóa",
+  DOI_CHIEU: "Đối chiếu dân cư",
   email: "Email",
   soDienThoai: "Số điện thoại",
   tuKhoa: "Có từ khóa tìm kiếm",

@@ -84,8 +84,8 @@ function QuanTriCanBo() {
     e.preventDefault();
     const form = e.currentTarget;
     const f = new FormData(form);
-    if (!xacNhanKhop(f)) return;
     setDatLai(null);
+    if (!xacNhanKhop(f)) return;
     const lay = (ten: string) => String(f.get(ten) ?? "");
     const than = { tenDangNhap: lay("tenDangNhap"), hoTen: lay("hoTen"), donVi: lay("donVi"), matKhau: lay("matKhau") };
     if (await thucHien(() => taoCanBo(than), msg("MSG-I021", than.tenDangNhap.trim().toLowerCase()))) {
