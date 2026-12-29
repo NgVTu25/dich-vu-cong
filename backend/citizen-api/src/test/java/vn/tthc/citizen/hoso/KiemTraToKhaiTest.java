@@ -97,6 +97,23 @@ class KiemTraToKhaiTest {
     }
 
     @Test
+    void tranDoDaiTheoLoaiO() {
+        for (String loai : new String[]{"textfield", "email", "phoneNumber"}) {
+            String o = "{'type':'" + loai + "','key':'o'}";
+            assertThat(loi(o, "{'o':'" + "a".repeat(501) + "'}")).as(loai).containsKey("duLieuToKhai.o");
+        }
+        String motDong = "{'type':'textfield','key':'o'}";
+        // Địa chỉ điền sẵn dài nhất: 255 + ", " + xã 100 + ", " + tỉnh 100.
+        assertThat(loi(motDong, "{'o':'" + "a".repeat(459) + "'}")).isEmpty();
+        String nhieuDong = "{'type':'textarea','key':'o'}";
+        assertThat(loi(nhieuDong, "{'o':'" + "a".repeat(5000) + "'}")).isEmpty();
+        assertThat(loi(nhieuDong, "{'o':'" + "a".repeat(5001) + "'}")).containsKey("duLieuToKhai.o");
+        String tuKhai = "{'type':'textfield','key':'o','validate':{'maxLength':300}}";
+        assertThat(loi(tuKhai, "{'o':'" + "a".repeat(300) + "'}")).isEmpty();
+        assertThat(loi(tuKhai, "{'o':'" + "a".repeat(301) + "'}")).containsKey("duLieuToKhai.o");
+    }
+
+    @Test
     void duyetTrongPanelVaColumns() {
         String form = "{'type':'panel','key':'p','components':[{'type':'columns','key':'c','columns':[{'components':[" + HO_TEN + "]}]}]}";
         assertThat(loi(form, "{}")).containsKey("duLieuToKhai.hoTen");

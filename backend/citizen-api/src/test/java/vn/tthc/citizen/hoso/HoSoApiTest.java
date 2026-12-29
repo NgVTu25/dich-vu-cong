@@ -103,6 +103,7 @@ class HoSoApiTest {
 
     @BeforeEach
     void layToken() {
+        jdbc.update("DELETE FROM HO_SO WHERE TRANG_THAI = 'DRAFT'"); // mỗi test tính trần số nháp từ đầu
         congDan1 = bearer("001090000001");
         congDan2 = bearer("001090000002");
     }
@@ -472,7 +473,7 @@ class HoSoApiTest {
     @Test
     void UT_043_deleteFile_ofOtherApplicationOrUnknown_returns404() throws Exception {
         String idTepKhac = themTep(taoNhap(congDan1, "TAM_TRU"), "CT01");
-        String id = taoNhap(congDan1, "TAM_TRU");
+        String id = taoNhap(congDan1, "TAM_VANG");
         for (String idTep : new String[] {idTepKhac, UUID.randomUUID().toString(), "abc"}) {
             xoaTep(congDan1, id, idTep).andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.message").value("Không tìm thấy tệp đính kèm."));
@@ -618,6 +619,37 @@ class HoSoApiTest {
     }
 
     @Test
+    void create_secondDraftOfSameProcedure_returns409_untilSubmitted() throws Exception {
+        String id = taoNhap(congDan1, "TAM_VANG");
+        String body = "{\"maThuTuc\":\"TAM_VANG\",\"duLieuToKhai\":{}}";
+        tao(congDan1, body).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("MSG-E038"));
+        taoNhap(congDan1, "TAM_TRU");
+        taoNhap(congDan2, "TAM_VANG");
+        nop(congDan1, id).andExpect(status().isOk());
+        tao(congDan1, body).andExpect(status().isCreated());
+    }
+
+    @Test
+    void create_concurrently_keepsOnlyOneDraft() throws Exception {
+        String body = "{\"maThuTuc\":\"TAM_VANG\",\"duLieuToKhai\":{}}";
+        var chan = new CyclicBarrier(4);
+        try (var nhom = Executors.newFixedThreadPool(4)) {
+            Callable<Integer> goi = () -> {
+                chan.await(5, TimeUnit.SECONDS);
+                return tao(congDan1, body).andReturn().getResponse().getStatus();
+            };
+            var ketQua = nhom.invokeAll(List.of(goi, goi, goi, goi)).stream().map(f -> {
+                try {
+                    return f.get();
+                } catch (Exception e) {
+                    throw new AssertionError(e);
+                }
+            }).toList();
+            assertThat(ketQua).containsExactlyInAnyOrder(201, 409, 409, 409);
+        }
+    }
+
+    @Test
     void submit_otherOwner_returns404() throws Exception {
         nop(congDan2, taoNhap(congDan1, "TAM_VANG")).andExpect(status().isNotFound());
     }
@@ -625,7 +657,8 @@ class HoSoApiTest {
     @Test
     void UT_054_list_onlyMine_newestFirst_paged() throws Exception {
         String cuaNguoiKhac = taoNhap(congDan1, "TAM_TRU");
-        for (int i = 0; i < 2; i++) taoNhap(congDan2, "TAM_TRU");
+        taoNhap(congDan2, "TAM_VANG");
+        taoNhap(congDan2, "GPLX");
         String moiNhat = taoNhap(congDan2, "TAM_TRU");
         lietKe(congDan2, "kichThuoc=2").andExpect(status().isOk())
                 .andExpect(jsonPath("$.danhSach", hasSize(2)))
@@ -779,6 +812,7 @@ class HoSoApiTest {
                         .andExpect(status().isCreated()));
                 assertThat(hoSo.get("phienBanBieuMau").asInt()).isEqualTo(Integer.parseInt(cap[1]));
                 assertThat(hoSo.get("bieuMau").toString().contains("truongMoi")).isEqualTo(cap[1].equals("" + moi));
+                jdbc.update("DELETE FROM HO_SO WHERE ID = ?::uuid", hoSo.get("id").asString());
             }
         } finally {
             khoiPhucTamTru(cu);
@@ -817,6 +851,7 @@ class HoSoApiTest {
                 assertThat(hoSo.get("phienBanBieuMau").asInt()).isEqualTo(cu);
                 assertThat(hoSo.get("bieuMau").toString()).doesNotContain("truongMoi");
             }
+            jdbc.update("DELETE FROM HO_SO WHERE ID = ?::uuid", id);
             assertThat(docJson(tao(congDan1, "{\"maThuTuc\":\"TAM_TRU\"}")).get("phienBanBieuMau").asInt()).isEqualTo(moi);
         } finally {
             khoiPhucTamTru(cu);

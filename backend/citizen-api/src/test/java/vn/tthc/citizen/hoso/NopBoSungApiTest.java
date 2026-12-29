@@ -58,6 +58,7 @@ class NopBoSungApiTest {
 
     @BeforeEach
     void layToken() {
+        jdbc.update("DELETE FROM HO_SO WHERE TRANG_THAI = 'DRAFT'"); // mỗi test tính trần số nháp từ đầu
         congDan1 = bearer("001090000001");
         congDan2 = bearer("001090000002");
     }

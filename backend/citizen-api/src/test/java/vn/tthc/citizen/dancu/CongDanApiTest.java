@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -32,6 +33,12 @@ class CongDanApiTest {
     @Autowired JwtService jwtService;
     @Autowired NguoiDungRepository users;
     @Autowired JdbcTemplate jdbc;
+
+    /** Mỗi thủ tục chỉ được một nháp, nên test sau không dùng lại nháp của test trước. */
+    @BeforeEach
+    void xoaNhap() {
+        jdbc.update("DELETE FROM HO_SO WHERE TRANG_THAI = 'DRAFT'");
+    }
 
     String bearer(String soCccd) {
         return "Bearer " + jwtService.phatHanh(users.findByTenDangNhap(soCccd).orElseThrow()).value();

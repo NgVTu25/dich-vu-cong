@@ -36,7 +36,7 @@ import vn.tthc.citizen.hoso.HoSoDtos.YeuCauLietKe;
 @Service
 public class HoSoService {
 
-    static final int SO_KY_TU_TO_KHAI_TOI_DA = 500_000;
+    static final int SO_KY_TU_TO_KHAI_TOI_DA = 50_000;
 
     private static final Locale VI = Locale.forLanguageTag("vi");
     private static final int DO_DAI_GHI_CHU_TOI_DA = 1000;
@@ -90,6 +90,11 @@ public class HoSoService {
             throw ApiException.duLieuKhongHopLe(Map.of("phienBanBieuMau", layThongBao("MSG-E002", "Phiên bản biểu mẫu")));
         }
         UUID idNguoiDung = CurrentUser.layMaNguoiDung();
+        // Mỗi người một nháp cho mỗi thủ tục; khóa đến hết giao dịch để hai request đồng thời không cùng tạo được.
+        hoSoRepository.khoaTaoNhap(idNguoiDung + ":" + thuTuc.getId());
+        if (hoSoRepository.existsByIdNguoiNopAndThuTucAndTrangThai(idNguoiDung, thuTuc, TrangThaiHoSo.DRAFT)) {
+            throw ApiException.tao(HttpStatus.CONFLICT, "MSG-E038");
+        }
         Instant thoiDiem = clock.instant();
         if (!khongCoDuLieu) chanToKhaiQuaLon(duLieuToKhai);
         int phienBan = phienBanBieuMau == null ? thuTuc.getPhienBan() : phienBanBieuMau;
