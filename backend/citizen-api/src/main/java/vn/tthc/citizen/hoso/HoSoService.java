@@ -37,7 +37,6 @@ import vn.tthc.citizen.hoso.HoSoDtos.YeuCauLietKe;
 public class HoSoService {
 
     static final int SO_KY_TU_TO_KHAI_TOI_DA = 50_000;
-    static final int SO_NHAP_TOI_DA = 20;
 
     private static final Locale VI = Locale.forLanguageTag("vi");
     private static final int DO_DAI_GHI_CHU_TOI_DA = 1000;
@@ -91,8 +90,9 @@ public class HoSoService {
             throw ApiException.duLieuKhongHopLe(Map.of("phienBanBieuMau", layThongBao("MSG-E002", "Phiên bản biểu mẫu")));
         }
         UUID idNguoiDung = CurrentUser.layMaNguoiDung();
-        // shortcut: đếm không khóa, gọi đồng thời có thể vượt vài nháp; khóa theo người dùng khi cần trần tuyệt đối.
-        if (hoSoRepository.countByIdNguoiNopAndTrangThai(idNguoiDung, TrangThaiHoSo.DRAFT) >= SO_NHAP_TOI_DA) {
+        // Mỗi người một nháp cho mỗi thủ tục; khóa đến hết giao dịch để hai request đồng thời không cùng tạo được.
+        hoSoRepository.khoaTaoNhap(idNguoiDung + ":" + thuTuc.getId());
+        if (hoSoRepository.existsByIdNguoiNopAndThuTucAndTrangThai(idNguoiDung, thuTuc, TrangThaiHoSo.DRAFT)) {
             throw ApiException.tao(HttpStatus.CONFLICT, "MSG-E038");
         }
         Instant thoiDiem = clock.instant();

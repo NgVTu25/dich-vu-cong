@@ -1,6 +1,7 @@
 /* Truy vấn bảng HO_SO, luôn lọc theo người nộp để không đọc được hồ sơ của người khác. */
 package vn.tthc.citizen.hoso;
 
+import vn.tthc.citizen.thutuc.ThuTuc;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.Optional;
@@ -44,5 +45,9 @@ public interface HoSoRepository extends JpaRepository<HoSo, UUID> {
                    vn.tthc.citizen.hoso.TrangThaiHoSo.NEED_SUPPLEMENT)""")
     int capNhatNgaySuaNeuDuocSua(@Param("id") UUID id, @Param("nguoiSua") UUID nguoiSua, @Param("thoiDiem") Instant thoiDiem);
 
-    long countByIdNguoiNopAndTrangThai(UUID idNguoiNop, TrangThaiHoSo trangThai);
+    boolean existsByIdNguoiNopAndThuTucAndTrangThai(UUID idNguoiNop, ThuTuc thuTuc, TrangThaiHoSo trangThai);
+
+    /** Khóa tư vấn của PostgreSQL, tự nhả khi giao dịch kết thúc; không cần dòng nào có sẵn để khóa. */
+    @Query(value = "SELECT count(*) FROM (SELECT pg_advisory_xact_lock(hashtextextended(:khoa, 0))) k", nativeQuery = true)
+    long khoaTaoNhap(String khoa);
 }
