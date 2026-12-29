@@ -43,4 +43,6 @@ public interface HoSoRepository extends JpaRepository<HoSo, UUID> {
              where h.id = :id and h.trangThai in (vn.tthc.citizen.hoso.TrangThaiHoSo.DRAFT,
                    vn.tthc.citizen.hoso.TrangThaiHoSo.NEED_SUPPLEMENT)""")
     int capNhatNgaySuaNeuDuocSua(@Param("id") UUID id, @Param("nguoiSua") UUID nguoiSua, @Param("thoiDiem") Instant thoiDiem);
+
+    long countByIdNguoiNopAndTrangThai(UUID idNguoiNop, TrangThaiHoSo trangThai);
 }

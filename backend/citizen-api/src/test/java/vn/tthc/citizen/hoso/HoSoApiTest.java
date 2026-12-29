@@ -103,6 +103,7 @@ class HoSoApiTest {
 
     @BeforeEach
     void layToken() {
+        jdbc.update("DELETE FROM HO_SO WHERE TRANG_THAI = 'DRAFT'"); // mỗi test tính trần số nháp từ đầu
         congDan1 = bearer("001090000001");
         congDan2 = bearer("001090000002");
     }
@@ -615,6 +616,18 @@ class HoSoApiTest {
         mvc.perform(put("/api/ho-so/{id}", id).header("Authorization", congDan1).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"duLieuToKhai\":" + toKhai + "}")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.duLieuToKhai.trangThaiXacNhan").value("Chưa gửi"));
+    }
+
+    @Test
+    void create_overDraftLimit_returns409_untilOneIsSubmitted() throws Exception {
+        jdbc.update("DELETE FROM HO_SO");
+        String idDau = taoNhap(congDan1, "TAM_VANG");
+        for (int i = 1; i < HoSoService.SO_NHAP_TOI_DA; i++) taoNhap(congDan1, "TAM_VANG");
+        String body = "{\"maThuTuc\":\"TAM_VANG\",\"duLieuToKhai\":{}}";
+        tao(congDan1, body).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("MSG-E038"));
+        taoNhap(congDan2, "TAM_VANG");
+        nop(congDan1, idDau).andExpect(status().isOk());
+        tao(congDan1, body).andExpect(status().isCreated());
     }
 
     @Test

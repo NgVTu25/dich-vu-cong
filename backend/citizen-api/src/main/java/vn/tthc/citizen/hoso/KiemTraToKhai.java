@@ -45,8 +45,9 @@ public class KiemTraToKhai {
     // Dòng lưu ý trên biểu mẫu TAM_TRU: thời hạn tạm trú tối đa 2 năm.
     private static final Set<String> HAN_TAM_TRU = Set.of("thoiHanTamTruDenNgay", "thoiHanTamTruDs", "thoiHanDeNghi");
     private static final int SO_NAM_TAM_TRU_TOI_DA = 2;
-    // Trần cho ô không khai maxLength.
-    private static final int DO_DAI_TOI_DA_MAC_DINH = 5000;
+    // Trần cho ô không khai maxLength. Ô một dòng phải chứa được địa chỉ điền sẵn: 255 + xã 100 + tỉnh 100 và dấu phẩy.
+    private static final int DO_DAI_O_MOT_DONG = 500;
+    private static final int DO_DAI_O_NHIEU_DONG = 5000;
     private static final Set<String> TOAN_TU = Set.of("isEqual", "isNotEqual", "isEmpty", "isNotEmpty");
 
     private final ObjectMapper mapper;
@@ -252,7 +253,7 @@ public class KiemTraToKhai {
         JsonNode luat = tp.path("validate");
         String loai = tp.path("type").asString("");
         int toiDa = luat.path("maxLength").asInt(0);
-        if (toiDa <= 0) toiDa = DO_DAI_TOI_DA_MAC_DINH;
+        if (toiDa <= 0) toiDa = loai.equals("textarea") ? DO_DAI_O_NHIEU_DONG : DO_DAI_O_MOT_DONG;
         if (chuoi.length() > toiDa) {
             loi.put(khoa, thongBao("MSG-E007", nhan(tp), String.valueOf(toiDa)));
         } else if (chuoi.length() < luat.path("minLength").asInt(0) || !khopMau(luat.path("pattern").asString(""), chuoi)
