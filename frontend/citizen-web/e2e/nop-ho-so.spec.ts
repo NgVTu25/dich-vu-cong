@@ -302,3 +302,14 @@ test("UT-S96 lưu nháp gửi phiên bản đang xem; nháp cũ vẫn hiện bi�
   await expect(oHoTen(page)).toHaveValue("Đã lưu");
   await expect(page.locator('input[name="data[truongMoi]"]')).toHaveCount(0);
 });
+
+test("Máy chủ từ chối tờ khai thì kể tên từng ô sai", async ({ page }) => {
+  const loi = {
+    code: "MSG-E006", message: "Dữ liệu không hợp lệ.",
+    fields: { "duLieuToKhai.tamVangDenNgay": "Tạm vắng đến ngày không được trước ngày bắt đầu." },
+  };
+  await moTrang(page, { nop: (r) => r.fulfill({ status: 400, json: loi }) });
+  await oHoTen(page).fill("An");
+  await nut(page, "Nộp hồ sơ").click();
+  await expect(page.getByTestId("form-error")).toHaveText(`${loi.message} ${loi.fields["duLieuToKhai.tamVangDenNgay"]}`);
+});
