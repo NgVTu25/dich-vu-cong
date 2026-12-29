@@ -9,7 +9,7 @@ const DA_NOP = {
   id: "h1", maHoSo: "HS-20261223-000001", maThuTuc: "TAM_TRU", tenThuTuc: "Đăng ký tạm trú", trangThai: "REJECTED",
   ngayNop: "2026-12-22T18:30:00Z", hanGiaiQuyet: "2026-12-28",
 };
-const NHAP = { ...DA_NOP, id: "h2", maHoSo: null, trangThai: "DRAFT", ngayNop: null, hanGiaiQuyet: null };
+const NHAP = { ...DA_NOP, id: "h2", ngaySua: "2026-12-23T02:00:00Z", maHoSo: null, trangThai: "DRAFT", ngayNop: null, hanGiaiQuyet: null };
 const CHI_TIET = {
   ...DA_NOP,
   bieuMau: { display: "form", components: [{ type: "textfield", key: "hoTen", label: "Họ tên", input: true }] },
@@ -94,7 +94,11 @@ test("Xóa nháp: hỏi lại, hủy thì giữ, đồng ý thì dòng biến m�
   const bang = page.getByTestId("application-list");
   await expect(bang.getByRole("button", { name: /^Xóa/ })).toHaveCount(1);
   const xoa = bang.getByRole("button", { name: "Xóa nháp Đăng ký tạm trú" });
-  page.once("dialog", (d) => d.dismiss());
+  await expect(bang.getByRole("row").nth(2)).toContainText("Sửa lần cuối 23/12/2026, 09:00");
+  page.once("dialog", (d) => {
+    expect(d.message()).toContain("23/12/2026, 09:00");
+    return d.dismiss();
+  });
   await xoa.click();
   await expect(bang.getByRole("row")).toHaveCount(3);
   expect(soLanXoa).toBe(0);

@@ -54,7 +54,7 @@ function DanhSachHoSo() {
   }
 
   async function xoaNhap(h: HoSoTomTat) {
-    if (!window.confirm(`Xóa hồ sơ nháp "${h.tenThuTuc}"? Tờ khai và tệp đính kèm sẽ mất hẳn.`)) return;
+    if (!window.confirm(`Xóa hồ sơ nháp "${h.tenThuTuc}" (sửa lần cuối ${formatDateTime(h.ngaySua)})? Tờ khai và tệp đính kèm sẽ mất hẳn.`)) return;
     setDangXoa(true);
     try {
       await xoaHoSoNhap(h.id);
@@ -96,7 +96,11 @@ function DanhSachHoSo() {
               {duLieu.danhSach.map((h) => (
                 <tr key={h.id}>
                   <td className="tabular-nums whitespace-nowrap">{h.maHoSo ?? "(chưa có)"}</td>
-                  <td>{h.tenThuTuc}</td>
+                  <td>
+                    {h.tenThuTuc}
+                    {/* Nháp chưa có mã và ngày nộp, nên cần mốc này để phân biệt các nháp cùng thủ tục. */}
+                    {h.trangThai === "DRAFT" && <span className="block text-xs text-[#57534E]">Sửa lần cuối {formatDateTime(h.ngaySua)}</span>}
+                  </td>
                   <td className="tabular-nums whitespace-nowrap">{formatDateTime(h.ngayNop)}</td>
                   <td className="tabular-nums whitespace-nowrap">{formatDate(h.hanGiaiQuyet)}</td>
                   <td><NhanTrangThai trangThai={h.trangThai} /></td>

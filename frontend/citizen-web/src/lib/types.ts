@@ -58,6 +58,7 @@ export type ThongTinTep = {
 
 export type HoSoTomTat = {
   id: string;
+  ngaySua: string;
   maHoSo: string | null;
   maThuTuc: string;
   tenThuTuc: string;
