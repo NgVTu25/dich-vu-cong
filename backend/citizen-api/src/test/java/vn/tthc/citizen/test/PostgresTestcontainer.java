@@ -8,7 +8,7 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.boot.webmvc.test.autoconfigure.MockMvcBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.testcontainers.postgresql.PostgreSQLContainer;
-import vn.tthc.citizen.security.KhoaNoiBoFilter;
+import vn.tthc.citizen.xacthuc.KhoaNoiBoFilter;
 
 /**
  * Khởi chạy PostgreSQL thật trong Docker cho integration test.
