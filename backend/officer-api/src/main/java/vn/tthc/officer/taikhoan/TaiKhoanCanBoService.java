@@ -121,6 +121,8 @@ public class TaiKhoanCanBoService {
     @Transactional(timeout = 5)
     public void moKhoa(UUID id) {
         doiTrangThai(id, TrangThaiNguoiDung.LOCKED, TrangThaiNguoiDung.ACTIVE);
+        // Mở khóa thì xóa luôn khóa tạm do đăng nhập sai, nếu không vẫn bị 429.
+        jdbc.update("UPDATE NGUOI_DUNG SET SO_LAN_DANG_NHAP_SAI = 0, KHOA_DANG_NHAP_DEN = NULL WHERE ID = :id", Map.of("id", id));
         ghiNhatKy(ThaoTac.ACCOUNT_UNLOCK, id);
     }
 
