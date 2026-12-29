@@ -4,7 +4,8 @@
  * nhưng API có thể bị gọi thẳng.
  * Luật giữa các ô ngày không khai được trong biểu mẫu nên đặt ở đây theo khóa ô.
  * shortcut: quản trị đổi khóa ô thì luật ngày không còn áp dụng; chuyển luật vào biểu mẫu khi khóa hay đổi.
- * shortcut: chưa đối chiếu giá trị với danh sách lựa chọn và min/max số; làm khi biểu mẫu cần.
+ * shortcut: chỉ đối chiếu danh sách lựa chọn khai sẵn trong biểu mẫu, không gọi danh sách lấy từ URL; lưu danh mục vào CSDL khi cần.
+ * shortcut: chưa kiểm tra min/max số; làm khi biểu mẫu cần.
  */
 package vn.tthc.citizen.hoso;
 
@@ -13,7 +14,9 @@ import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.node.StringNode;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.DateTimeException;
 import java.time.LocalDate;
@@ -34,12 +37,16 @@ public class KiemTraToKhai {
     private static final Locale VI = Locale.forLanguageTag("vi");
     private static final Pattern EMAIL = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
 
+    private static final Pattern SO = Pattern.compile("^-?\\d+(\\.\\d+)?$");
+
     private static final ZoneId MUI_GIO_VN = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final Set<String> KHONG_SAU_HOM_NAY =
             Set.of("ngaySinh", "ngaySinhDaiDien", "ngayCapGplx", "ngayTrungTuyen", "ngayKetLuan");
     // Dòng lưu ý trên biểu mẫu TAM_TRU: thời hạn tạm trú tối đa 2 năm.
     private static final Set<String> HAN_TAM_TRU = Set.of("thoiHanTamTruDenNgay", "thoiHanTamTruDs", "thoiHanDeNghi");
     private static final int SO_NAM_TAM_TRU_TOI_DA = 2;
+    // Trần cho ô không khai maxLength.
+    private static final int DO_DAI_TOI_DA_MAC_DINH = 5000;
     private static final Set<String> TOAN_TU = Set.of("isEqual", "isNotEqual", "isEmpty", "isNotEmpty");
 
     private final ObjectMapper mapper;
@@ -79,19 +86,44 @@ public class KiemTraToKhai {
         for (JsonNode con : nut.values()) docBieuMau(con, macDinh, oDieuKhien);
     }
 
-    /** shortcut: chỉ xét radio và ô điều khiển ngoài bảng; xét mọi ô chọn khi dữ liệu điền sẵn chắc chắn khớp danh sách. */
+    /** Ô điều khiển bị ẩn hoặc khóa không qua {@link #duyet} nhưng vẫn quyết định ô khác, nên phải đối chiếu riêng. */
     private void kiemTraLuaChon(JsonNode nut, JsonNode duLieu, Set<String> oDieuKhien, Map<String, String> loi) {
         if (nut.isObject() && nut.path("type").asString("").equals("datagrid")) return;
-        if (nut.isObject() && (nut.path("type").asString("").equals("radio") || oDieuKhien.contains(nut.path("key").asString("")))) {
+        if (nut.isObject() && oDieuKhien.contains(nut.path("key").asString(""))) {
             String khoa = nut.path("key").asString("");
-            JsonNode luaChon = nut.path("type").asString("").equals("radio") ? nut.path("values") : nut.path("data").path("values");
-            String giaTri = duLieu.path(khoa).isContainer() ? "" : duLieu.path(khoa).asString("");
-            if (luaChon.isArray() && !luaChon.isEmpty() && !giaTri.isEmpty()
-                    && luaChon.valueStream().noneMatch(muc -> muc.path("value").asString("").equals(giaTri))) {
-                loi.put("duLieuToKhai." + khoa, thongBao("MSG-E002", nhan(nut)));
+            JsonNode giaTri = duLieu.path(khoa);
+            if (!giaTri.isContainer() && !giaTri.asString("").isEmpty() && !thuocDanhSach(danhSachCoDinh(nut), giaTri)) {
+                loi.putIfAbsent("duLieuToKhai." + khoa, thongBao("MSG-E002", nhan(nut)));
             }
         }
         for (JsonNode con : nut.values()) kiemTraLuaChon(con, duLieu, oDieuKhien, loi);
+    }
+
+    /** Danh sách lựa chọn khai sẵn trong biểu mẫu; rỗng khi ô không phải ô chọn hoặc danh sách lấy từ URL. */
+    private static JsonNode danhSachCoDinh(JsonNode tp) {
+        String loai = tp.path("type").asString("");
+        if (!tp.path("dataSrc").asString("values").equals("values")) return tp.path("khongCo");
+        if (loai.equals("radio")) return tp.path("values");
+        return loai.equals("select") ? tp.path("data").path("values") : tp.path("khongCo");
+    }
+
+    private static boolean thuocDanhSach(JsonNode danhSach, JsonNode giaTri) {
+        return danhSach.isEmpty() || danhSach.valueStream().anyMatch(muc -> khopLuaChon(muc.path("value").asString(""), giaTri));
+    }
+
+    /** Form.io đổi lựa chọn "TRUE" thành true và "01" thành 1, nên không so nguyên chuỗi với hai kiểu này. */
+    private static boolean khopLuaChon(String luaChon, JsonNode giaTri) {
+        if (giaTri.isBoolean()) return luaChon.equalsIgnoreCase(giaTri.asString());
+        if (giaTri.isNumber() && SO.matcher(luaChon).matches()) return new BigDecimal(luaChon).compareTo(giaTri.decimalValue()) == 0;
+        return luaChon.equals(giaTri.asString(""));
+    }
+
+    /** Ô đánh dấu chỉ nhận true/false; nhóm ô đánh dấu chỉ nhận các khóa khai trong biểu mẫu. */
+    private static boolean dungKieuDanhDau(JsonNode tp, JsonNode giaTri) {
+        if (giaTri.isMissingNode() || giaTri.isNull() || giaTri.isString() && giaTri.asString().isEmpty()) return true;
+        if (!tp.path("type").asString("").equals("selectboxes")) return giaTri.isBoolean();
+        return giaTri.isObject() && giaTri.properties().stream()
+                .allMatch(muc -> muc.getValue().isBoolean() && thuocDanhSach(tp.path("values"), StringNode.valueOf(muc.getKey())));
     }
 
     private void duyet(JsonNode thanhPhan, JsonNode dong, JsonNode goc, String tienTo, Map<String, String> loi) {
@@ -134,6 +166,10 @@ public class KiemTraToKhai {
         JsonNode giaTri = dong.path(ten);
         JsonNode luat = tp.path("validate");
         String loai = tp.path("type").asString("");
+        if ((loai.equals("checkbox") || loai.equals("selectboxes")) && !dungKieuDanhDau(tp, giaTri)) {
+            loi.put(khoa, thongBao("MSG-E002", nhan(tp)));
+            return;
+        }
         if (trong(loai, giaTri)) {
             if (luat.path("required").asBoolean(false)) {
                 loi.put(khoa, thongBao(loai.equals("select") || loai.equals("radio") ? "MSG-E008" : "MSG-E001", nhan(tp)));
@@ -142,13 +178,15 @@ public class KiemTraToKhai {
         }
         if (loai.equals("checkbox") || loai.equals("selectboxes")) return;
         Iterable<JsonNode> cacGiaTri = tp.path("multiple").asBoolean(false) && giaTri.isArray() ? giaTri.values() : List.of(giaTri);
-        boolean oChon = loai.equals("select") || loai.equals("radio");
+        JsonNode danhSach = danhSachCoDinh(tp);
         for (JsonNode muc : cacGiaTri) {
             if (loai.equals("datetime")) {
                 kiemTraNgay(tp, dong, muc, khoa, loi);
-            } else if (muc.isString() || muc.isNumber() || oChon && muc.isBoolean()) {
+            } else if (muc.isString() || muc.isNumber() || muc.isBoolean() && !danhSach.isEmpty()) {
                 // Số gửi thay chuỗi vẫn phải qua mẫu và độ dài.
-                kiemTraChuoi(tp, muc.asString(), khoa, loi);
+                boolean saiSo = loai.equals("number") && !muc.isNumber() && !SO.matcher(muc.asString()).matches();
+                if (!saiSo && thuocDanhSach(danhSach, muc)) kiemTraChuoi(tp, muc.asString(), khoa, loi);
+                else loi.put(khoa, thongBao("MSG-E002", nhan(tp)));
             } else {
                 loi.put(khoa, thongBao("MSG-E002", nhan(tp)));
             }
@@ -159,7 +197,8 @@ public class KiemTraToKhai {
         JsonNode luat = tp.path("validate");
         String loai = tp.path("type").asString("");
         int toiDa = luat.path("maxLength").asInt(0);
-        if (toiDa > 0 && chuoi.length() > toiDa) {
+        if (toiDa <= 0) toiDa = DO_DAI_TOI_DA_MAC_DINH;
+        if (chuoi.length() > toiDa) {
             loi.put(khoa, thongBao("MSG-E007", nhan(tp), String.valueOf(toiDa)));
         } else if (chuoi.length() < luat.path("minLength").asInt(0) || !khopMau(luat.path("pattern").asString(""), chuoi)
                 || loai.equals("email") && !EMAIL.matcher(chuoi).matches()) {

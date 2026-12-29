@@ -39,6 +39,30 @@ class KiemTraToKhaiTest {
     }
 
     @Test
+    void oDanhDauVaOSoKhongNhanRac() {
+        String nhom = "{'type':'selectboxes','key':'nhan','values':[{'value':'a'},{'value':'b'}]}";
+        for (String rac : new String[]{"{'bia':true}", "'abc'", "{'a':'x'}", "['a']"}) {
+            assertThat(loi(nhom, "{'nhan':" + rac + "}")).as(rac).containsKey("duLieuToKhai.nhan");
+        }
+        assertThat(loi(nhom, "{'nhan':{'a':true,'b':false}}")).isEmpty();
+        assertThat(loi("{'type':'checkbox','key':'o'}", "{'o':'abc'}")).containsKey("duLieuToKhai.o");
+        assertThat(loi("{'type':'number','key':'n'}", "{'n':'abc'}")).containsKey("duLieuToKhai.n");
+        assertThat(loi("{'type':'number','key':'n'}", "{'n':12.5}")).isEmpty();
+    }
+
+    @Test
+    void luaChonHopLeKhongBiBaoSai() {
+        String chon = "{'type':'select','key':'c','data':{'values':[{'value':'TRUE'},{'value':'01'}]}}";
+        assertThat(loi(chon, "{'c':true}")).isEmpty();
+        assertThat(loi(chon, "{'c':1}")).isEmpty();
+        assertThat(loi(chon, "{'c':2}")).containsKey("duLieuToKhai.c");
+        String nhieu = "{'type':'select','key':'c','multiple':true,'data':{'values':[{'value':'A'},{'value':'B'}]}}";
+        assertThat(loi(nhieu, "{'c':['A','B']}")).isEmpty();
+        String radioUrl = "{'type':'radio','key':'t','dataSrc':'url','values':[{'label':'','value':''}]}";
+        assertThat(loi(radioUrl, "{'t':1}")).isEmpty();
+    }
+
+    @Test
     void duyetTrongPanelVaColumns() {
         String form = "{'type':'panel','key':'p','components':[{'type':'columns','key':'c','columns':[{'components':[" + HO_TEN + "]}]}]}";
         assertThat(loi(form, "{}")).containsKey("duLieuToKhai.hoTen");

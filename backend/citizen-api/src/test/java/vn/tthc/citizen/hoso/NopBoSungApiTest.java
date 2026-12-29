@@ -227,4 +227,19 @@ class NopBoSungApiTest {
         nop(id).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("MSG-E011"));
         assertThat(docHoSo(id)).containsEntry("MA_HO_SO", maHoSo).containsEntry("TRANG_THAI", "NEED_SUPPLEMENT");
     }
+
+    @Test
+    void resubmit_invalidForm_isRejectedAndStaysNeedSupplement() throws Exception {
+        String id = taoHoSoCanBoSung();
+        String toKhai = ToKhaiMau.cua("TAM_VANG").replace("\"lyDoTamVang\":\"Mẫu\"", "\"lyDoTamVang\":\"\"")
+                .replace("\"hinhThucNhanKetQua\":\"NHAN_TRUC_TIEP\"", "\"hinhThucNhanKetQua\":\"GIA_TRI_BIA\"");
+        mvc.perform(put("/api/ho-so/{id}", id).header("Authorization", congDan1).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"duLieuToKhai\":" + toKhai + "}")).andExpect(status().isOk());
+
+        nopBoSung(congDan1, id, null).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MSG-E006"))
+                .andExpect(jsonPath("$.fields['duLieuToKhai.lyDoTamVang']").exists())
+                .andExpect(jsonPath("$.fields['duLieuToKhai.hinhThucNhanKetQua']").exists());
+        assertThat(docHoSo(id).get("TRANG_THAI")).isEqualTo("NEED_SUPPLEMENT");
+    }
 }
