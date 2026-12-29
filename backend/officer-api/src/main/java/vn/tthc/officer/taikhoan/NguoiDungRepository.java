@@ -3,9 +3,11 @@
  */
 package vn.tthc.officer.taikhoan;
 
+import jakarta.persistence.LockModeType;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -14,6 +16,11 @@ import org.springframework.transaction.annotation.Transactional;
 public interface NguoiDungRepository extends JpaRepository<NguoiDung, UUID> {
 
     Optional<NguoiDung> findByTenDangNhap(String tenDangNhap);
+
+    /** Khóa dòng trước khi sửa, để không ghi đè mật khẩu hay trạng thái vừa được đổi bởi request khác. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT n FROM NguoiDung n WHERE n.maNguoiDung = :maNguoiDung")
+    Optional<NguoiDung> khoaTheoMa(@Param("maNguoiDung") UUID maNguoiDung);
 
     /**
      * Tính trước một lần sai, lần thứ 5 liên tiếp thì khóa 15 phút. Trả 0 khi tài khoản đang bị khóa.

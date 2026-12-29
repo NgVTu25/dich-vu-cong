@@ -100,6 +100,10 @@ public class XacThucService {
             ghiDangNhap(ThaoTac.LOGIN_BLOCKED, nguoiDung.getMaNguoiDung(), "REJECTED");
             throw ApiException.tao(HttpStatus.FORBIDDEN, "MSG-E018", nguoiDung.getGhiChuDuyet());
         }
+        if (nguoiDung.getTrangThai() != TrangThaiNguoiDung.ACTIVE) {
+            ghiDangNhap(ThaoTac.LOGIN_BLOCKED, nguoiDung.getMaNguoiDung(), nguoiDung.getTrangThai().name());
+            throw ApiException.khongCoQuyen("Tài khoản không hoạt động");
+        }
         return new PhienDangNhap(jwtService.phatHanh(nguoiDung), tokenLamMoiService.phatHanh(nguoiDung.getMaNguoiDung()),
                 ThongTinNguoiDung.tuNguoiDung(nguoiDung));
     }
@@ -292,7 +296,8 @@ public class XacThucService {
     }
 
     private NguoiDung layTaiKhoan() {
-        return nguoiDungRepository.findById(CurrentUser.layMaNguoiDung())
+        return nguoiDungRepository.khoaTheoMa(CurrentUser.layMaNguoiDung())
+                .filter(u -> u.getTrangThai() == TrangThaiNguoiDung.ACTIVE)
                 .orElseThrow(() -> ApiException.chuaXacThuc("Tài khoản không còn tồn tại"));
     }
 

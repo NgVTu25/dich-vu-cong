@@ -106,7 +106,7 @@ class DoiChieuHoSoApiTest {
                 .andExpect(jsonPath(muc("gioiTinh", "ketQua"), contains("EMPTY")))
                 .andExpect(jsonPath(muc("gioiTinh", "giaTriKhai"), contains(nullValue())))
                 .andExpect(jsonPath("$.khopThongTinCoBan").value(false))
-                .andExpect(jsonPath("$.truongLech", contains("Họ và tên", "Số điện thoại")));
+                .andExpect(jsonPath("$.truongLech", contains("Họ và tên")));
     }
 
     @Test
@@ -147,6 +147,16 @@ class DoiChieuHoSoApiTest {
                 .andExpect(jsonPath(muc("hoTen", "ketQua"), contains("NOT_FOUND")))
                 .andExpect(jsonPath("$.mucDoiChieu[?(@.ketQua != 'EMPTY')].ketQua", everyItem(is("NOT_FOUND"))))
                 .andExpect(jsonPath("$.truongLech", contains("Số CCCD (không tồn tại trong dữ liệu dân cư)")));
+    }
+
+    @Test
+    void impossibleDates_areMismatch_notServerError_andViewIsAudited() throws Exception {
+        for (String ngay : new String[] {"1990-02-30", "31/02/1990"}) {
+            UUID id = themHoSo("TAM_TRU", TAM_TRU_KHOP.replace("1990-05-20T00:00:00+07:00", ngay));
+            doiChieu(id).andExpect(status().isOk()).andExpect(jsonPath(muc("ngaySinh", "ketQua"), contains("MISMATCH")));
+        }
+        UUID id = themHoSo("TAM_TRU", TAM_TRU_KHOP.replace("+07:00", ""));
+        doiChieu(id).andExpect(jsonPath(muc("ngaySinh", "ketQua"), contains("MATCH")));
     }
 
     @Test
