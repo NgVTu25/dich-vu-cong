@@ -58,6 +58,7 @@ class XacThucApiTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired ObjectMapper json;
     @Autowired TthcProperties props;
+    @Autowired JwtService jwtService;
     @Autowired NguoiDungRepository users;
     @Autowired PasswordEncoder passwordEncoder;
 
@@ -91,6 +92,15 @@ class XacThucApiTest {
         mvc.perform(get("/api/xac-thuc/toi").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.tenDangNhap").value("001090000001"));
+    }
+
+    @Test
+    void issuedToken_carriesNoPersonalData() throws Exception {
+        String resp = login("001090000001", "Congdan@123").andReturn().getResponse().getContentAsString();
+        String token = json.readTree(resp).get("token").asString();
+        assertThat(jwtService.layBoGiaiMa().decode(token).getClaims())
+                .containsKeys("sub", "role", "iss", "iat", "exp")
+                .doesNotContainKeys("username", "name");
     }
 
     @Test

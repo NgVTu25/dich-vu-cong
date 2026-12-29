@@ -23,8 +23,6 @@ import vn.tthc.officer.taikhoan.NguoiDung;
 public class JwtService {
 
     public static final String CLAIM_ROLE = "role";
-    public static final String CLAIM_USERNAME = "username";
-    public static final String CLAIM_NAME = "name";
 
     private final JwtEncoder encoder;
     private final NimbusJwtDecoder decoder;
@@ -48,9 +46,7 @@ public class JwtService {
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer(props.issuer()).issuedAt(now).expiresAt(expiresAt)
                 .subject(nguoiDung.getMaNguoiDung().toString())
-                .claim(CLAIM_USERNAME, nguoiDung.getTenDangNhap())
                 .claim(CLAIM_ROLE, nguoiDung.getVaiTro().name())
-                .claim(CLAIM_NAME, nguoiDung.getHoTen())
                 .build();
         String token = encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
                 .getTokenValue();

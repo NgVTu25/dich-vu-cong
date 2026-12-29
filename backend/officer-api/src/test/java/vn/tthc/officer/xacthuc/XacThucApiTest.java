@@ -40,6 +40,7 @@ class XacThucApiTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired TthcProperties props;
+    @Autowired JwtService jwtService;
     @Autowired JdbcTemplate jdbc;
     @Autowired NguoiDungRepository nguoiDungRepository;
     @Autowired PasswordEncoder passwordEncoder;
@@ -62,6 +63,15 @@ class XacThucApiTest {
         mvc.perform(get("/api/xac-thuc/toi").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.tenDangNhap").value("canbo1"));
+    }
+
+    @Test
+    void tokenPhatHanh_khongChuaDuLieuCaNhan() throws Exception {
+        String resp = dangNhap("canbo1", "Canbo@123").andReturn().getResponse().getContentAsString();
+        String token = json.readTree(resp).get("token").asString();
+        assertThat(jwtService.layBoGiaiMa().decode(token).getClaims())
+                .containsKeys("sub", "role", "iss", "iat", "exp")
+                .doesNotContainKeys("username", "name");
     }
 
     @Test
