@@ -117,6 +117,17 @@ class ToKhaiThatTest {
         kiem.assertAll();
     }
 
+    @Test
+    void oKhoaSanTrenBieuMauThatKhongDoiDuoc() {
+        String mau = jdbc.queryForObject(SQL_BIEU_MAU, String.class, "TAM_TRU");
+        ObjectNode duLieu = (ObjectNode) json.readTree(ToKhaiMau.cua("TAM_TRU"));
+        duLieu.put("trangThaiXacNhan", "Đã xác nhận").put("mucLePhi", 0);
+        assertThat(kiemTra.kiemTra(mau, duLieu.toString()))
+                .containsOnlyKeys("duLieuToKhai.trangThaiXacNhan", "duLieuToKhai.mucLePhi");
+        duLieu.put("trangThaiXacNhan", "Chưa gửi").put("mucLePhi", 7000);
+        assertThat(kiemTra.kiemTra(mau, duLieu.toString())).isEmpty();
+    }
+
     private void kiemO(SoftAssertions kiem, ObjectNode duLieu, String khoa, String moTa) {
         kiem.assertThat(kiemTra.kiemTra(bieuMau, duLieu.toString())).as(khoa + " = " + moTa).containsKey("duLieuToKhai." + khoa);
     }
