@@ -65,7 +65,7 @@ test.describe("Mã tra cứu (DD_F-CM-003)", () => {
       const traLoi = (status: number, body: unknown) =>
         res.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(body));
       if (req.url === "/api/xac-thuc/toi") return traLoi(200, { id: "1", tenDangNhap: "u", hoTen: "Người Thử", vaiTro: "OFFICER" });
-      if (req.url?.startsWith("/api/ho-so?") || req.url === "/api/ho-so")
+      if (req.url === "/api/ho-so/tim-kiem")
         return traLoi(500, { message: "Hệ thống đang bận, vui lòng thử lại sau.", traceId: "ma-loi-0001" });
       if (req.url?.startsWith("/api/ho-so/")) return traLoi(404, { message: "Không tìm thấy hồ sơ." });
       return traLoi(200, req.url === "/api/thu-tuc" ? [] : {});

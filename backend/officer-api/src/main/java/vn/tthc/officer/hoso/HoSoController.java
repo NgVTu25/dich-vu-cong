@@ -8,6 +8,7 @@ import vn.tthc.officer.common.Params;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import org.springframework.context.MessageSource;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -26,6 +27,7 @@ import vn.tthc.officer.nhatky.NhatKyThaoTacService;
 import vn.tthc.officer.hoso.HoSoDtos.HoSoChiTiet;
 import vn.tthc.officer.hoso.HoSoDtos.HoSoTomTat;
 import vn.tthc.officer.hoso.HoSoDtos.YeuCauQuyetDinh;
+import vn.tthc.officer.hoso.HoSoDtos.YeuCauTimKiem;
 
 @RestController
 @RequestMapping("/api/ho-so")
@@ -50,9 +52,21 @@ public class HoSoController {
     public KetQuaTrang<HoSoTomTat> layDanhSach(
             @RequestParam(name = "trangThai", required = false) String trangThaiTho,
             @RequestParam(defaultValue = "") String maThuTuc,
-            @RequestParam(defaultValue = "") String tuKhoa,
             @RequestParam(name = "trang", required = false) String trangTho,
             @RequestParam(name = "kichThuoc", required = false) String kichThuocTho) {
+        return traCuu(trangThaiTho, maThuTuc, "", trangTho, kichThuocTho);
+    }
+
+    /** Tìm theo mã hồ sơ, CCCD, họ tên; dùng POST để từ khóa không vào log của máy chủ trung gian. */
+    @PostMapping("/tim-kiem")
+    public KetQuaTrang<HoSoTomTat> timKiem(@RequestBody(required = false) YeuCauTimKiem yeuCau) {
+        var y = yeuCau != null ? yeuCau : new YeuCauTimKiem(null, null, null, null, null);
+        return traCuu(y.trangThai(), Objects.toString(y.maThuTuc(), ""), Objects.toString(y.tuKhoa(), ""),
+                y.trang(), y.kichThuoc());
+    }
+
+    private KetQuaTrang<HoSoTomTat> traCuu(String trangThaiTho, String maThuTuc, String tuKhoa, String trangTho,
+                                           String kichThuocTho) {
         Map<String, String> loiTruong = new LinkedHashMap<>();
         TrangThaiHoSo trangThai = MOI_TRANG_THAI.equals(trangThaiTho) ? null
                 : Params.layThamSoEnum(trangThaiTho, TrangThaiHoSo.SUBMITTED, TrangThaiHoSo.class,
