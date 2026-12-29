@@ -62,27 +62,38 @@ class KiemTraToKhaiTest {
         assertThat(loi(radioUrl, "{'t':1}")).isEmpty();
     }
 
+    private String ghiKhoa(String thanhPhan, String duLieu) {
+        return kiemTra.ghiMacDinhOKhoa("{\"components\":[" + thanhPhan.replace('\'', '"') + "]}", duLieu.replace('\'', '"'))
+                .replace('"', '\'');
+    }
+
     @Test
-    void oKhoaSanKhongDoiDuoc() {
-        String form = "{'type':'textfield','key':'tt','defaultValue':'Chưa gửi','disabled':true},"
-                + "{'type':'number','key':'phi','defaultValue':7000,'disabled':true,"
+    void oKhoaLuonLayGiaTriMacDinh() {
+        String o = "{'type':'number','key':'phi','defaultValue':7000,'disabled':true}";
+        for (String gui : new String[]{"{'phi':0}", "{'phi':null}", "{'phi':''}", "{'phi':{'a':1}}", "{}"}) {
+            assertThat(ghiKhoa(o, gui)).as(gui).isEqualTo("{'phi':7000}");
+        }
+        String an = "{'type':'number','key':'phi','defaultValue':7000,'disabled':true,"
                 + "'conditional':{'show':true,'when':'co','eq':'x'}}";
-        for (String rac : new String[]{"'Đã xác nhận'", "true", "['Chưa gửi']", "{'a':1}"}) {
-            assertThat(loi(form, "{'tt':" + rac + "}")).as(rac).containsKey("duLieuToKhai.tt");
-        }
-        assertThat(loi(form, "{'phi':0}")).containsKey("duLieuToKhai.phi");
-        assertThat(loi(form, "{'tt':'Chưa gửi','phi':7000}")).isEmpty();
-        assertThat(loi(form, "{'tt':'','phi':null}")).isEmpty();
-        assertThat(loi(form, "{}")).isEmpty();
-        String o = "{'type':'number','key':'phi','defaultValue':7000}";
-        for (String khoi : new String[]{
-                "{'type':'panel','key':'p','disabled':true,'components':[" + o + "]}",
-                "{'type':'panel','key':'p','hidden':true,'components':[{'type':'columns','key':'c','disabled':true,'columns':[{'components':[" + o + "]}]}]}"}) {
-            assertThat(loi(khoi, "{'phi':0}")).as(khoi).containsKey("duLieuToKhai.phi");
-        }
-        String bang = "{'type':'datagrid','key':'ds','initEmpty':true,'disabled':true,'components':[" + o + "]}";
-        assertThat(loi(bang, "{'ds':[{'phi':0}]}")).containsKey("duLieuToKhai.ds[0].phi");
-        assertThat(loi("{'type':'textfield','key':'ten','disabled':true,'defaultValue':''}", "{'ten':'An'}")).isEmpty();
+        assertThat(ghiKhoa(an, "{'co':'y','phi':0}")).isEqualTo("{'co':'y'}");
+        assertThat(ghiKhoa(an, "{'co':'x'}")).isEqualTo("{'co':'x','phi':7000}");
+        String con = "{'type':'number','key':'phi','defaultValue':7000}";
+        String khoi = "{'type':'panel','key':'p','disabled':true,'components':[{'type':'columns','key':'c','columns':[{'components':["
+                + con + "]}]}]}";
+        assertThat(ghiKhoa(khoi, "{'phi':0}")).isEqualTo("{'phi':7000}");
+        String bang = "{'type':'datagrid','key':'ds','disabled':true,'components':[" + con + "]}";
+        assertThat(ghiKhoa(bang, "{'ds':[{'phi':0},{}]}")).isEqualTo("{'ds':[{'phi':7000},{'phi':7000}]}");
+        assertThat(ghiKhoa("{'type':'textfield','key':'ten','disabled':true,'defaultValue':''}", "{'ten':'An'}"))
+                .isEqualTo("{'ten':'An'}");
+        assertThat(ghiKhoa(con, "{'phi':0}")).isEqualTo("{'phi':0}");
+        String toanTuLa = "{'type':'number','key':'phi','defaultValue':7000,'disabled':true,'conditional':{'show':true,"
+                + "'conditions':[{'component':'tuoi','operator':'greaterThan','value':18}]}}";
+        assertThat(ghiKhoa(toanTuLa, "{'tuoi':20,'phi':0}")).isEqualTo("{'tuoi':20,'phi':7000}");
+        String bangKhoa = "{'type':'datagrid','key':'ds','disabled':true,'defaultValue':[{'ten':'A'}],"
+                + "'components':[{'type':'textfield','key':'ten'}]}";
+        assertThat(ghiKhoa(bangKhoa, "{'ds':[{'ten':'bia'},{'ten':'X'}]}")).isEqualTo("{'ds':[{'ten':'A'}]}");
+        String bangTrong = bangKhoa.replace("[{'ten':'A'}]", "[{}]");
+        assertThat(ghiKhoa(bangTrong, "{'ds':[{'ten':'X'}]}")).isEqualTo("{'ds':[{'ten':'X'}]}");
     }
 
     @Test
