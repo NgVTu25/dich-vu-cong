@@ -11,6 +11,7 @@ import "@/app/formio.css";
 import type { DuLieuToKhai } from "@/lib/types";
 
 type BieuMauFormio = {
+  submit: () => Promise<unknown>;
   ready: Promise<unknown>;
   setSubmission: (submission: { data: DuLieuToKhai }) => Promise<unknown>;
 };
@@ -18,9 +19,13 @@ type BieuMauFormio = {
 type Props = {
   bieuMau: Record<string, unknown>;
   duLieuToKhai: DuLieuToKhai;
+  /** Xem trước biểu mẫu: cho nhập và kiểm tra thử, không gửi đi đâu. */
+  nhapThu?: boolean;
+  onSanSang?: (formio: { submit: () => Promise<unknown> }) => void;
 };
 
 const CHI_DOC = { readOnly: true };
+const NHAP_THU = {};
 const DAU_BAT_BUOC = /\s*:?\s*(?:\(\*\)|\*)\s*$/;
 
 /** Form.io tự thêm dấu * cho ô bắt buộc, nên bỏ dấu (*) có sẵn trong nhãn. */
@@ -32,7 +37,7 @@ function boDauBatBuocThua(bieuMau: Record<string, unknown>) {
   );
 }
 
-export default function BieuMau({ bieuMau, duLieuToKhai }: Props) {
+export default function BieuMau({ bieuMau, duLieuToKhai, nhapThu, onSanSang }: Props) {
   const [sanSang, setSanSang] = useState(false);
   const src = useMemo(() => boDauBatBuocThua(bieuMau), [bieuMau]);
 
@@ -43,15 +48,16 @@ export default function BieuMau({ bieuMau, duLieuToKhai }: Props) {
       await formio.ready;
       await formio.setSubmission({ data: duLieuToKhai });
       setSanSang(true);
+      onSanSang?.(formio);
     },
-    [duLieuToKhai],
+    [duLieuToKhai, onSanSang],
   );
 
   return (
     <div className="formio-scope" data-testid="formio-form" data-ready={sanSang}>
       {!sanSang && <p role="status" className="mb-3 text-sm">Đang tải biểu mẫu...</p>}
       <div inert={!sanSang} className={sanSang ? "" : "opacity-50"}>
-        <Form src={src} options={CHI_DOC} onFormReady={khiDungXong} />
+        <Form src={src} options={nhapThu ? NHAP_THU : CHI_DOC} onFormReady={khiDungXong} />
       </div>
     </div>
   );
