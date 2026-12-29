@@ -2,6 +2,7 @@
 package vn.tthc.citizen.xacthuc;
 
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -226,6 +227,74 @@ public class XacThucService {
     }
 
     private static boolean laRong(String s) { return s == null || s.isEmpty(); }
+
+    @Transactional(timeout = 3)
+    public ThongTinNguoiDung suaThongTin(String email, String soDienThoai) {
+        String emailMoi = email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
+        String soMoi = soDienThoai == null ? "" : soDienThoai.trim();
+        Map<String, String> loi = new LinkedHashMap<>();
+        if (emailMoi.isEmpty()) themLoi(loi, "email", "MSG-E001");
+        else if (emailMoi.length() > 150) themLoi(loi, "email", "MSG-E007", 150);
+        else if (!emailMoi.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")) themLoi(loi, "email", "MSG-E002");
+        if (soMoi.isEmpty()) themLoi(loi, "soDienThoai", "MSG-E001");
+        else if (!soMoi.matches("0[0-9]{9}")) themLoi(loi, "soDienThoai", "MSG-E002");
+        if (!loi.isEmpty()) throw ApiException.duLieuKhongHopLe(loi);
+
+        NguoiDung nguoiDung = layTaiKhoan();
+        UUID id = nguoiDung.getMaNguoiDung();
+        List<String> daDoi = new ArrayList<>();
+        if (!emailMoi.equals(nguoiDung.getEmail())) daDoi.add("email");
+        if (!soMoi.equals(nguoiDung.getSoDienThoai())) daDoi.add("soDienThoai");
+        if (daDoi.isEmpty()) return ThongTinNguoiDung.tuNguoiDung(nguoiDung);
+        nguoiDung.suaLienHe(emailMoi, soMoi);
+        try {
+            nguoiDungRepository.saveAndFlush(nguoiDung);
+        } catch (DataIntegrityViolationException e) {
+            // Unique index trên lower(EMAIL) là nơi duy nhất kiểm tra trùng, nên hai request cùng lúc không lọt được.
+            if (e.getMostSpecificCause() instanceof SQLException loiSql && "23505".equals(loiSql.getSQLState())) {
+                throw ApiException.tao(HttpStatus.CONFLICT, "MSG-E022");
+            }
+            throw e;
+        }
+        nhatKy.ghiNgay(List.of(DongNhatKy.veTaiKhoan(ThaoTac.PROFILE_UPDATE, id, id, String.join(",", daDoi))));
+        log.info("profile.updated userId={}", id);
+        return ThongTinNguoiDung.tuNguoiDung(nguoiDung);
+    }
+
+    // noRollbackFor: lần nhập sai mật khẩu hiện tại phải được lưu để tính khóa.
+    @Transactional(timeout = 5, noRollbackFor = ApiException.class)
+    public void doiMatKhau(String matKhauHienTai, String matKhauMoi) {
+        Map<String, String> loi = new LinkedHashMap<>();
+        if (matKhauHienTai == null || matKhauHienTai.isEmpty()) themLoi(loi, "matKhauHienTai", "MSG-E001");
+        if (matKhauMoi == null || matKhauMoi.isEmpty()) themLoi(loi, "matKhauMoi", "MSG-E001");
+        // Chỉ nhận ASCII (không dấu) nên 72 ký tự cũng là 72 byte, giới hạn của BCrypt.
+        else if (!matKhauMoi.matches("(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])[ -~]{8,72}")) themLoi(loi, "matKhauMoi", "MSG-E003");
+        if (!loi.isEmpty()) throw ApiException.duLieuKhongHopLe(loi);
+
+        NguoiDung nguoiDung = layTaiKhoan();
+        UUID id = nguoiDung.getMaNguoiDung();
+        // Dùng chung bộ đếm với đăng nhập: có access token cũng không dò được mật khẩu quá 5 lần.
+        if (nguoiDungRepository.tinhLanDangNhapSai(id) == 0) throw ApiException.tao(HttpStatus.TOO_MANY_REQUESTS, "MSG-E037");
+        if (!passwordEncoder.matches(matKhauHienTai, nguoiDung.getMatKhauBam())) {
+            themLoi(loi, "matKhauHienTai", "MSG-E023");
+            throw ApiException.duLieuKhongHopLe(loi);
+        }
+        nguoiDungRepository.xoaLanDangNhapSai(id);
+        if (matKhauMoi.equals(matKhauHienTai)) {
+            themLoi(loi, "matKhauMoi", "MSG-E024");
+            throw ApiException.duLieuKhongHopLe(loi);
+        }
+        nguoiDung.doiMatKhau(passwordEncoder.encode(matKhauMoi));
+        nguoiDungRepository.saveAndFlush(nguoiDung);
+        tokenLamMoiService.thuHoiTatCa(id);
+        nhatKy.ghiNgay(List.of(DongNhatKy.veTaiKhoan(ThaoTac.PASSWORD_CHANGE, id, id, null)));
+        log.info("password.changed userId={}", id);
+    }
+
+    private NguoiDung layTaiKhoan() {
+        return nguoiDungRepository.khoaTheoMa(CurrentUser.layMaNguoiDung())
+                .orElseThrow(() -> ApiException.chuaXacThuc("Tài khoản không còn tồn tại"));
+    }
 
     /** tokenLamMoi là null khi một request khác vừa đổi token này. */
     public record PhienDangNhap(JwtService.IssuedToken token, JwtService.IssuedToken tokenLamMoi,

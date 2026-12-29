@@ -1,12 +1,16 @@
 /* Trang đăng nhập cán bộ (POST /api/xac-thuc/dang-nhap qua AuthProvider). */
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
-import { Alert, Button, Field } from "@/components/ui";
+import { Alert, Button, Field, Notice } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import { msg } from "@/lib/messages";
+
+function ThongBaoDoiMatKhau() {
+  return useSearchParams().get("daDoiMatKhau") === "1" ? <Notice>{msg("MSG-I015")}</Notice> : null;
+}
 
 export default function TrangDangNhap() {
   const { login } = useAuth();
@@ -39,6 +43,9 @@ export default function TrangDangNhap() {
         <p className="mt-1 text-xs text-[#475569]">Cổng tiếp nhận, đối chiếu và xử lý hồ sơ nghiệp vụ</p>
       </div>
       <form onSubmit={onSubmit} className="space-y-4">
+        <Suspense fallback={null}>
+          <ThongBaoDoiMatKhau />
+        </Suspense>
         <Field label="Tên đăng nhập" name="tenDangNhap" required autoComplete="username" />
         <Field label="Mật khẩu" name="matKhau" type="password" required autoComplete="current-password" />
         {error && <Alert>{error}</Alert>}

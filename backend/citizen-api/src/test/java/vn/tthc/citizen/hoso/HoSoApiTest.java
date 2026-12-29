@@ -104,6 +104,8 @@ class HoSoApiTest {
 
     @BeforeEach
     void layToken() {
+        // Hạn mong đợi chỉ tính cuối tuần; ngày lễ nạp sẵn được thử riêng.
+        jdbc.update("DELETE FROM NGAY_NGHI_LE");
         jdbc.update("DELETE FROM HO_SO WHERE TRANG_THAI = 'DRAFT'"); // mỗi test tính trần số nháp từ đầu
         congDan1 = bearer("001090000001");
         congDan2 = bearer("001090000002");
@@ -482,6 +484,22 @@ class HoSoApiTest {
         xoaTep(congDan1, id, idTep).andExpect(status().isNoContent());
         assertThat(demTep(id)).isZero();
         verify(luuTru).xoa("applications/" + id + "/" + idTep + ".pdf");
+    }
+
+    @Test
+    void uploadAndDeleteFile_writeAuditWithoutPersonalData_rejectedOnesDoNot() throws Exception {
+        String id = taoNhap(congDan1, "TAM_TRU");
+        String idTep = themTep(id, "CT01");
+        taiLen(congDan1, id, "CT01", "gia.pdf", "khong phai pdf".getBytes()).andExpect(status().isBadRequest());
+        xoaTep(congDan2, id, idTep).andExpect(status().isNotFound());
+        xoaTep(congDan1, id, idTep).andExpect(status().isNoContent());
+
+        assertThat(jdbc.queryForList("""
+                SELECT k.THAO_TAC || '|' || k.LOAI_DOI_TUONG || '|' || k.CHI_TIET FROM NHAT_KY_THAO_TAC k
+                  JOIN NGUOI_DUNG n ON n.ID = k.ID_NGUOI_THUC_HIEN
+                 WHERE k.ID_DOI_TUONG = ?::uuid AND n.SO_CCCD = '001090000001' ORDER BY k.THOI_DIEM""", String.class, id))
+                .containsExactly("DOCUMENT_UPLOAD|APPLICATION|" + idTep + " CT01",
+                        "DOCUMENT_DELETE|APPLICATION|" + idTep + " CT01");
     }
 
     @Test

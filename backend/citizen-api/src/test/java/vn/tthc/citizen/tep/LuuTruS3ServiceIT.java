@@ -65,7 +65,7 @@ class LuuTruS3ServiceIT {
 
     private static LuuTruS3Service newService(String targetEndpoint, String secretKey) {
         return new LuuTruS3Service(new TthcProperties(null, null, new TthcProperties.Storage(
-                targetEndpoint, cfg.region(), cfg.accessKey(), secretKey, cfg.bucket(), 1)));
+                targetEndpoint, cfg.region(), cfg.accessKey(), secretKey, cfg.bucket(), 1, 1)));
     }
 
     private static void waitReady() throws Exception {

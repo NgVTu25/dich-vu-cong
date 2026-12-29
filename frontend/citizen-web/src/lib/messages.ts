@@ -16,6 +16,8 @@ const MESSAGES = {
   "MSG-I018": "Nộp bổ sung hồ sơ thành công. Mã hồ sơ: {0}. Hạn giải quyết mới: {1}.",
   "MSG-I005": "Đăng ký thành công. Tài khoản sẽ được cán bộ duyệt trước khi đăng nhập.",
   "MSG-I019": "Mã tra cứu: {0}",
+  "MSG-I014": "Đã cập nhật thông tin liên hệ.",
+  "MSG-I015": "Đổi mật khẩu thành công. Vui lòng đăng nhập lại.",
 } as const;
 
 export type MessageId = keyof typeof MESSAGES;

@@ -3,9 +3,11 @@
 Dự án học tập: cổng dịch vụ công gồm 2 phân hệ (người dân, cán bộ) cho 3 thủ tục: đăng ký tạm trú, khai báo tạm vắng, cấp đổi/cấp lại giấy phép lái xe.
 
 > **Trạng thái hiện tại:**
-> - Người dân: đăng ký, đăng nhập, xem thủ tục, kê khai tờ khai (lưu nháp được), đính kèm giấy tờ và nộp hồ sơ cho 3 thủ tục.
-> - Cán bộ: đăng nhập, duyệt/từ chối tài khoản người dân; xem, tiếp nhận, phê duyệt, từ chối và yêu cầu bổ sung hồ sơ.
-> - Chưa có: màn hình để người dân theo dõi hồ sơ đã nộp, nộp bổ sung khi cán bộ yêu cầu.
+> - Người dân: đăng ký, đăng nhập, xem thủ tục, kê khai (điền sẵn, lưu và xóa nháp), đính kèm, nộp, theo dõi, nộp bổ sung, sửa thông tin liên hệ và đổi mật khẩu.
+> - Cán bộ: duyệt tài khoản người dân; tra cứu, đối chiếu dữ liệu dân cư, tiếp nhận, phê duyệt, từ chối, yêu cầu bổ sung hồ sơ; đổi mật khẩu.
+> - Quản trị: thiết kế và kích hoạt phiên bản biểu mẫu, thống kê, tra cứu nhật ký thao tác (có địa chỉ IP trong CSDL), tạo, khóa, mở khóa và đặt lại mật khẩu tài khoản cán bộ.
+> - Bảo vệ: khóa đăng nhập sai, giới hạn số lần tải tệp của mỗi người, ghi nhật ký khi xem danh sách và khi tải lên, xóa tệp.
+> - Hạn giải quyết bỏ cuối tuần và ngày lễ (hiện mới có dữ liệu năm 2027).
 
 ## Cấu trúc
 

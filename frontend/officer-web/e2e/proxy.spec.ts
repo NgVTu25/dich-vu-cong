@@ -9,14 +9,17 @@ test.describe("Chuyển tiếp API qua Next.js", () => {
   let server: Server;
   let seen: Seen[];
   let khoaNhan: unknown[];
+  let ipNhan: unknown[];
 
   test.beforeEach(async () => {
     seen = [];
     khoaNhan = [];
+    ipNhan = [];
     server = createServer((req, res) => {
       let body = "";
       req.on("data", (chunk) => (body += chunk)).on("end", () => {
         khoaNhan.push(req.headers["x-internal-key"]);
+        ipNhan.push(req.headers["x-client-ip"]);
         seen.push({ method: req.method, url: req.url, authorization: req.headers.authorization, body });
         res.writeHead(409, { "Content-Type": "application/json" }).end(JSON.stringify({ message: "từ backend" }));
       });
@@ -36,11 +39,16 @@ test.describe("Chuyển tiếp API qua Next.js", () => {
     expect(JSON.stringify(res.headers())).not.toContain(BACKEND.host);
   });
 
-  test("Chưa đăng nhập thì gắn khóa nội bộ, đã đăng nhập thì không; bỏ khóa do trình duyệt gửi", async ({ request }) => {
+  test("IP gửi backend là IP do proxy cuối ghi, bỏ X-Client-IP của trình duyệt", async ({ request }) => {
+    await request.get("/api/thu-tuc", { headers: { "X-Forwarded-For": "1.1.1.1, 203.0.113.7", "X-Client-IP": "9.9.9.9" } });
+    expect(ipNhan).toEqual(["203.0.113.7"]);
+  });
+
+  test("Luôn gắn khóa nội bộ, bỏ khóa do trình duyệt gửi", async ({ request }) => {
     await request.get("/api/thu-tuc", { headers: { "X-Internal-Key": "gia-mao" } });
     await request.get("/api/ho-so", { headers: { "X-Internal-Key": "gia-mao", Cookie: "tthc_officer_token=t" } });
     expect(seen[1].authorization).toBe("Bearer t");
-    expect(khoaNhan).toEqual([process.env.INTERNAL_API_KEY, undefined]);
+    expect(khoaNhan).toEqual([process.env.INTERNAL_API_KEY, process.env.INTERNAL_API_KEY]);
   });
 });
 
@@ -65,7 +73,7 @@ test.describe("Mã tra cứu (DD_F-CM-003)", () => {
       const traLoi = (status: number, body: unknown) =>
         res.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(body));
       if (req.url === "/api/xac-thuc/toi") return traLoi(200, { id: "1", tenDangNhap: "u", hoTen: "Người Thử", vaiTro: "OFFICER" });
-      if (req.url?.startsWith("/api/ho-so?") || req.url === "/api/ho-so")
+      if (req.url === "/api/ho-so/tim-kiem")
         return traLoi(500, { message: "Hệ thống đang bận, vui lòng thử lại sau.", traceId: "ma-loi-0001" });
       if (req.url?.startsWith("/api/ho-so/")) return traLoi(404, { message: "Không tìm thấy hồ sơ." });
       return traLoi(200, req.url === "/api/thu-tuc" ? [] : {});

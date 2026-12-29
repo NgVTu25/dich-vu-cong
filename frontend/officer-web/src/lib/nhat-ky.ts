@@ -17,9 +17,17 @@ export const NHAN_THAO_TAC: Record<ThaoTac, string> = {
   ACCOUNT_VIEW: "Xem tài khoản",
   DOCUMENT_DOWNLOAD: "Tải tệp",
   APPLICATION_DELETE: "Xóa hồ sơ nháp",
+  APPLICATION_LIST: "Xem danh sách hồ sơ",
+  ACCOUNT_LIST: "Xem danh sách tài khoản",
+  DOCUMENT_UPLOAD: "Tải tệp lên",
+  DOCUMENT_DELETE: "Xóa tệp",
   FORM_SAVE: "Lưu nháp biểu mẫu",
   FORM_ACTIVATE: "Kích hoạt biểu mẫu",
   FORM_DELETE: "Xóa nháp biểu mẫu",
+  ACCOUNT_CREATE: "Tạo tài khoản cán bộ",
+  ACCOUNT_LOCK: "Khóa tài khoản",
+  ACCOUNT_UNLOCK: "Mở khóa tài khoản",
+  PASSWORD_RESET: "Đặt lại mật khẩu",
 };
 
 const NHAN_CHI_TIET: Record<string, string> = {
@@ -28,11 +36,12 @@ const NHAN_CHI_TIET: Record<string, string> = {
   WRONG_ROLE: "Sai phân hệ",
   email: "Email",
   soDienThoai: "Số điện thoại",
+  tuKhoa: "Có từ khóa tìm kiếm",
 };
 
 export function nhanChiTiet({ thaoTac, chiTiet }: NhatKy): string {
   if (!chiTiet) return "—";
-  if (thaoTac === "DOCUMENT_DOWNLOAD") return `Tệp ${chiTiet}`;
+  if (["DOCUMENT_DOWNLOAD", "DOCUMENT_UPLOAD", "DOCUMENT_DELETE"].includes(thaoTac)) return `Tệp ${chiTiet}`;
   return chiTiet.split(",").map((ma) => NHAN_CHI_TIET[ma] ?? ma).join(", ");
 }
 

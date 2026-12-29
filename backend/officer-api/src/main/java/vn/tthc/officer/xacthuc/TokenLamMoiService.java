@@ -78,6 +78,11 @@ public class TokenLamMoiService {
         jdbc.update("DELETE FROM PHIEN_DANG_NHAP WHERE MA_BAM = :maBam OR MA_BAM_TRUOC = :maBam", Map.of("maBam", bam(token)));
     }
 
+    /** Đổi mật khẩu: mọi thiết bị phải đăng nhập lại. */
+    public void thuHoiTatCa(UUID maNguoiDung) {
+        jdbc.update("DELETE FROM PHIEN_DANG_NHAP WHERE ID_NGUOI_DUNG = :maNguoiDung", Map.of("maNguoiDung", maNguoiDung));
+    }
+
     private String sinhToken() {
         byte[] ngauNhien = new byte[32];
         random.nextBytes(ngauNhien);

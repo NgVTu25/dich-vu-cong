@@ -1,6 +1,6 @@
-/* Gọi REST API hồ sơ phía cán bộ (API-OFF-001, 002, 004, 008, 009) và nhãn trạng thái, thao tác. */
+/* Gọi REST API hồ sơ phía cán bộ (API-OFF-001..004, 008, 009) và nhãn trạng thái, thao tác. */
 import { api, apiBlob } from "./api";
-import type { HoSoChiTiet, HoSoTomTat, KetQuaTrang, QuyetDinh, ThongTinTep, TrangThaiHoSo } from "./types";
+import type { DoiChieuHoSo, HoSoChiTiet, HoSoTomTat, KetQuaTrang, QuyetDinh, ThongTinTep, TrangThaiHoSo } from "./types";
 
 export const NHAN_TRANG_THAI_HO_SO: Record<TrangThaiHoSo | "DRAFT", string> = {
   DRAFT: "Nháp",
@@ -27,13 +27,18 @@ const duongDan = (id: string) => `/api/ho-so/${encodeURIComponent(id)}`;
 // shortcut: danh sách thủ tục cố định, đổi sang gọi API khi officer-api có API danh mục thủ tục.
 export const TEN_THU_TUC = { TAM_TRU: "Đăng ký tạm trú", TAM_VANG: "Khai báo tạm vắng", GPLX: "Cấp giấy phép lái xe" };
 
-/** loc là query string của bộ lọc: trangThai, maThuTuc, tuKhoa. */
+/** loc là query string của bộ lọc: trangThai, maThuTuc, tuKhoa. Gửi trong thân request vì từ khóa có thể là số CCCD. */
 export function layDanhSachHoSo(loc: string, trang: number) {
-  return api<KetQuaTrang<HoSoTomTat>>(`/api/ho-so?${loc}&trang=${trang}`);
+  const body = JSON.stringify({ ...Object.fromEntries(new URLSearchParams(loc)), trang: String(trang) });
+  return api<KetQuaTrang<HoSoTomTat>>("/api/ho-so/tim-kiem", { method: "POST", body });
 }
 
 export function layHoSo(id: string) {
   return api<HoSoChiTiet>(duongDan(id));
+}
+
+export function layDoiChieu(id: string) {
+  return api<DoiChieuHoSo>(`${duongDan(id)}/doi-chieu`);
 }
 
 /** Hỏi xác nhận rồi tiếp nhận; trả null khi người dùng hủy. */

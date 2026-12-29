@@ -158,6 +158,12 @@ public class TepHoSoService {
             throw loiTep("MSG-E026", SO_TEP_TOI_DA);
         }
         tepHoSoRepository.save(tep);
+        ghiNhatKyTep(ThaoTac.DOCUMENT_UPLOAD, idNguoiDung, idHoSo, tep);
+    }
+
+    /** Cùng giao dịch với thao tác. Ghi cả loại giấy tờ vì dòng tệp mất khi xóa; không ghi tên tệp (dữ liệu cá nhân). */
+    private void ghiNhatKyTep(ThaoTac thaoTac, UUID idNguoiDung, UUID idHoSo, TepHoSo tep) {
+        nhatKy.ghiNgay(List.of(DongNhatKy.veHoSo(thaoTac, idNguoiDung, idHoSo, tep.getId() + " " + tep.getMaGiayTo())));
     }
 
     public void xoa(UUID idHoSo, UUID idTep) {
@@ -167,6 +173,7 @@ public class TepHoSoService {
             if (hoSo.daNopTep(tep)) throw ApiException.tao(HttpStatus.CONFLICT, "MSG-E011");
             tepHoSoRepository.delete(tep);
             hoSo.capNhatNgaySua(CurrentUser.layMaNguoiDung(), clock.instant());
+            ghiNhatKyTep(ThaoTac.DOCUMENT_DELETE, CurrentUser.layMaNguoiDung(), idHoSo, tep);
             return tep;
         });
         xoaTrenKho(tepDaXoa);

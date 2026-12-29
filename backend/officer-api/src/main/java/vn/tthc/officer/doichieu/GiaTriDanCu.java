@@ -1,7 +1,12 @@
-/** Chuẩn hóa và so sánh giá trị chuỗi với dữ liệu dân cư (TEXT, CODE, ADDRESS_TEXT). */
+/** Chuẩn hóa và so sánh giá trị chuỗi với dữ liệu dân cư (TEXT, CODE, DATE, ADDRESS_TEXT). */
 package vn.tthc.officer.doichieu;
 
 import java.text.Normalizer;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.Locale;
 
 public final class GiaTriDanCu {
@@ -24,9 +29,22 @@ public final class GiaTriDanCu {
         }
         return switch (kieu) {
             case "TEXT" -> chuanHoaChuoi(giaTri);
+            case "DATE" -> chuanHoaNgay(giaTri.trim());
             case "ADDRESS_TEXT" -> chuanHoaChuoi(giaTri).replaceAll("[,.;-]", " ").replaceAll("\\s+", " ").trim();
             default -> giaTri.trim();
         };
+    }
+
+    /** Về yyyy-MM-dd theo giờ Việt Nam; không đọc được thì giữ nguyên để ra "Lệch". */
+    private static String chuanHoaNgay(String ngay) {
+        try {
+            if (ngay.contains("T")) {
+                return OffsetDateTime.parse(ngay).atZoneSameInstant(ZoneId.of("Asia/Ho_Chi_Minh")).toLocalDate().toString();
+            }
+            return ngay.contains("/") ? LocalDate.parse(ngay, DateTimeFormatter.ofPattern("dd/MM/yyyy")).toString() : ngay;
+        } catch (DateTimeParseException e) {
+            return ngay;
+        }
     }
 
     private static String chuanHoaChuoi(String chuoi) {

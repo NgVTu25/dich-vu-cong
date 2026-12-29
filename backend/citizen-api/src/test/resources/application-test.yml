@@ -17,3 +17,5 @@ tthc:
     endpoint: http://localhost:8333
     access-key: tthc-access
     secret-key: tthc-secret-local-only
+    # Các test dùng chung vài tài khoản và tải nhiều tệp; giới hạn được kiểm ở GioiHanTaiLenApiTest.
+    max-uploads-per-user: 100000

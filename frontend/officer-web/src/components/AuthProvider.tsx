@@ -11,6 +11,7 @@ type AuthState = {
   loading: boolean;
   login: (tenDangNhap: string, matKhau: string) => Promise<void>;
   logout: () => Promise<void>;
+  updateUser: (user: ThongTinNguoiDung) => void;
 };
 
 // Bản cũ lưu token ở khóa này; phải xóa để token không còn trong trình duyệt.
@@ -60,7 +61,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
   }, []);
 
-  return <AuthContext.Provider value={{ user, loading, login, logout }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, loading, login, logout, updateUser: setUser }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

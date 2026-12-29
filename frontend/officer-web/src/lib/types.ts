@@ -38,6 +38,17 @@ export type MucDoiChieu = {
   ketQua: KetQuaDoiChieu;
 };
 
+export type DoiChieuHoSo = {
+  idHoSo: string;
+  thoiDiemDoiChieu: string;
+  coAnhXa: boolean;
+  tongHop: TongHopDoiChieu;
+  danhSachDoiTuong: { maDoiTuong: string; nhan: string; soCccd: string | null; coDuLieu: boolean }[];
+  mucDoiChieu: MucDoiChieu[];
+  khopThongTinCoBan: boolean;
+  truongLech: string[];
+};
+
 export type TrangThaiNguoiDung = "PENDING" | "ACTIVE" | "REJECTED";
 
 export type TaiKhoanTomTat = {
@@ -91,6 +102,15 @@ export type TaiKhoanChiTiet = {
   mucDoiChieu: MucDoiChieu[];
   khopThongTinCoBan: boolean;
   truongLech: string[];
+};
+
+export type TaiKhoanCanBo = {
+  id: string;
+  tenDangNhap: string;
+  hoTen: string;
+  donVi: string | null;
+  trangThai: "ACTIVE" | "LOCKED";
+  ngayTao: string;
 };
 
 export type TrangThaiHoSo = "SUBMITTED" | "IN_REVIEW" | "NEED_SUPPLEMENT" | "APPROVED" | "REJECTED";
@@ -152,7 +172,9 @@ export type PhienBanChiTiet = { phienBan: number; trangThai: TrangThaiPhienBan; 
 export type ThaoTac =
   | "LOGIN_SUCCESS" | "LOGIN_FAILED" | "LOGIN_BLOCKED" | "PASSWORD_CHANGE" | "PROFILE_UPDATE"
   | "ACCOUNT_APPROVE" | "ACCOUNT_REJECT" | "ACCOUNT_AUTO_REJECT"
+  | "ACCOUNT_CREATE" | "ACCOUNT_LOCK" | "ACCOUNT_UNLOCK" | "PASSWORD_RESET"
   | "APPLICATION_VIEW" | "ACCOUNT_VIEW" | "DOCUMENT_DOWNLOAD" | "APPLICATION_DELETE"
+  | "APPLICATION_LIST" | "ACCOUNT_LIST" | "DOCUMENT_UPLOAD" | "DOCUMENT_DELETE"
   | "FORM_SAVE" | "FORM_ACTIVATE" | "FORM_DELETE";
 
 export type NhatKy = {

@@ -7,9 +7,11 @@ package vn.tthc.citizen.taikhoan;
 import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.UUID;
+import org.hibernate.annotations.DynamicUpdate;
 
 @Entity
 @Table(name = "NGUOI_DUNG")
+@DynamicUpdate // chỉ ghi cột đã đổi, không chép lại cột cũ
 public class NguoiDung {
 
     @Id
@@ -243,6 +245,17 @@ public class NguoiDung {
         this.maNguoiDuyet = maNguoiDuyet;
         this.ngayDuyet = ngayDuyet;
         this.ghiChuDuyet = ghiChuDuyet;
+    }
+
+    public void suaLienHe(String email, String soDienThoai) {
+        this.email = email;
+        this.soDienThoai = soDienThoai;
+        capNhatNgaySua(maNguoiDung);
+    }
+
+    public void doiMatKhau(String matKhauBam) {
+        this.matKhauBam = matKhauBam;
+        capNhatNgaySua(maNguoiDung);
     }
 
     public void capNhatNgaySua(UUID nguoiSua) {

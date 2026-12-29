@@ -11,6 +11,7 @@ import { msg } from "@/lib/messages";
 
 function ThongBaoDaDangKy() {
   const sp = useSearchParams();
+  if (sp.get("daDoiMatKhau") === "1") return <Notice>{msg("MSG-I015")}</Notice>;
   return sp.get("daDangKy") === "1" ? <Notice>{msg("MSG-I005")}</Notice> : null;
 }
 

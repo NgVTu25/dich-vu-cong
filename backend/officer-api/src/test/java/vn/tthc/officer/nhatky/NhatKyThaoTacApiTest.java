@@ -23,6 +23,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
@@ -40,6 +41,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
 import vn.tthc.officer.tep.LuuTruS3Service;
 import vn.tthc.officer.test.PostgresTestcontainer;
+import vn.tthc.officer.xacthuc.KhoaNoiBoFilter;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -53,6 +55,7 @@ class NhatKyThaoTacApiTest {
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager quanLyGiaoDich;
+    @Value("${tthc.security.internal-key}") String khoaNoiBo;
     @MockitoSpyBean NhatKyThaoTacService nhatKy;
     @MockitoBean LuuTruS3Service luuTru;
 
@@ -218,12 +221,38 @@ class NhatKyThaoTacApiTest {
         mvc.perform(get("/api/tai-khoan-cong-dan/{id}", taiKhoan).header("Authorization", token)).andExpect(status().isOk());
         mvc.perform(get("/api/ho-so/{id}/tep/{idTep}", hoSo, tep).header("Authorization", token)).andExpect(status().isOk());
 
-        assertThat(choDu(3)).extracting(d -> d.get("thao_tac"), d -> d.get("id_nguoi_thuc_hien"),
+        assertThat(choDu(4)).extracting(d -> d.get("thao_tac"), d -> d.get("id_nguoi_thuc_hien"),
                         d -> d.get("loai_doi_tuong"), d -> d.get("id_doi_tuong"), d -> d.get("chi_tiet"))
                 .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple("APPLICATION_LIST", canBo, null, null, null),
                         org.assertj.core.groups.Tuple.tuple("APPLICATION_VIEW", canBo, "APPLICATION", hoSo, null),
                         org.assertj.core.groups.Tuple.tuple("ACCOUNT_VIEW", canBo, "ACCOUNT", taiKhoan, null),
                         org.assertj.core.groups.Tuple.tuple("DOCUMENT_DOWNLOAD", canBo, "APPLICATION", hoSo, tep.toString()));
+    }
+
+    @Test
+    void xemDanhSach_ghiKhongKemTuKhoa_loiThiKhongGhi() throws Exception {
+        mvc.perform(get("/api/ho-so?trang=-1").header("Authorization", token)).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/tai-khoan-cong-dan?trang=-1").header("Authorization", token)).andExpect(status().isBadRequest());
+        mvc.perform(post("/api/ho-so/tim-kiem").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"tuKhoa\":\"001090000001\"}")).andExpect(status().isOk());
+        mvc.perform(get("/api/tai-khoan-cong-dan").header("Authorization", token)).andExpect(status().isOk());
+
+        assertThat(choDu(2)).extracting(d -> d.get("thao_tac"), d -> d.get("id_nguoi_thuc_hien"),
+                        d -> d.get("loai_doi_tuong"), d -> d.get("id_doi_tuong"), d -> d.get("chi_tiet"))
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple("APPLICATION_LIST", canBo, null, null, "tuKhoa"),
+                        org.assertj.core.groups.Tuple.tuple("ACCOUNT_LIST", canBo, null, null, null));
+    }
+
+    /** Cán bộ đã đăng nhập: IP lấy từ header chỉ khi request có khóa nội bộ, ngược lại lấy IP kết nối. */
+    @Test
+    void diaChiIp_chiTinHeaderCuaMayChuWeb() throws Exception {
+        for (String khoa : new String[] {khoaNoiBo, "khoa-sai"}) {
+            mvc.perform(get("/api/ho-so").header("Authorization", token).header(KhoaNoiBoFilter.HEADER, khoa)
+                    .header(KhoaNoiBoFilter.HEADER_IP, "203.0.113.7")).andExpect(status().isOk());
+        }
+        assertThat(choDu(2)).extracting(d -> d.get("dia_chi_ip")).containsExactly("203.0.113.7", "127.0.0.1");
     }
 
     @Test
