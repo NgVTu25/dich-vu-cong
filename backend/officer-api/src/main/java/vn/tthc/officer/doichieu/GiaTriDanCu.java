@@ -3,13 +3,19 @@ package vn.tthc.officer.doichieu;
 
 import java.text.Normalizer;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.Locale;
 
 public final class GiaTriDanCu {
+
+    // STRICT: 31/02 là sai, không tự đổi thành 28/02.
+    private static final DateTimeFormatter NGAY_VIET_NAM =
+            DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(ResolverStyle.STRICT);
 
     private GiaTriDanCu() {}
 
@@ -39,9 +45,10 @@ public final class GiaTriDanCu {
     private static String chuanHoaNgay(String ngay) {
         try {
             if (ngay.contains("T")) {
+                if (!ngay.matches(".*(Z|[+-]\\d{2}:?\\d{2})$")) return LocalDateTime.parse(ngay).toLocalDate().toString();
                 return OffsetDateTime.parse(ngay).atZoneSameInstant(ZoneId.of("Asia/Ho_Chi_Minh")).toLocalDate().toString();
             }
-            return ngay.contains("/") ? LocalDate.parse(ngay, DateTimeFormatter.ofPattern("dd/MM/yyyy")).toString() : ngay;
+            return ngay.contains("/") ? LocalDate.parse(ngay, NGAY_VIET_NAM).toString() : ngay;
         } catch (DateTimeParseException e) {
             return ngay;
         }
