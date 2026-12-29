@@ -11,44 +11,20 @@ import { BieuMauLazy, type BieuMauFormio } from "@/components/BieuMauLazy";
 import { DanhSachGiayTo } from "@/components/DanhSachGiayTo";
 import { Alert, Button, Notice } from "@/components/ui";
 import { YeuCauBoSung } from "@/components/YeuCauBoSung";
-import { api, ApiError } from "@/lib/api";
+import { ApiError } from "@/lib/api";
+import { useCanhBaoRoiTrang } from "@/lib/canh-bao-roi-trang";
 import { apDungDienSan, type TruongDienSan } from "@/lib/dien-san";
 import { formatDate } from "@/lib/format";
-import { layHoSo, luuHoSoNhap, nopBoSungHoSo, nopHoSo, taiTepLen, taiTepVe, taoHoSoNhap, timHoSoNhap, xoaTep } from "@/lib/ho-so";
+import { layHoSo, luuHoSoNhap, nopBoSungHoSo, nopHoSo, taiTepLen, taiTepVe, taoHoSoNhap, xoaTep } from "@/lib/ho-so";
+import { taiBanDau, type BanDau } from "@/lib/ke-khai";
 import { msg } from "@/lib/messages";
-import type { HoSoChiTiet, ThongTinTep, ThuTucChiTiet } from "@/lib/types";
+import type { HoSoChiTiet, ThongTinTep } from "@/lib/types";
 
 const GHI_CHU_TOI_DA = 1000;
 
 /** Nộp mới theo thủ tục, hoặc bổ sung hồ sơ đã nộp. */
 type Props = { maThuTuc: string; idBoSung?: undefined } | { maThuTuc?: undefined; idBoSung: string };
-type BanDau = {
-  thuTuc: Pick<ThuTucChiTiet, "tenThuTuc" | "giayToYeuCau" | "bieuMau" | "phienBanBieuMau">;
-  nhap: HoSoChiTiet | null;
-  truongDienSan: TruongDienSan[];
-};
-
 const layThongBaoLoi = (e: unknown) => (e instanceof ApiError ? e.message : msg("MSG-E999"));
-
-/** Không lấy được dữ liệu điền sẵn (hoặc thủ tục đã ngừng áp dụng) thì người dân tự nhập. */
-const taiDienSan = (maThuTuc: string) =>
-  api<{ truong: TruongDienSan[] }>(`/api/du-lieu-dan-cu/toi/dien-san?maThuTuc=${encodeURIComponent(maThuTuc)}`)
-    .then((ketQua) => ketQua.truong)
-    .catch(() => []);
-
-/** Không gọi API thủ tục khi bổ sung, vì thủ tục có thể đã ngừng áp dụng. */
-async function taiBanDau(maThuTuc: string | undefined, idBoSung: string | undefined): Promise<BanDau> {
-  if (idBoSung) {
-    const hoSo = await layHoSo(idBoSung);
-    return { thuTuc: hoSo, nhap: hoSo, truongDienSan: await taiDienSan(hoSo.maThuTuc) };
-  }
-  const [thuTuc, nhap, truongDienSan] = await Promise.all([
-    api<ThuTucChiTiet>(`/api/thu-tuc/${encodeURIComponent(maThuTuc!)}`),
-    timHoSoNhap(maThuTuc!),
-    taiDienSan(maThuTuc!),
-  ]);
-  return { thuTuc, nhap, truongDienSan };
-}
 
 export function KeKhai(props: Props) {
   const { user, loading } = useAuth();
@@ -109,19 +85,7 @@ function NoiDungKeKhai({ maThuTuc, idBoSung }: Props) {
     };
   }, [maThuTuc, idBoSung]);
 
-  // Rời trang là xóa tờ khai, nên hỏi lại khi còn thay đổi chưa lưu.
-  // shortcut: chưa chặn nút Quay lại và Đăng xuất, làm thêm khi Next.js có cách chặn chuyển trang chung.
-  useEffect(() => {
-    if (daNop) return;
-    const hoiLai = (e: Event) => {
-      if (!ghiChu && JSON.stringify(formio.current?.submission.data) === banDaLuu.current) return;
-      const laLienKet = e.type === "click" && (e.target as Element).closest('a[href^="/"]:not([target])');
-      if (e.type === "beforeunload" || (laLienKet && !window.confirm(msg("MSG-W001")))) e.preventDefault();
-    };
-    const suKien = ["click", "beforeunload"];
-    suKien.forEach((ten) => window.addEventListener(ten, hoiLai, true));
-    return () => suKien.forEach((ten) => window.removeEventListener(ten, hoiLai, true));
-  }, [daNop, ghiChu]);
+  useCanhBaoRoiTrang(!daNop, ghiChu, formio, banDaLuu);
 
   const layDuLieu = () => formio.current?.submission.data ?? {};
 
