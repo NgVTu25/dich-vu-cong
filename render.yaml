@@ -87,7 +87,7 @@ services:
     region: singapore
     rootDir: frontend/citizen-web
     buildCommand: npm ci && npm run build
-    startCommand: npx next start -p $PORT
+    startCommand: echo "node $(node -v)" && exec node node_modules/next/dist/bin/next start -p $PORT
     envVars:
       - key: NODE_VERSION
         value: 22
