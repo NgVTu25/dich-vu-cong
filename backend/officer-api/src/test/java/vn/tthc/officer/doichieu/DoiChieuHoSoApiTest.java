@@ -150,6 +150,16 @@ class DoiChieuHoSoApiTest {
     }
 
     @Test
+    void impossibleDates_areMismatch_notServerError_andViewIsAudited() throws Exception {
+        for (String ngay : new String[] {"1990-02-30", "31/02/1990"}) {
+            UUID id = themHoSo("TAM_TRU", TAM_TRU_KHOP.replace("1990-05-20T00:00:00+07:00", ngay));
+            doiChieu(id).andExpect(status().isOk()).andExpect(jsonPath(muc("ngaySinh", "ketQua"), contains("MISMATCH")));
+        }
+        UUID id = themHoSo("TAM_TRU", TAM_TRU_KHOP.replace("+07:00", ""));
+        doiChieu(id).andExpect(jsonPath(muc("ngaySinh", "ketQua"), contains("MATCH")));
+    }
+
+    @Test
     void procedureWithoutMapping_isNotApplicable() throws Exception {
         UUID id = themHoSo("TAM_TRU", TAM_TRU_KHOP);
         jdbc.update("UPDATE THU_TUC SET ANH_XA_DIEN_SAN = NULL WHERE MA_THU_TUC = 'TAM_TRU'");

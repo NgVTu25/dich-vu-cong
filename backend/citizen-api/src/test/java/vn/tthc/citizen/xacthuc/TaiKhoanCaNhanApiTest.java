@@ -139,6 +139,17 @@ class TaiKhoanCaNhanApiTest {
     }
 
     @Test
+    void lockedAccount_cannotLoginNorChangeAnything() throws Exception {
+        jdbc.update("UPDATE NGUOI_DUNG SET TRANG_THAI = 'LOCKED' WHERE TEN_DANG_NHAP = ?", TEN);
+        try {
+            dangNhap(MAT_KHAU).andExpect(status().isForbidden());
+            doiMatKhau(MAT_KHAU, MOI).andExpect(status().isUnauthorized());
+        } finally {
+            jdbc.update("UPDATE NGUOI_DUNG SET TRANG_THAI = 'ACTIVE' WHERE TEN_DANG_NHAP = ?", TEN);
+        }
+    }
+
+    @Test
     void updateAndChangePassword_requireLogin() throws Exception {
         token = "khong-phai-token";
         sua("toi", Map.of()).andExpect(status().isUnauthorized());

@@ -88,7 +88,8 @@ public class XuLyHoSoService {
                        jsonb_path_query_first(d.DOI_TUONG, '$.fields[*] ? (@.column == "HO_TEN").key') #>> '{}' AS KHOA_HO_TEN,
                        jsonb_path_query_first(d.DOI_TUONG, '$.fields[*] ? (@.column == "SO_DIEN_THOAI").key') #>> '{}' AS KHOA_SDT) k
                   LEFT JOIN CONG_DAN r ON r.SO_CCCD = k.CCCD_KHAI
-                 WHERE h.ID = :id AND h.TRANG_THAI = 'IN_REVIEW'""", Map.of("id", id), rs -> {
+                 WHERE h.ID = :id AND h.TRANG_THAI = 'IN_REVIEW'
+                   AND NOT (coalesce(k.CCCD_KHAI, '') = '' AND coalesce(h.DU_LIEU_TO_KHAI ->> 'truongHop', '') = 'THEO_DANH_SACH')""", Map.of("id", id), rs -> {
             var ketQua = kiemTraThongTinCoBan.kiemTra(rs.getString("cccd_khai"), rs.getString("ho_ten_khai"),
                     rs.getString("sdt_khai"), rs.getString("so_cccd"), rs.getString("ho_ten"),
                     rs.getString("so_dien_thoai"), rs.getBoolean("co_sdt"));

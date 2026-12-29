@@ -7,6 +7,7 @@ package vn.tthc.officer.doichieu;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -91,7 +92,10 @@ public class DoiChieuHoSoService {
                 danhSachDoiTuong.add(new DoiTuongDoiChieu(maDoiTuong, doiTuong.path("label").asString(),
                         soCccd.isEmpty() ? null : soCccd, danCu != null));
                 themMucDoiChieu(mucDoiChieu, doiTuong, toKhai, soCccd, danCu);
-                if (doiTuong.path("self").asBoolean(false) && "CONG_DAN".equals(doiTuong.path("source").asString(""))) {
+                // Kê khai theo danh sách thì biểu mẫu không có phần người đề nghị, nên không có gì để so.
+                boolean theoDanhSach = soCccd.isEmpty() && "THEO_DANH_SACH".equals(layGiaTri(toKhai, "truongHop"));
+                if (!theoDanhSach && doiTuong.path("self").asBoolean(false)
+                        && "CONG_DAN".equals(doiTuong.path("source").asString(""))) {
                     truongLech.addAll(kiemTraCoBan(doiTuong, toKhai, soCccd, danCu));
                 }
             }
@@ -136,6 +140,7 @@ public class DoiChieuHoSoService {
                         String hauTo = "TAM_TRU".equals(loaiHo) ? "_HIEN_TAI" : "_THUONG_TRU";
                         String cotDanCu = ("DIA_CHI_CHI_TIET".equals(cot) ? "DIA_CHI" : cot) + hauTo;
                         Map<String, Object> thayThe = new LinkedHashMap<>();
+                        if (!danCu.containsKey(cotDanCu)) throw anhXaChuaHoTro(cot);
                         thayThe.put(cot, danCu.get(cotDanCu));
                         if (cot.startsWith("MA_")) thayThe.put("TEN_" + cot.substring(3), danCu.get("TEN_" + cot.substring(3) + hauTo));
                         yield thayThe;
@@ -188,7 +193,12 @@ public class DoiChieuHoSoService {
         if (giaTri.isEmpty()) return null;
         if (!"DATE".equals(kieu)) return giaTri;
         String ngay = GiaTriDanCu.chuanHoa(kieu, giaTri);
-        return ngay.matches("\\d{4}-\\d{2}-\\d{2}") ? LocalDate.parse(ngay).format(NGAY_HIEN_THI) : giaTri;
+        if (!ngay.matches("\\d{4}-\\d{2}-\\d{2}")) return giaTri;
+        try {
+            return LocalDate.parse(ngay).format(NGAY_HIEN_THI);
+        } catch (DateTimeParseException e) {
+            return giaTri; // ngày không tồn tại, ví dụ 1990-02-30
+        }
     }
 
     /** Ánh xạ có cấu hình mà code chưa so được: báo lỗi (500) thay vì lặng lẽ bỏ qua một mục đối chiếu. */

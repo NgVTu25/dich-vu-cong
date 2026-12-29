@@ -261,6 +261,15 @@ class HoSoXuLyApiTest {
                 .andExpect(status().isOk());
     }
 
+    /** SĐT liên hệ người dân được sửa; kê khai theo danh sách không có phần người đề nghị. */
+    @Test
+    void approve_allowsDifferentPhone_andListDeclarationWithoutApplicant() throws Exception {
+        quyetDinh("canbo1", themHoSo("IN_REVIEW", "TAM_TRU", TO_KHAI_KHOP), "APPROVE", null)
+                .andExpect(status().isOk());
+        quyetDinh("canbo1", themHoSo("IN_REVIEW", "TAM_TRU", "{\"truongHop\": \"THEO_DANH_SACH\"}"), "APPROVE", null)
+                .andExpect(status().isOk());
+    }
+
     /** Phê duyệt gửi đúng lúc cán bộ khác đang tiếp nhận thì vẫn phải kiểm tra thông tin cơ bản. */
     @Test
     void UT_187_approve_waitsForRowLock_thenChecksBasicInfo() throws Exception {
