@@ -203,7 +203,7 @@ class NhatKyThaoTacApiTest {
         jdbc.update("""
                 INSERT INTO HO_SO (ID, MA_HO_SO, ID_THU_TUC, ID_NGUOI_NOP, TRANG_THAI, DU_LIEU_TO_KHAI,
                                    PHIEN_BAN_BIEU_MAU, NGAY_NOP, HAN_GIAI_QUYET, NGUOI_TAO, NGUOI_SUA)
-                SELECT ?, 'HS-NK-1', t.ID, u.ID, 'SUBMITTED', '{}'::jsonb, 1, now(), now()::date + 3, u.ID, u.ID
+                SELECT ?, 'HS-NK-1', t.ID, u.ID, 'SUBMITTED', '{}'::jsonb, t.PHIEN_BAN, now(), now()::date + 3, u.ID, u.ID
                   FROM THU_TUC t, NGUOI_DUNG u WHERE t.MA_THU_TUC = 'TAM_TRU' AND u.TEN_DANG_NHAP = '001090000001'""", hoSo);
         UUID tep = UUID.randomUUID();
         jdbc.update("""

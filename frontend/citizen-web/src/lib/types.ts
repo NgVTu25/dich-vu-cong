@@ -40,6 +40,7 @@ export type ThuTucChiTiet = ThuTucTomTat & {
   canCuPhapLy: string | null;
   moTa: string | null;
   bieuMau: Record<string, unknown>;
+  phienBanBieuMau: number;
 };
 
 export type TrangThaiHoSo = "DRAFT" | "SUBMITTED" | "IN_REVIEW" | "NEED_SUPPLEMENT" | "APPROVED" | "REJECTED";
@@ -74,6 +75,7 @@ export type SuKienHoSo = {
 };
 
 export type HoSoChiTiet = HoSoTomTat & {
+  phienBanBieuMau: number;
   bieuMau: Record<string, unknown>;
   giayToYeuCau: GiayToYeuCau[];
   duLieuToKhai: DuLieuToKhai;
