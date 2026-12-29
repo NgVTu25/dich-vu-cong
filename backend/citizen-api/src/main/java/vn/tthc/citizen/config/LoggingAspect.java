@@ -14,7 +14,7 @@ public class LoggingAspect {
 
     // Chỉ ghi DEBUG: mức log của lỗi (400 DEBUG, 409 INFO, 5xx ERROR) do ApiExceptionHandler quyết định theo DD.
     // Không ghi tham số, kết quả hay e.getMessage(): có thể chứa CCCD đầy đủ (vd. lỗi trùng unique của PostgreSQL).
-    @Around("within(vn.tthc.citizen.service..*) || within(@org.springframework.web.bind.annotation.RestController *)")
+    @Around("within(@org.springframework.stereotype.Service *) || within(@org.springframework.web.bind.annotation.RestController *)")
     public Object ghiLog(ProceedingJoinPoint pjp) throws Throwable {
         Logger log = LoggerFactory.getLogger(pjp.getSignature().getDeclaringType());
         long start = System.nanoTime();
