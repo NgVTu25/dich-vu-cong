@@ -13,10 +13,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.tthc.officer.domain.DongNhatKy;
 import vn.tthc.officer.domain.NguoiDung;
+import vn.tthc.officer.domain.ThaoTac;
 import vn.tthc.officer.domain.TrangThaiNguoiDung;
 import vn.tthc.officer.domain.VaiTro;
 import vn.tthc.officer.repo.NguoiDungRepository;
+import vn.tthc.officer.service.NhatKyThaoTacService;
 import vn.tthc.officer.web.ApiException;
 
 @Service
@@ -31,15 +34,18 @@ public class XacThucService {
     private final TokenLamMoiService tokenLamMoiService;
     private final MessageSource messages;
     private final String matKhauBamGia;
+    private final NhatKyThaoTacService nhatKy;
 
     public XacThucService(NguoiDungRepository nguoiDungRepository, PasswordEncoder passwordEncoder,
-                          JwtService jwtService, TokenLamMoiService tokenLamMoiService, MessageSource messages) {
+                          JwtService jwtService, TokenLamMoiService tokenLamMoiService, MessageSource messages,
+                          NhatKyThaoTacService nhatKy) {
         this.nguoiDungRepository = nguoiDungRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.tokenLamMoiService = tokenLamMoiService;
         this.messages = messages;
         this.matKhauBamGia = passwordEncoder.encode(UUID.randomUUID().toString());
+        this.nhatKy = nhatKy;
     }
 
     // Không @Transactional: lần sai phải được lưu dù trả 401, và không giữ kết nối CSDL trong lúc chạy BCrypt.
@@ -57,21 +63,32 @@ public class XacThucService {
                 .orElse(null);
         if (nguoiDung != null && nguoiDungRepository.tinhLanDangNhapSai(nguoiDung.getMaNguoiDung()) == 0) {
             log.warn("login.locked userId={}", nguoiDung.getMaNguoiDung());
-            throw ApiException.tao(HttpStatus.TOO_MANY_REQUESTS, "MSG-E031");
+            ghiDangNhap(ThaoTac.LOGIN_BLOCKED, nguoiDung.getMaNguoiDung(), "LOCKED");
+            throw ApiException.tao(HttpStatus.TOO_MANY_REQUESTS, "MSG-E037");
         }
         // Tên đăng nhập không tồn tại vẫn chạy BCrypt để thời gian trả lời không lộ tài khoản nào có thật.
         boolean dungMatKhau = passwordEncoder.matches(matKhau, nguoiDung == null ? matKhauBamGia : nguoiDung.getMatKhauBam());
-        if (nguoiDung == null || !dungMatKhau) throw ApiException.chuaXacThuc("Sai tên đăng nhập hoặc mật khẩu");
+        if (nguoiDung == null || !dungMatKhau) {
+            // F-CM-007 bước 1.1: không đưa tên đăng nhập vào nhật ký.
+            ghiDangNhap(ThaoTac.LOGIN_FAILED, nguoiDung == null ? null : nguoiDung.getMaNguoiDung(), null);
+            throw ApiException.chuaXacThuc("Sai tên đăng nhập hoặc mật khẩu");
+        }
         nguoiDungRepository.xoaLanDangNhapSai(nguoiDung.getMaNguoiDung());
         if (!vaiTroChoPhep.contains(nguoiDung.getVaiTro())) {
+            ghiDangNhap(ThaoTac.LOGIN_BLOCKED, nguoiDung.getMaNguoiDung(), "WRONG_ROLE");
             throw ApiException.khongCoQuyen("Tài khoản không có quyền truy cập phân hệ này");
         }
         if (nguoiDung.getTrangThai() != TrangThaiNguoiDung.ACTIVE) {
             log.info("login.blocked userId={} status={}", nguoiDung.getMaNguoiDung(), nguoiDung.getTrangThai());
+            ghiDangNhap(ThaoTac.LOGIN_BLOCKED, nguoiDung.getMaNguoiDung(), nguoiDung.getTrangThai().name());
             throw ApiException.khongCoQuyen("Tài khoản không hoạt động");
         }
         return new PhienDangNhap(jwtService.phatHanh(nguoiDung), tokenLamMoiService.phatHanh(nguoiDung.getMaNguoiDung()),
                 ThongTinNguoiDung.tuNguoiDung(nguoiDung));
+    }
+
+    private void ghiDangNhap(ThaoTac thaoTac, UUID idTaiKhoan, String chiTiet) {
+        nhatKy.ghiSau(DongNhatKy.veTaiKhoan(thaoTac, null, idTaiKhoan, chiTiet));
     }
 
     // noRollbackFor: phiên bị thu hồi vì dùng lại token cũ phải được lưu dù trả 401.

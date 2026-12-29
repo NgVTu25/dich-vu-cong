@@ -133,3 +133,34 @@ export type HoSoChiTiet = HoSoTomTat & {
   tepDinhKem: ThongTinTep[];
   lichSu: SuKienHoSo[];
 };
+
+export type BieuMauJson = Record<string, unknown>;
+
+export type TrangThaiPhienBan = "DRAFT" | "ACTIVE" | "ARCHIVED";
+
+export type PhienBanTomTat = {
+  phienBan: number;
+  trangThai: TrangThaiPhienBan;
+  tenNguoiTao: string | null;
+  ngayTao: string;
+};
+
+export type ThuTucBieuMau = { maThuTuc: string; tenThuTuc: string; danhSachPhienBan: PhienBanTomTat[] };
+
+export type PhienBanChiTiet = { phienBan: number; trangThai: TrangThaiPhienBan; bieuMau: BieuMauJson };
+
+export type ThaoTac =
+  | "LOGIN_SUCCESS" | "LOGIN_FAILED" | "LOGIN_BLOCKED" | "PASSWORD_CHANGE" | "PROFILE_UPDATE"
+  | "ACCOUNT_APPROVE" | "ACCOUNT_REJECT" | "ACCOUNT_AUTO_REJECT"
+  | "APPLICATION_VIEW" | "ACCOUNT_VIEW" | "DOCUMENT_DOWNLOAD";
+
+export type NhatKy = {
+  id: string;
+  thoiDiem: string;
+  thaoTac: ThaoTac;
+  tenNguoiThucHien: string | null;
+  vaiTroNguoiThucHien: string | null;
+  loaiDoiTuong: "ACCOUNT" | "APPLICATION" | null;
+  tenDoiTuong: string | null;
+  chiTiet: string | null;
+};

@@ -19,7 +19,9 @@ async function goi(path: string, init: RequestInit): Promise<Response> {
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     const macDinh = res.status === 401 ? msg("MSG-E025") : `Lỗi ${res.status}`;
-    throw new ApiError(res.status, body.message ?? macDinh, body.fields, body.code);
+    let message: string = body.message ?? macDinh;
+    if (res.status >= 500 && body.traceId) message += ` ${msg("MSG-I019", body.traceId)}`;
+    throw new ApiError(res.status, message, body.fields, body.code);
   }
   return res;
 }

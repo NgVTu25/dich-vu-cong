@@ -1,15 +1,24 @@
 /* Thông báo chuẩn dùng cho cổng nghiệp vụ cán bộ. */
 const MESSAGES = {
   "MSG-E001": "Vui lòng nhập {0}.",
+  "MSG-E002": "{0} không đúng định dạng.",
   "MSG-E007": "{0} không được vượt quá {1} ký tự.",
+  "MSG-E010": "Không tìm thấy {0}.",
+  "MSG-E027": "Bạn không có quyền sử dụng chức năng này.",
+  "MSG-E031": "Đến ngày không được trước Từ ngày.",
   "MSG-E999": "Hệ thống đang bận, vui lòng thử lại sau.",
   "MSG-I004": "Không có dữ liệu dân cư của {0}.",
   "MSG-I008": "Đã tiếp nhận xử lý hồ sơ.",
   "MSG-I009": "Đã phê duyệt hồ sơ.",
   "MSG-I010": "Đã từ chối hồ sơ.",
   "MSG-I011": "Đã gửi yêu cầu bổ sung hồ sơ.",
+  "MSG-I016": "Đã lưu phiên bản {0} (bản nháp).",
+  "MSG-I017": "Đã kích hoạt phiên bản {0}.",
+  "MSG-W002": "Kích hoạt phiên bản {0}? Người dân sẽ kê khai theo biểu mẫu này ngay sau khi kích hoạt.",
+  "MSG-W003": "Biểu mẫu có thay đổi chưa lưu. Bạn có chắc muốn rời trang?",
   "MSG-I006": "Đã duyệt tài khoản.",
   "MSG-I007": "Đã từ chối tài khoản.",
+  "MSG-I019": "Mã tra cứu: {0}",
 } as const;
 
 export type MessageId = keyof typeof MESSAGES;

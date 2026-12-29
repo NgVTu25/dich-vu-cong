@@ -3,6 +3,7 @@ package vn.tthc.citizen.security;
 
 import java.sql.SQLException;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -17,10 +18,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.tthc.citizen.domain.DongNhatKy;
 import vn.tthc.citizen.domain.NguoiDung;
+import vn.tthc.citizen.domain.ThaoTac;
 import vn.tthc.citizen.domain.TrangThaiNguoiDung;
 import vn.tthc.citizen.domain.VaiTro;
 import vn.tthc.citizen.repo.NguoiDungRepository;
+import vn.tthc.citizen.service.NhatKyThaoTacService;
 import vn.tthc.citizen.web.ApiException;
 import vn.tthc.citizen.web.XacThucDtos.YeuCauDangKy;
 
@@ -45,15 +49,18 @@ public class XacThucService {
     private final TokenLamMoiService tokenLamMoiService;
     private final MessageSource messages;
     private final String matKhauBamGia;
+    private final NhatKyThaoTacService nhatKy;
 
     public XacThucService(NguoiDungRepository nguoiDungRepository, PasswordEncoder passwordEncoder, JwtService jwtService, TokenLamMoiService tokenLamMoiService,
-                          MessageSource messages) {
+                          MessageSource messages,
+                          NhatKyThaoTacService nhatKy) {
         this.nguoiDungRepository = nguoiDungRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.tokenLamMoiService = tokenLamMoiService;
         this.messages = messages;
         this.matKhauBamGia = passwordEncoder.encode(UUID.randomUUID().toString());
+        this.nhatKy = nhatKy;
     }
 
     // Không @Transactional: lần sai phải được lưu dù trả 401, và không giữ kết nối CSDL trong lúc chạy BCrypt.
@@ -67,25 +74,37 @@ public class XacThucService {
                 .orElse(null);
         if (nguoiDung != null && nguoiDungRepository.tinhLanDangNhapSai(nguoiDung.getMaNguoiDung()) == 0) {
             log.warn("login.locked userId={}", nguoiDung.getMaNguoiDung());
-            throw ApiException.tao(HttpStatus.TOO_MANY_REQUESTS, "MSG-E031");
+            ghiDangNhap(ThaoTac.LOGIN_BLOCKED, nguoiDung.getMaNguoiDung(), "LOCKED");
+            throw ApiException.tao(HttpStatus.TOO_MANY_REQUESTS, "MSG-E037");
         }
         // Tên đăng nhập không tồn tại vẫn chạy BCrypt để thời gian trả lời không lộ tài khoản nào có thật.
         boolean dungMatKhau = passwordEncoder.matches(matKhau, nguoiDung == null ? matKhauBamGia : nguoiDung.getMatKhauBam());
-        if (nguoiDung == null || !dungMatKhau) throw ApiException.chuaXacThuc("Sai tên đăng nhập hoặc mật khẩu");
+        if (nguoiDung == null || !dungMatKhau) {
+            // F-CM-007 bước 1.1: không đưa tên đăng nhập vào nhật ký.
+            ghiDangNhap(ThaoTac.LOGIN_FAILED, nguoiDung == null ? null : nguoiDung.getMaNguoiDung(), null);
+            throw ApiException.chuaXacThuc("Sai tên đăng nhập hoặc mật khẩu");
+        }
         nguoiDungRepository.xoaLanDangNhapSai(nguoiDung.getMaNguoiDung());
         if (!vaiTroChoPhep.contains(nguoiDung.getVaiTro())) {
+            ghiDangNhap(ThaoTac.LOGIN_BLOCKED, nguoiDung.getMaNguoiDung(), "WRONG_ROLE");
             throw ApiException.khongCoQuyen("Tài khoản không có quyền truy cập phân hệ này");
         }
         if (nguoiDung.getTrangThai() == TrangThaiNguoiDung.PENDING) {
             log.info("login.blocked userId={} status=PENDING", nguoiDung.getMaNguoiDung());
+            ghiDangNhap(ThaoTac.LOGIN_BLOCKED, nguoiDung.getMaNguoiDung(), "PENDING");
             throw ApiException.tao(HttpStatus.FORBIDDEN, "MSG-E017");
         }
         if (nguoiDung.getTrangThai() == TrangThaiNguoiDung.REJECTED) {
             log.info("login.blocked userId={} status=REJECTED", nguoiDung.getMaNguoiDung());
+            ghiDangNhap(ThaoTac.LOGIN_BLOCKED, nguoiDung.getMaNguoiDung(), "REJECTED");
             throw ApiException.tao(HttpStatus.FORBIDDEN, "MSG-E018", nguoiDung.getGhiChuDuyet());
         }
         return new PhienDangNhap(jwtService.phatHanh(nguoiDung), tokenLamMoiService.phatHanh(nguoiDung.getMaNguoiDung()),
                 ThongTinNguoiDung.tuNguoiDung(nguoiDung));
+    }
+
+    private void ghiDangNhap(ThaoTac thaoTac, UUID idTaiKhoan, String chiTiet) {
+        nhatKy.ghiSau(DongNhatKy.veTaiKhoan(thaoTac, null, idTaiKhoan, chiTiet));
     }
 
     // noRollbackFor: phiên bị thu hồi vì dùng lại token cũ phải được lưu dù trả 401.
@@ -107,14 +126,24 @@ public class XacThucService {
     public ThongTinNguoiDung dangKy(YeuCauDangKy yeuCau) {
         Map<String, String> loiTruong = kiemTraDuLieu(yeuCau);
         if (!loiTruong.isEmpty()) throw ApiException.duLieuKhongHopLe(loiTruong);
-        if (nguoiDungRepository.existsBySoCanCuocCongDanOrTenDangNhapOrEmailIgnoreCase(
-                yeuCau.soCccd(), yeuCau.soCccd(), yeuCau.email())) {
+        // Tài khoản bị từ chối không được giữ CCCD, email của người khác: nhả email, dùng lại dòng cùng CCCD.
+        List<NguoiDung> danhSachBiTuChoi = nguoiDungRepository.khoaTaiKhoanBiTuChoi(yeuCau.soCccd(), yeuCau.email());
+        danhSachBiTuChoi.forEach(u -> u.setEmail(null));
+        nguoiDungRepository.flush();
+        NguoiDung nguoiDung = danhSachBiTuChoi.stream()
+                .filter(u -> yeuCau.soCccd().equals(u.getSoCanCuocCongDan())).findFirst().orElse(null);
+        String cccdMoi = nguoiDung == null ? yeuCau.soCccd() : null;
+        if (nguoiDungRepository.existsBySoCanCuocCongDanOrTenDangNhapOrEmailIgnoreCase(cccdMoi, cccdMoi, yeuCau.email())) {
             throw taoLoiTrungTaiKhoan(yeuCau.soCccd());
         }
-        NguoiDung nguoiDung = new NguoiDung(
-                yeuCau.soCccd(), passwordEncoder.encode(yeuCau.matKhau()), yeuCau.hoTen(), VaiTro.CITIZEN);
-        nguoiDung.setSoCanCuocCongDan(yeuCau.soCccd());
-        nguoiDung.setTrangThai(TrangThaiNguoiDung.PENDING);
+        String matKhauBam = passwordEncoder.encode(yeuCau.matKhau());
+        if (nguoiDung == null) {
+            nguoiDung = new NguoiDung(yeuCau.soCccd(), matKhauBam, yeuCau.hoTen(), VaiTro.CITIZEN);
+            nguoiDung.setSoCanCuocCongDan(yeuCau.soCccd());
+            nguoiDung.setTrangThai(TrangThaiNguoiDung.PENDING);
+        } else {
+            nguoiDung.dangKyLai(matKhauBam, yeuCau.hoTen());
+        }
         nguoiDung.setEmail(yeuCau.email());
         nguoiDung.setSoDienThoai(yeuCau.soDienThoai());
         nguoiDung.setDiaChi(yeuCau.maTinh(), yeuCau.tenTinh(), yeuCau.maXa(), yeuCau.tenXa(), yeuCau.diaChiChiTiet());

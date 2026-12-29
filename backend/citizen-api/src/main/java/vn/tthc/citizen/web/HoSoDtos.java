@@ -21,7 +21,7 @@ public final class HoSoDtos {
     private HoSoDtos() {
     }
 
-    public record YeuCauTaoHoSo(String maThuTuc, JsonNode duLieuToKhai) {}
+    public record YeuCauTaoHoSo(String maThuTuc, JsonNode duLieuToKhai, Integer phienBanBieuMau) {}
 
     public record YeuCauSuaHoSo(JsonNode duLieuToKhai) {}
 
@@ -79,10 +79,10 @@ public final class HoSoDtos {
                               Instant ngayNop, LocalDate hanGiaiQuyet, Instant ngayTao, Instant ngaySua,
                               List<ThongTinTep> tepDinhKem, List<SuKienHoSo> lichSu) {
 
-        public static HoSoChiTiet tao(HoSo hoSo, List<ThongTinTep> tepDinhKem, List<SuKienHoSo> lichSu) {
+        public static HoSoChiTiet tao(HoSo hoSo, String bieuMau, List<ThongTinTep> tepDinhKem, List<SuKienHoSo> lichSu) {
             ThuTuc thuTuc = hoSo.getThuTuc();
             return new HoSoChiTiet(hoSo.getId(), hoSo.getMaHoSo(), hoSo.getTrangThai(), thuTuc.getMaThuTuc(),
-                    thuTuc.getTenThuTuc(), thuTuc.getSoNgayXuLy(), hoSo.getPhienBanBieuMau(), thuTuc.getBieuMauJson(),
+                    thuTuc.getTenThuTuc(), thuTuc.getSoNgayXuLy(), hoSo.getPhienBanBieuMau(), bieuMau,
                     thuTuc.getGiayToYeuCau(), hoSo.getDuLieuToKhai(), hoSo.getNgayNop(), hoSo.getHanGiaiQuyet(),
                     hoSo.getNgayTao(), hoSo.getNgaySua(), tepDinhKem, lichSu);
         }

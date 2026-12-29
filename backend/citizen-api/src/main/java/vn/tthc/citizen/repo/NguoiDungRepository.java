@@ -3,9 +3,12 @@
  */
 package vn.tthc.citizen.repo;
 
+import jakarta.persistence.LockModeType;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -15,6 +18,15 @@ import vn.tthc.citizen.domain.NguoiDung;
 public interface NguoiDungRepository extends JpaRepository<NguoiDung, UUID> {
 
     Optional<NguoiDung> findByTenDangNhap(String tenDangNhap);
+
+    /** Khóa dòng để hai lượt đăng ký lại cùng lúc không ghi đè nhau: lượt sau không còn thấy dòng REJECTED. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            SELECT n FROM NguoiDung n
+             WHERE n.vaiTro = CITIZEN AND n.trangThai = REJECTED
+               AND (n.soCanCuocCongDan = :soCanCuocCongDan OR lower(n.email) = lower(:email))
+             ORDER BY n.maNguoiDung""")
+    List<NguoiDung> khoaTaiKhoanBiTuChoi(@Param("soCanCuocCongDan") String soCanCuocCongDan, @Param("email") String email);
 
     /**
      * Tính trước một lần sai, lần thứ 5 liên tiếp thì khóa 15 phút. Trả 0 khi tài khoản đang bị khóa.

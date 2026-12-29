@@ -143,7 +143,7 @@ class XacThucApiTest {
         dangNhap(tenDangNhap, "Matkhau1").andExpect(status().isOk()); // nhập đúng thì đếm lại từ đầu
         for (int i = 0; i < 5; i++) dangNhap(tenDangNhap, "sai-mat-khau").andExpect(status().isUnauthorized());
         dangNhap(tenDangNhap, "Matkhau1").andExpect(status().isTooManyRequests())
-                .andExpect(jsonPath("$.code").value("MSG-E031"))
+                .andExpect(jsonPath("$.code").value("MSG-E037"))
                 .andExpect(jsonPath("$.message").value("Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút."));
 
         jdbc.update("UPDATE NGUOI_DUNG SET KHOA_DANG_NHAP_DEN = now() WHERE TEN_DANG_NHAP = ?", tenDangNhap);

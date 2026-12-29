@@ -11,7 +11,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import vn.tthc.officer.domain.DongNhatKy;
+import vn.tthc.officer.domain.ThaoTac;
 import vn.tthc.officer.domain.TrangThaiNguoiDung;
+import vn.tthc.officer.security.CurrentUser;
+import vn.tthc.officer.service.NhatKyThaoTacService;
 import vn.tthc.officer.service.TaiKhoanCongDanService;
 import vn.tthc.officer.web.TaiKhoanCongDanDtos.KetQuaTuDongTuChoi;
 import vn.tthc.officer.web.TaiKhoanCongDanDtos.TaiKhoanChiTiet;
@@ -24,10 +28,13 @@ public class TaiKhoanCongDanController {
 
     private final TaiKhoanCongDanService taiKhoanCongDanService;
     private final MessageSource messages;
+    private final NhatKyThaoTacService nhatKy;
 
-    public TaiKhoanCongDanController(TaiKhoanCongDanService taiKhoanCongDanService, MessageSource messages) {
+    public TaiKhoanCongDanController(TaiKhoanCongDanService taiKhoanCongDanService, MessageSource messages,
+                                     NhatKyThaoTacService nhatKy) {
         this.taiKhoanCongDanService = taiKhoanCongDanService;
         this.messages = messages;
+        this.nhatKy = nhatKy;
     }
 
     @GetMapping
@@ -48,7 +55,10 @@ public class TaiKhoanCongDanController {
 
     @GetMapping("/{id}")
     public TaiKhoanChiTiet layChiTiet(@PathVariable String id) {
-        return taiKhoanCongDanService.layChiTiet(Params.layThamSoUuid(id, "tài khoản"));
+        var maTaiKhoan = Params.layThamSoUuid(id, "tài khoản");
+        var chiTiet = taiKhoanCongDanService.layChiTiet(maTaiKhoan);
+        nhatKy.ghiSau(DongNhatKy.veTaiKhoan(ThaoTac.ACCOUNT_VIEW, CurrentUser.layMaNguoiDung(), maTaiKhoan, null));
+        return chiTiet;
     }
 
     @PostMapping("/tu-dong-tu-choi")

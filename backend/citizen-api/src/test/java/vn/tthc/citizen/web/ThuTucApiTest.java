@@ -129,4 +129,58 @@ class ThuTucApiTest {
         return "Bearer " + new JwtService(new TthcProperties(cauHinh, null, null))
                 .phatHanh(users.findByTenDangNhap("001090000001").orElseThrow()).value();
     }
+
+    /** Biểu mẫu chỉ có một trường "truongMoi", dùng để phân biệt phiên bản. */
+    static final String BIEU_MAU_MOI = "{\"components\":[{\"type\":\"textfield\",\"key\":\"truongMoi\"}]}";
+
+    int themPhienBanTamTru(String trangThai) {
+        int phienBan = jdbc.queryForObject("""
+                SELECT max(b.PHIEN_BAN) + 1 FROM BIEU_MAU_THU_TUC b JOIN THU_TUC t ON t.ID = b.ID_THU_TUC
+                 WHERE t.MA_THU_TUC = 'TAM_TRU'""", Integer.class);
+        if ("ACTIVE".equals(trangThai)) {
+            jdbc.update("""
+                    UPDATE BIEU_MAU_THU_TUC SET TRANG_THAI = 'ARCHIVED'
+                     WHERE TRANG_THAI = 'ACTIVE' AND ID_THU_TUC = (SELECT ID FROM THU_TUC WHERE MA_THU_TUC = 'TAM_TRU')""");
+        }
+        jdbc.update("""
+                INSERT INTO BIEU_MAU_THU_TUC (ID, ID_THU_TUC, PHIEN_BAN, TRANG_THAI, BIEU_MAU_JSON, NGUOI_TAO, NGUOI_SUA)
+                SELECT gen_random_uuid(), ID, ?, ?, ?::jsonb, NGUOI_SUA, NGUOI_SUA FROM THU_TUC WHERE MA_THU_TUC = 'TAM_TRU'""",
+                phienBan, trangThai, BIEU_MAU_MOI);
+        if ("ACTIVE".equals(trangThai)) {
+            jdbc.update("UPDATE THU_TUC SET PHIEN_BAN = ?, BIEU_MAU_JSON = ?::jsonb WHERE MA_THU_TUC = 'TAM_TRU'",
+                    phienBan, BIEU_MAU_MOI);
+        }
+        return phienBan;
+    }
+
+    int phienBanDangApDung() {
+        return jdbc.queryForObject("SELECT PHIEN_BAN FROM THU_TUC WHERE MA_THU_TUC = 'TAM_TRU'", Integer.class);
+    }
+
+    /** Trả TAM_TRU về phiên bản trước khi test thêm phiên bản. */
+    void khoiPhucTamTru(int phienBan) {
+        jdbc.update("""
+                UPDATE THU_TUC t SET PHIEN_BAN = b.PHIEN_BAN, BIEU_MAU_JSON = b.BIEU_MAU_JSON
+                  FROM BIEU_MAU_THU_TUC b WHERE b.ID_THU_TUC = t.ID AND b.PHIEN_BAN = ? AND t.MA_THU_TUC = 'TAM_TRU'""", phienBan);
+        jdbc.update("""
+                DELETE FROM BIEU_MAU_THU_TUC
+                 WHERE PHIEN_BAN > ? AND ID_THU_TUC = (SELECT ID FROM THU_TUC WHERE MA_THU_TUC = 'TAM_TRU')""", phienBan);
+        jdbc.update("""
+                UPDATE BIEU_MAU_THU_TUC SET TRANG_THAI = 'ACTIVE'
+                 WHERE PHIEN_BAN = ? AND ID_THU_TUC = (SELECT ID FROM THU_TUC WHERE MA_THU_TUC = 'TAM_TRU')""", phienBan);
+    }
+
+    @Test
+    void UT_218_detail_returnsVersionOfActiveForm() throws Exception {
+        int cu = phienBanDangApDung();
+        try {
+            chiTiet("TAM_TRU").andExpect(jsonPath("$.phienBanBieuMau").value(cu));
+            int moi = themPhienBanTamTru("ACTIVE");
+            chiTiet("TAM_TRU").andExpect(jsonPath("$.phienBanBieuMau").value(moi))
+                    .andExpect(jsonPath("$.bieuMau.components[0].key").value("truongMoi"));
+            danhSach().andExpect(jsonPath("$[*].phienBanBieuMau").doesNotExist());
+        } finally {
+            khoiPhucTamTru(cu);
+        }
+    }
 }
