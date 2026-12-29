@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,6 +21,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
 import vn.tthc.officer.test.PostgresTestcontainer;
 
@@ -36,6 +38,7 @@ class TaiKhoanCaNhanApiTest {
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
     @Autowired ObjectMapper json;
+    @Autowired TransactionTemplate giaoDich;
 
     Map<String, Object> banDau;
     String token;
@@ -109,6 +112,30 @@ class TaiKhoanCaNhanApiTest {
     void changePassword_locksAfterFiveWrongCurrentPasswords() throws Exception {
         for (int lan = 0; lan < 5; lan++) doiMatKhau("Sai@12345", MOI).andExpect(status().isBadRequest());
         doiMatKhau(MAT_KHAU, MOI).andExpect(status().isTooManyRequests());
+    }
+
+    // Một transaction khác đang đổi mật khẩu (chưa commit) thì sửa liên hệ không được ghi đè lại giá trị cũ.
+    @Test
+    void updateContact_doesNotOverwriteConcurrentPasswordChange() {
+        var suaSongSong = giaoDich.execute(trangThai -> {
+            jdbc.update("UPDATE NGUOI_DUNG SET MAT_KHAU_BAM = 'moi-doi' WHERE TEN_DANG_NHAP = ?", TEN);
+            var viec = CompletableFuture.runAsync(() -> {
+                try {
+                    sua("toi", Map.of("email", "song.song@example.vn", "soDienThoai", "0987654321")).andExpect(status().isOk());
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+            try {
+                Thread.sleep(700); // chờ request đọc xong dòng và bị chặn bởi khóa
+            } catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
+            return viec;
+        });
+        suaSongSong.join();
+        assertThat(jdbc.queryForObject("SELECT MAT_KHAU_BAM FROM NGUOI_DUNG WHERE TEN_DANG_NHAP = ?", String.class, TEN))
+                .isEqualTo("moi-doi");
     }
 
     @Test
