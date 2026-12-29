@@ -1,6 +1,6 @@
-/* Gọi REST API hồ sơ phía cán bộ (API-OFF-001, 002, 004, 008, 009) và nhãn trạng thái, thao tác. */
+/* Gọi REST API hồ sơ phía cán bộ (API-OFF-001..004, 008, 009) và nhãn trạng thái, thao tác. */
 import { api, apiBlob } from "./api";
-import type { HoSoChiTiet, HoSoTomTat, KetQuaTrang, QuyetDinh, ThongTinTep, TrangThaiHoSo } from "./types";
+import type { DoiChieuHoSo, HoSoChiTiet, HoSoTomTat, KetQuaTrang, QuyetDinh, ThongTinTep, TrangThaiHoSo } from "./types";
 
 export const NHAN_TRANG_THAI_HO_SO: Record<TrangThaiHoSo | "DRAFT", string> = {
   DRAFT: "Nháp",
@@ -34,6 +34,10 @@ export function layDanhSachHoSo(loc: string, trang: number) {
 
 export function layHoSo(id: string) {
   return api<HoSoChiTiet>(duongDan(id));
+}
+
+export function layDoiChieu(id: string) {
+  return api<DoiChieuHoSo>(`${duongDan(id)}/doi-chieu`);
 }
 
 /** Hỏi xác nhận rồi tiếp nhận; trả null khi người dùng hủy. */
