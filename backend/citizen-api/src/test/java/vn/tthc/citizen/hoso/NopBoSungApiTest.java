@@ -38,6 +38,7 @@ import vn.tthc.citizen.taikhoan.NguoiDungRepository;
 import vn.tthc.citizen.xacthuc.JwtService;
 import vn.tthc.citizen.tep.LuuTruS3Service;
 import vn.tthc.citizen.test.PostgresTestcontainer;
+import vn.tthc.citizen.test.ToKhaiMau;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -71,7 +72,7 @@ class NopBoSungApiTest {
 
     String taoNhap(String maThuTuc) throws Exception {
         return layId(mvc.perform(post("/api/ho-so").header("Authorization", congDan1).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"maThuTuc\":\"" + maThuTuc + "\",\"duLieuToKhai\":{\"hoTen\":\"A\"}}")).andExpect(status().isCreated()));
+                .content("{\"maThuTuc\":\"" + maThuTuc + "\",\"duLieuToKhai\":" + ToKhaiMau.cua(maThuTuc) + "}")).andExpect(status().isCreated()));
     }
 
     ResultActions nop(String id) throws Exception {
@@ -121,7 +122,7 @@ class NopBoSungApiTest {
         String id = taoHoSoCanBoSung();
         Object maHoSo = docHoSo(id).get("MA_HO_SO");
         mvc.perform(put("/api/ho-so/{id}", id).header("Authorization", congDan1).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"duLieuToKhai\":{\"lyDoTamVang\":\"B\"}}")).andExpect(status().isOk())
+                .content("{\"duLieuToKhai\":" + ToKhaiMau.cua("TAM_VANG").replace("\"lyDoTamVang\":\"Mẫu\"", "\"lyDoTamVang\":\"B\"") + "}")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.trangThai").value("NEED_SUPPLEMENT"));
 
         nopBoSung(congDan1, id, "{\"ghiChu\":\" Đã sửa \"}").andExpect(status().isOk())
@@ -225,5 +226,20 @@ class NopBoSungApiTest {
         Object maHoSo = docHoSo(id).get("MA_HO_SO");
         nop(id).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("MSG-E011"));
         assertThat(docHoSo(id)).containsEntry("MA_HO_SO", maHoSo).containsEntry("TRANG_THAI", "NEED_SUPPLEMENT");
+    }
+
+    @Test
+    void resubmit_invalidForm_isRejectedAndStaysNeedSupplement() throws Exception {
+        String id = taoHoSoCanBoSung();
+        String toKhai = ToKhaiMau.cua("TAM_VANG").replace("\"lyDoTamVang\":\"Mẫu\"", "\"lyDoTamVang\":\"\"")
+                .replace("\"hinhThucNhanKetQua\":\"NHAN_TRUC_TIEP\"", "\"hinhThucNhanKetQua\":\"GIA_TRI_BIA\"");
+        mvc.perform(put("/api/ho-so/{id}", id).header("Authorization", congDan1).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"duLieuToKhai\":" + toKhai + "}")).andExpect(status().isOk());
+
+        nopBoSung(congDan1, id, null).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MSG-E006"))
+                .andExpect(jsonPath("$.fields['duLieuToKhai.lyDoTamVang']").exists())
+                .andExpect(jsonPath("$.fields['duLieuToKhai.hinhThucNhanKetQua']").exists());
+        assertThat(docHoSo(id).get("TRANG_THAI")).isEqualTo("NEED_SUPPLEMENT");
     }
 }

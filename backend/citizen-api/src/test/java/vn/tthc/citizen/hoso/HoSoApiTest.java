@@ -73,6 +73,7 @@ import vn.tthc.citizen.xacthuc.JwtService;
 import vn.tthc.citizen.tep.DonTepMoCoiJob;
 import vn.tthc.citizen.tep.LuuTruS3Service;
 import vn.tthc.citizen.test.PostgresTestcontainer;
+import vn.tthc.citizen.test.ToKhaiMau;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -120,7 +121,7 @@ class HoSoApiTest {
     }
 
     String taoNhap(String token, String maThuTuc) throws Exception {
-        return docJson(tao(token, "{\"maThuTuc\":\"" + maThuTuc + "\",\"duLieuToKhai\":{\"hoTen\":\"A\"}}")
+        return docJson(tao(token, "{\"maThuTuc\":\"" + maThuTuc + "\",\"duLieuToKhai\":" + ToKhaiMau.cua(maThuTuc) + "}")
                 .andExpect(status().isCreated())).get("id").asString();
     }
 
@@ -576,11 +577,23 @@ class HoSoApiTest {
 
     @Test
     void UT_053_submit_logsWithoutPersonalData(CapturedOutput output) throws Exception {
-        String id = docJson(tao(congDan1, "{\"maThuTuc\":\"TAM_VANG\",\"duLieuToKhai\":{\"soDinhDanh\":\"001090009999\"}}"))
-                .get("id").asString();
-        luu(congDan1, id, "{\"duLieuToKhai\":{\"soDinhDanh\":\"001090009999\"}}");
+        String toKhai = "{\"duLieuToKhai\":" + ToKhaiMau.cua("TAM_VANG").replace("001090000001", "001090009999") + "}";
+        String id = docJson(tao(congDan1, "{\"maThuTuc\":\"TAM_VANG\"," + toKhai.substring(1))).get("id").asString();
+        luu(congDan1, id, toKhai);
         nop(congDan1, id).andExpect(status().isOk());
         assertThat(output).contains("application.submitted id=" + id).doesNotContain("001090009999");
+    }
+
+    @Test
+    void UT_270_submit_incompleteOrImpossibleForm_isRejectedAndStaysDraft() throws Exception {
+        String toKhai = ToKhaiMau.cua("TAM_VANG").replaceFirst("\"tamVangDenNgay\":\"[^\"]+\"", "\"tamVangDenNgay\":\"2000-01-01\"")
+                .replace("\"lyDoTamVang\":\"Mẫu\"", "\"lyDoTamVang\":\"\"");
+        String id = docJson(tao(congDan1, "{\"maThuTuc\":\"TAM_VANG\",\"duLieuToKhai\":" + toKhai + "}")).get("id").asString();
+        nop(congDan1, id).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MSG-E006"))
+                .andExpect(jsonPath("$.fields['duLieuToKhai.lyDoTamVang']").exists())
+                .andExpect(jsonPath("$.fields['duLieuToKhai.tamVangDenNgay']").exists());
+        xem(congDan1, id).andExpect(jsonPath("$.trangThai").value("DRAFT")).andExpect(jsonPath("$.maHoSo").value(nullValue()));
     }
 
     @Test

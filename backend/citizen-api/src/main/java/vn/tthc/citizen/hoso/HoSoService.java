@@ -48,6 +48,7 @@ public class HoSoService {
     private final MaHoSoGenerator maHoSoGenerator;
     private final HanGiaiQuyetCalculator hanGiaiQuyetCalculator;
     private final DienSanService dienSanService;
+    private final KiemTraToKhai kiemTraToKhai;
     private final ObjectMapper mapper;
     private final MessageSource messages;
     private final Clock clock;
@@ -55,7 +56,8 @@ public class HoSoService {
     public HoSoService(HoSoRepository hoSoRepository, LichSuHoSoRepository lichSuHoSoRepository,
                        TepHoSoRepository tepHoSoRepository, ThuTucRepository thuTucRepository,
                        MaHoSoGenerator maHoSoGenerator, HanGiaiQuyetCalculator hanGiaiQuyetCalculator,
-                       DienSanService dienSanService, ObjectMapper mapper, MessageSource messages, Clock clock) {
+                       DienSanService dienSanService, KiemTraToKhai kiemTraToKhai, ObjectMapper mapper,
+                       MessageSource messages, Clock clock) {
         this.hoSoRepository = hoSoRepository;
         this.lichSuHoSoRepository = lichSuHoSoRepository;
         this.tepHoSoRepository = tepHoSoRepository;
@@ -63,6 +65,7 @@ public class HoSoService {
         this.maHoSoGenerator = maHoSoGenerator;
         this.hanGiaiQuyetCalculator = hanGiaiQuyetCalculator;
         this.dienSanService = dienSanService;
+        this.kiemTraToKhai = kiemTraToKhai;
         this.mapper = mapper;
         this.messages = messages;
         this.clock = clock;
@@ -119,6 +122,7 @@ public class HoSoService {
         Instant thoiDiem = clock.instant();
         LocalDate ngayNop = LocalDate.ofInstant(thoiDiem, MUI_GIO_VN);
         khoaToKhaiTruocKhiNop(hoSo, idNguoiDung, thoiDiem);
+        kiemTraToKhai(hoSo);
         hoSo.nop(maHoSoGenerator.sinhMa(ngayNop, idNguoiDung),
                 hanGiaiQuyetCalculator.tinhHan(ngayNop, hoSo.getThuTuc().getSoNgayXuLy()), idNguoiDung, thoiDiem);
         lichSuHoSoRepository.save(LichSuHoSo.tao(id, idNguoiDung, LichSuHoSo.THAO_TAC_NOP,
@@ -142,6 +146,7 @@ public class HoSoService {
         UUID idNguoiDung = CurrentUser.layMaNguoiDung();
         Instant thoiDiem = clock.instant();
         khoaToKhaiTruocKhiNop(hoSo, idNguoiDung, thoiDiem);
+        kiemTraToKhai(hoSo);
         hoSo.nopBoSung(hanGiaiQuyetCalculator.tinhHan(LocalDate.ofInstant(thoiDiem, MUI_GIO_VN),
                 hoSo.getThuTuc().getSoNgayXuLy()), idNguoiDung, thoiDiem);
         lichSuHoSoRepository.save(LichSuHoSo.tao(id, idNguoiDung, LichSuHoSo.THAO_TAC_NOP_BO_SUNG,
@@ -186,6 +191,16 @@ public class HoSoService {
     private void khoaToKhaiTruocKhiNop(HoSo hoSo, UUID idNguoiDung, Instant thoiDiem) {
         hoSo.capNhatToKhai(dienSanService.khoaTruong(hoSo.getThuTuc(), hoSo.getDuLieuToKhai(), idNguoiDung, false),
                 idNguoiDung, thoiDiem);
+    }
+
+    /** Kiểm tra sau khi ghi đè ô khóa, theo đúng phiên bản biểu mẫu của hồ sơ; có lỗi thì giao dịch hoàn tác. */
+    private void kiemTraToKhai(HoSo hoSo) {
+        Map<String, String> loi = kiemTraToKhai.kiemTra(
+                thuTucRepository.layBieuMau(hoSo.getThuTuc().getId(), hoSo.getPhienBanBieuMau()), hoSo.getDuLieuToKhai());
+        if (!loi.isEmpty()) {
+            log.info("application.submit.invalidForm id={} count={}", hoSo.getId(), loi.size());
+            throw ApiException.duLieuKhongHopLe(loi);
+        }
     }
 
     private void kiemTraDuGiayTo(HoSo hoSo) {
