@@ -76,7 +76,11 @@ public class HoSoController {
         if (!loiTruong.isEmpty()) {
             throw ApiException.duLieuKhongHopLe(loiTruong);
         }
-        return traCuuHoSoService.layDanhSach(trangThai, maThuTuc.strip(), tuKhoa.strip(), trang, kichThuoc);
+        var ketQua = traCuuHoSoService.layDanhSach(trangThai, maThuTuc.strip(), tuKhoa.strip(), trang, kichThuoc);
+        // Không ghi từ khóa: có thể là số CCCD, họ tên.
+        nhatKy.ghiSau(DongNhatKy.veHoSo(ThaoTac.APPLICATION_LIST, CurrentUser.layMaNguoiDung(), null,
+                tuKhoa.isBlank() ? null : "tuKhoa"));
+        return ketQua;
     }
 
     @GetMapping("/{id}")

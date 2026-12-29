@@ -218,12 +218,28 @@ class NhatKyThaoTacApiTest {
         mvc.perform(get("/api/tai-khoan-cong-dan/{id}", taiKhoan).header("Authorization", token)).andExpect(status().isOk());
         mvc.perform(get("/api/ho-so/{id}/tep/{idTep}", hoSo, tep).header("Authorization", token)).andExpect(status().isOk());
 
-        assertThat(choDu(3)).extracting(d -> d.get("thao_tac"), d -> d.get("id_nguoi_thuc_hien"),
+        assertThat(choDu(4)).extracting(d -> d.get("thao_tac"), d -> d.get("id_nguoi_thuc_hien"),
                         d -> d.get("loai_doi_tuong"), d -> d.get("id_doi_tuong"), d -> d.get("chi_tiet"))
                 .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple("APPLICATION_LIST", canBo, null, null, null),
                         org.assertj.core.groups.Tuple.tuple("APPLICATION_VIEW", canBo, "APPLICATION", hoSo, null),
                         org.assertj.core.groups.Tuple.tuple("ACCOUNT_VIEW", canBo, "ACCOUNT", taiKhoan, null),
                         org.assertj.core.groups.Tuple.tuple("DOCUMENT_DOWNLOAD", canBo, "APPLICATION", hoSo, tep.toString()));
+    }
+
+    @Test
+    void xemDanhSach_ghiKhongKemTuKhoa_loiThiKhongGhi() throws Exception {
+        mvc.perform(get("/api/ho-so?trang=-1").header("Authorization", token)).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/tai-khoan-cong-dan?trang=-1").header("Authorization", token)).andExpect(status().isBadRequest());
+        mvc.perform(post("/api/ho-so/tim-kiem").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"tuKhoa\":\"001090000001\"}")).andExpect(status().isOk());
+        mvc.perform(get("/api/tai-khoan-cong-dan").header("Authorization", token)).andExpect(status().isOk());
+
+        assertThat(choDu(2)).extracting(d -> d.get("thao_tac"), d -> d.get("id_nguoi_thuc_hien"),
+                        d -> d.get("loai_doi_tuong"), d -> d.get("id_doi_tuong"), d -> d.get("chi_tiet"))
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple("APPLICATION_LIST", canBo, null, null, "tuKhoa"),
+                        org.assertj.core.groups.Tuple.tuple("ACCOUNT_LIST", canBo, null, null, null));
     }
 
     @Test

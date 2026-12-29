@@ -17,6 +17,8 @@ export const NHAN_THAO_TAC: Record<ThaoTac, string> = {
   ACCOUNT_VIEW: "Xem tài khoản",
   DOCUMENT_DOWNLOAD: "Tải tệp",
   APPLICATION_DELETE: "Xóa hồ sơ nháp",
+  APPLICATION_LIST: "Xem danh sách hồ sơ",
+  ACCOUNT_LIST: "Xem danh sách tài khoản",
   FORM_SAVE: "Lưu nháp biểu mẫu",
   FORM_ACTIVATE: "Kích hoạt biểu mẫu",
   FORM_DELETE: "Xóa nháp biểu mẫu",
@@ -28,6 +30,7 @@ const NHAN_CHI_TIET: Record<string, string> = {
   WRONG_ROLE: "Sai phân hệ",
   email: "Email",
   soDienThoai: "Số điện thoại",
+  tuKhoa: "Có từ khóa tìm kiếm",
 };
 
 export function nhanChiTiet({ thaoTac, chiTiet }: NhatKy): string {
