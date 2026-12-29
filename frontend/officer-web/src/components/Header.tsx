@@ -41,6 +41,9 @@ export function Header() {
               <Link href="/ho-so" className="rounded px-2.5 py-1.5 hover:bg-[#0F2342]">Hồ sơ</Link>
               <Link href="/tai-khoan" className="rounded px-2.5 py-1.5 hover:bg-[#0F2342]">Duyệt tài khoản</Link>
               {user.vaiTro === "ADMIN" && (
+                <Link href="/tai-khoan-can-bo" className="rounded px-2.5 py-1.5 hover:bg-[#0F2342]">Cán bộ</Link>
+              )}
+              {user.vaiTro === "ADMIN" && (
                 <Link href="/bieu-mau" className="rounded px-2.5 py-1.5 hover:bg-[#0F2342]">Biểu mẫu</Link>
               )}
               {user.vaiTro === "ADMIN" && (

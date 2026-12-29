@@ -104,6 +104,15 @@ export type TaiKhoanChiTiet = {
   truongLech: string[];
 };
 
+export type TaiKhoanCanBo = {
+  id: string;
+  tenDangNhap: string;
+  hoTen: string;
+  donVi: string | null;
+  trangThai: "ACTIVE" | "LOCKED";
+  ngayTao: string;
+};
+
 export type TrangThaiHoSo = "SUBMITTED" | "IN_REVIEW" | "NEED_SUPPLEMENT" | "APPROVED" | "REJECTED";
 
 export type QuyetDinh = "APPROVE" | "REJECT" | "REQUEST_SUPPLEMENT";
@@ -163,6 +172,7 @@ export type PhienBanChiTiet = { phienBan: number; trangThai: TrangThaiPhienBan; 
 export type ThaoTac =
   | "LOGIN_SUCCESS" | "LOGIN_FAILED" | "LOGIN_BLOCKED" | "PASSWORD_CHANGE" | "PROFILE_UPDATE"
   | "ACCOUNT_APPROVE" | "ACCOUNT_REJECT" | "ACCOUNT_AUTO_REJECT"
+  | "ACCOUNT_CREATE" | "ACCOUNT_LOCK" | "ACCOUNT_UNLOCK" | "PASSWORD_RESET"
   | "APPLICATION_VIEW" | "ACCOUNT_VIEW" | "DOCUMENT_DOWNLOAD" | "APPLICATION_DELETE"
   | "FORM_SAVE" | "FORM_ACTIVATE" | "FORM_DELETE";
 
