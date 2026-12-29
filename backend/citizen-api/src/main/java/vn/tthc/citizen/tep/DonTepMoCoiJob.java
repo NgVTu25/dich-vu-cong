@@ -50,6 +50,6 @@ public class DonTepMoCoiJob {
         }
     }
 
-    /** Hồ sơ không bao giờ bị xóa, nên hồ sơ lạ nghĩa là kho và CSDL không cùng môi trường: phải giữ tệp. */
-    private boolean thuocHoSoCoThat(String khoa) { return hoSoRepository.existsById(UUID.fromString(khoa.split("/")[1])); }
+    /** Hồ sơ lạ (không còn và không có nhật ký xóa) nghĩa là kho và CSDL không cùng môi trường: phải giữ tệp. */
+    private boolean thuocHoSoCoThat(String khoa) { return hoSoRepository.daTungCo(UUID.fromString(khoa.split("/")[1])); }
 }

@@ -16,6 +16,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -436,6 +437,19 @@ class HoSoApiTest {
         verify(luuTru).xoa(khoaMoCoi);
         verify(luuTru, never()).xoa(khoaDangDung);
         verify(luuTru, never()).xoa(khoaMoiTruongKhac);
+    }
+
+    @Test
+    void cleanup_removesFilesLeftBehindByDeletedDraft() throws Exception {
+        String id = taoNhap(congDan1, "TAM_TRU");
+        String khoa = "applications/" + id + "/" + themTep(id, "CT01") + ".pdf";
+        doThrow(new LuuTruS3Exception("down", null)).when(luuTru).xoa(khoa);
+        xoa(congDan1, id).andExpect(status().isNoContent());
+
+        reset(luuTru);
+        when(luuTru.layKhoaGhiTruoc(any())).thenReturn(List.of(khoa));
+        taoJobDonTep(Instant.now()).chay();
+        verify(luuTru).xoa(khoa);
     }
 
     @Test
