@@ -1,4 +1,4 @@
-/** Kiểm thử tích hợp API hồ sơ phía cán bộ (UT-081..UT-090, UT-136, UT-137); kho lưu trữ được giả lập. */
+/** Kiểm thử tích hợp API hồ sơ phía cán bộ (UT-081..UT-090, UT-136, UT-137, UT-229, UT-231); kho lưu trữ được giả lập. */
 package vn.tthc.officer.web;
 
 import static org.hamcrest.Matchers.contains;
@@ -20,11 +20,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.CannotGetJdbcConnectionException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.CannotCreateTransactionException;
+import vn.tthc.officer.config.TthcProperties;
 import vn.tthc.officer.repo.NguoiDungRepository;
 import vn.tthc.officer.security.JwtService;
 import vn.tthc.officer.service.LuuTruS3Exception;
@@ -43,6 +47,8 @@ class HoSoApiTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired JwtService jwt;
     @Autowired NguoiDungRepository nguoiDungRepository;
+    @Autowired GioiHanTepInterceptor gioiHanTep;
+    @Autowired TthcProperties props;
     @MockitoBean LuuTruS3Service luuTru;
 
     UUID hanMuonNhat;
@@ -224,6 +230,38 @@ class HoSoApiTest {
         when(luuTru.doc(anyString())).thenThrow(new LuuTruS3Exception("S3 down", null));
         goi("/api/ho-so/{id}/tep/{idTep}", nopTruoc, themTep(nopTruoc, "CT01"))
                 .andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("MSG-E999"));
+    }
+
+    @Test
+    void UT_229_noDatabaseConnection_returns503() throws Exception {
+        UUID idTep = themTep(nopTruoc, "CT01");
+        when(luuTru.doc(anyString())).thenThrow(new CannotCreateTransactionException("pool"),
+                new CannotGetJdbcConnectionException("pool"));
+        for (int i = 0; i < 2; i++) {
+            goi("/api/ho-so/{id}/tep/{idTep}", nopTruoc, idTep)
+                    .andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("MSG-E999"));
+        }
+    }
+
+    @Test
+    void UT_231_fileLimit_returns503WhenFullAndReleasesSlots() throws Exception {
+        UUID idTep = themTep(nopTruoc, "CT01");
+        when(luuTru.doc(anyString())).thenReturn(PDF);
+        var yeuCauKhac = new MockHttpServletRequest("GET", "/");
+        int soLuotDaChiem = props.storage().maxConcurrentFiles() - 1;
+        for (int i = 0; i < soLuotDaChiem; i++) gioiHanTep.preHandle(yeuCauKhac, null, null);
+        try {
+            // Chỉ còn 1 lượt: lần tải lỗi và lần tải thành công đều phải trả lại lượt.
+            goi("/api/ho-so/{id}/tep/{idTep}", nopSau, idTep).andExpect(status().isNotFound());
+            goi("/api/ho-so/{id}/tep/{idTep}", nopTruoc, idTep).andExpect(status().isOk());
+            gioiHanTep.preHandle(yeuCauKhac, null, null);
+            soLuotDaChiem++;
+            goi("/api/ho-so/{id}/tep/{idTep}", nopTruoc, idTep).andExpect(status().isServiceUnavailable())
+                    .andExpect(jsonPath("$.code").value("MSG-E999"));
+        } finally {
+            for (int i = 0; i < soLuotDaChiem; i++) gioiHanTep.afterCompletion(yeuCauKhac, null, null, null);
+        }
+        goi("/api/ho-so/{id}/tep/{idTep}", nopTruoc, idTep).andExpect(status().isOk());
     }
 
     @Test

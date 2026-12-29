@@ -22,10 +22,12 @@ import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.QueryTimeoutException;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.CannotGetJdbcConnectionException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.CannotCreateTransactionException;
 import tools.jackson.databind.ObjectMapper;
 import vn.tthc.citizen.domain.NguoiDung;
 import vn.tthc.citizen.repo.NguoiDungRepository;
@@ -65,6 +67,16 @@ class DangKyDbFailureTest {
                 .andExpect(jsonPath("$.message").value("Hệ thống đang bận, vui lòng thử lại sau."))
                 .andExpect(content().string(not(containsString("Exception"))))
                 .andExpect(header().exists("X-Trace-Id"));
+    }
+
+    @Test
+    void UT_229_noDatabaseConnection_returns503() throws Exception {
+        when(users.existsBySoCanCuocCongDanOrTenDangNhapOrEmailIgnoreCase(anyString(), anyString(), anyString()))
+                .thenThrow(new CannotCreateTransactionException("pool"), new CannotGetJdbcConnectionException("pool"));
+        for (int i = 0; i < 2; i++) {
+            register().andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("MSG-E999"))
+                    .andExpect(content().string(not(containsString("Exception"))));
+        }
     }
 
     @Test

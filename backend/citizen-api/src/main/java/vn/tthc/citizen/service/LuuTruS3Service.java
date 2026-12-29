@@ -3,6 +3,8 @@ package vn.tthc.citizen.service;
 
 import java.net.URI;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -15,6 +17,7 @@ import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.S3Exception;
+import software.amazon.awssdk.services.s3.model.S3Object;
 import vn.tthc.citizen.config.TthcProperties;
 
 @Service
@@ -63,6 +66,17 @@ public class LuuTruS3Service {
             s3.deleteObject(b -> b.bucket(bucket).key(key));
         } catch (SdkException e) {
             throw new LuuTruS3Exception("Không xóa được đối tượng " + key, e);
+        }
+    }
+
+    /** Khóa của các tệp hồ sơ được ghi lên kho trước thời điểm cho trước. */
+    public List<String> layKhoaGhiTruoc(Instant thoiDiem) {
+        damBaoBucketTonTai();
+        try {
+            return s3.listObjectsV2Paginator(b -> b.bucket(bucket).prefix("applications/")).contents().stream()
+                    .filter(o -> o.lastModified().isBefore(thoiDiem)).map(S3Object::key).toList();
+        } catch (SdkException e) {
+            throw new LuuTruS3Exception("Không liệt kê được đối tượng", e);
         }
     }
 

@@ -76,7 +76,7 @@ class LuuTruS3ServiceIT {
 
     private static LuuTruS3Service newService(String secretKey, String targetBucket) {
         return new LuuTruS3Service(new TthcProperties(null, null, new TthcProperties.Storage(
-                endpoint, cfg.region(), cfg.accessKey(), secretKey, targetBucket)));
+                endpoint, cfg.region(), cfg.accessKey(), secretKey, targetBucket, 1)));
     }
 
     private static void ensureSeedBucket() throws Exception {
@@ -141,7 +141,7 @@ class LuuTruS3ServiceIT {
     @Test
     void unreachable_endpoint_throws_LuuTruS3Exception() {
         LuuTruS3Service unreachable = new LuuTruS3Service(new TthcProperties(null, null, new TthcProperties.Storage(
-                "http://localhost:1", cfg.region(), cfg.accessKey(), cfg.secretKey(), cfg.bucket())));
+                "http://localhost:1", cfg.region(), cfg.accessKey(), cfg.secretKey(), cfg.bucket(), 1)));
         assertThatThrownBy(() -> unreachable.doc("applications/off/a.pdf")).isInstanceOf(LuuTruS3Exception.class);
     }
 }

@@ -1,6 +1,6 @@
 /*
  * Tải lên, xóa, tải về tệp đính kèm (F-CIT-005). Không tin tên tệp và Content-Type của trình duyệt: loại tệp xác định
- * bằng byte đầu tệp, khóa trên kho lưu trữ là UUID.
+ * bằng byte đầu tệp, khóa trên kho lưu trữ là UUID. Chỉ gọi kho ngoài transaction, để kho chậm không chiếm kết nối CSDL.
  */
 package vn.tthc.citizen.service;
 
@@ -12,10 +12,10 @@ import java.util.Locale;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import vn.tthc.citizen.domain.GiayToYeuCau;
 import vn.tthc.citizen.domain.HoSo;
 import vn.tthc.citizen.domain.TepHoSo;
@@ -38,14 +38,18 @@ public class TepHoSoService {
     private final HoSoRepository hoSoRepository;
     private final TepHoSoRepository tepHoSoRepository;
     private final LuuTruS3Service luuTruS3Service;
+    private final TransactionTemplate giaoDich;
     private final Clock clock;
 
     public TepHoSoService(HoSoService hoSoService, HoSoRepository hoSoRepository,
-                          TepHoSoRepository tepHoSoRepository, LuuTruS3Service luuTruS3Service, Clock clock) {
+                          TepHoSoRepository tepHoSoRepository, LuuTruS3Service luuTruS3Service,
+                          PlatformTransactionManager quanLyGiaoDich, Clock clock) {
         this.hoSoService = hoSoService;
         this.hoSoRepository = hoSoRepository;
         this.tepHoSoRepository = tepHoSoRepository;
         this.luuTruS3Service = luuTruS3Service;
+        this.giaoDich = new TransactionTemplate(quanLyGiaoDich);
+        this.giaoDich.setTimeout(5);
         this.clock = clock;
     }
 
@@ -80,14 +84,8 @@ public class TepHoSoService {
         }
     }
 
-    @Transactional(timeout = 40)
     public ThongTinTep taiLen(UUID idHoSo, String maGiayTo, String tenGoc, byte[] noiDung) {
-        HoSo hoSo = hoSoService.timHoSoCuaToi(idHoSo);
-        HoSoService.kiemTraDuocSua(hoSo);
-        if (maGiayTo == null || maGiayTo.isBlank()) throw loiTep("MSG-E008", "thành phần hồ sơ");
-        GiayToYeuCau giayTo = hoSoService.docGiayToYeuCau(hoSo.getThuTuc()).stream()
-                .filter(g -> g.maGiayTo().equals(maGiayTo.trim()))
-                .findFirst().orElseThrow(() -> loiTep("MSG-E014"));
+        GiayToYeuCau giayTo = giaoDich.execute(t -> timGiayTo(idHoSo, maGiayTo));
         if (noiDung == null || noiDung.length == 0) throw loiTep("MSG-E008", "tệp");
 
         DinhDangTep dinhDang = DinhDangTep.nhanDien(noiDung);
@@ -110,16 +108,9 @@ public class TepHoSoService {
                 noiDung.length, idNguoiDung, thoiDiem);
         luuTruS3Service.ghi(tep.getKhoaLuuTru(), noiDung, tep.getLoaiTep());
         try {
-            // Hồ sơ có thể vừa được nộp trong lúc ghi lên kho, nên kiểm tra lại ngay trước khi lưu.
-            if (hoSoRepository.capNhatNgaySuaNeuDuocSua(idHoSo, idNguoiDung, thoiDiem) == 0) {
-                throw ApiException.tao(HttpStatus.CONFLICT, "MSG-E011");
-            }
-            // Đếm sau khi UPDATE ở trên đã khóa dòng hồ sơ, nên hai lần tải cùng lúc không thể cùng vượt giới hạn.
-            if (tepHoSoRepository.demTepLuotNay(idHoSo, tep.getMaGiayTo()) >= SO_TEP_TOI_DA) {
-                throw loiTep("MSG-E026", SO_TEP_TOI_DA);
-            }
-            tepHoSoRepository.saveAndFlush(tep);
-        } catch (DataAccessException | ApiException e) {
+            giaoDich.executeWithoutResult(t -> luuTep(idHoSo, tep, idNguoiDung, thoiDiem));
+        } catch (ApiException e) {
+            // Chỉ xóa khi chắc chắn đã rollback. Lỗi CSDL có thể xảy ra sau khi commit, để DonTepMoCoiJob dọn sau.
             xoaTrenKho(tep);
             throw e;
         }
@@ -127,15 +118,37 @@ public class TepHoSoService {
         return ThongTinTep.tao(tep);
     }
 
-    @Transactional(timeout = 40)
+    private GiayToYeuCau timGiayTo(UUID idHoSo, String maGiayTo) {
+        HoSo hoSo = hoSoService.timHoSoCuaToi(idHoSo);
+        HoSoService.kiemTraDuocSua(hoSo);
+        if (maGiayTo == null || maGiayTo.isBlank()) throw loiTep("MSG-E008", "thành phần hồ sơ");
+        return hoSoService.docGiayToYeuCau(hoSo.getThuTuc()).stream()
+                .filter(g -> g.maGiayTo().equals(maGiayTo.trim()))
+                .findFirst().orElseThrow(() -> loiTep("MSG-E014"));
+    }
+
+    private void luuTep(UUID idHoSo, TepHoSo tep, UUID idNguoiDung, Instant thoiDiem) {
+        // Hồ sơ có thể vừa được nộp trong lúc ghi lên kho, nên kiểm tra lại ngay trước khi lưu.
+        if (hoSoRepository.capNhatNgaySuaNeuDuocSua(idHoSo, idNguoiDung, thoiDiem) == 0) {
+            throw ApiException.tao(HttpStatus.CONFLICT, "MSG-E011");
+        }
+        // Đếm sau khi UPDATE ở trên đã khóa dòng hồ sơ, nên hai lần tải cùng lúc không thể cùng vượt giới hạn.
+        if (tepHoSoRepository.demTepLuotNay(idHoSo, tep.getMaGiayTo()) >= SO_TEP_TOI_DA) {
+            throw loiTep("MSG-E026", SO_TEP_TOI_DA);
+        }
+        tepHoSoRepository.save(tep);
+    }
+
     public void xoa(UUID idHoSo, UUID idTep) {
-        HoSo hoSo = hoSoService.khoaHoSoDuocSua(idHoSo);
-        TepHoSo tep = timTep(idHoSo, idTep);
-        if (hoSo.daNopTep(tep)) throw ApiException.tao(HttpStatus.CONFLICT, "MSG-E011");
-        tepHoSoRepository.delete(tep);
-        hoSo.capNhatNgaySua(CurrentUser.layMaNguoiDung(), clock.instant());
-        tepHoSoRepository.flush();
-        xoaTrenKho(tep);
+        TepHoSo tepDaXoa = giaoDich.execute(t -> {
+            HoSo hoSo = hoSoService.khoaHoSoDuocSua(idHoSo);
+            TepHoSo tep = timTep(idHoSo, idTep);
+            if (hoSo.daNopTep(tep)) throw ApiException.tao(HttpStatus.CONFLICT, "MSG-E011");
+            tepHoSoRepository.delete(tep);
+            hoSo.capNhatNgaySua(CurrentUser.layMaNguoiDung(), clock.instant());
+            return tep;
+        });
+        xoaTrenKho(tepDaXoa);
         log.info("document.deleted applicationId={} documentId={}", idHoSo, idTep);
     }
 
