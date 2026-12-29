@@ -20,6 +20,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import vn.tthc.citizen.taikhoan.NguoiDungRepository;
 import vn.tthc.citizen.xacthuc.JwtService;
 import vn.tthc.citizen.test.PostgresTestcontainer;
+import vn.tthc.citizen.test.ToKhaiMau;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -97,7 +98,7 @@ class CongDanApiTest {
 
     @Test
     void UT_067_submitAndResubmit_overwriteLockedFieldsChangedInDatabase() throws Exception {
-        String body = taoHoSo("TAM_VANG", "{}").andReturn().getResponse().getContentAsString();
+        String body = taoHoSo("TAM_VANG", ToKhaiMau.cua("TAM_VANG")).andReturn().getResponse().getContentAsString();
         String id = com.jayway.jsonpath.JsonPath.read(body, "$.id");
 
         suaHoTenTrongCsdl(id);

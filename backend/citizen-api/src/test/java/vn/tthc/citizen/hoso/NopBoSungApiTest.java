@@ -38,6 +38,7 @@ import vn.tthc.citizen.taikhoan.NguoiDungRepository;
 import vn.tthc.citizen.xacthuc.JwtService;
 import vn.tthc.citizen.tep.LuuTruS3Service;
 import vn.tthc.citizen.test.PostgresTestcontainer;
+import vn.tthc.citizen.test.ToKhaiMau;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -71,7 +72,7 @@ class NopBoSungApiTest {
 
     String taoNhap(String maThuTuc) throws Exception {
         return layId(mvc.perform(post("/api/ho-so").header("Authorization", congDan1).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"maThuTuc\":\"" + maThuTuc + "\",\"duLieuToKhai\":{\"hoTen\":\"A\"}}")).andExpect(status().isCreated()));
+                .content("{\"maThuTuc\":\"" + maThuTuc + "\",\"duLieuToKhai\":" + ToKhaiMau.cua(maThuTuc) + "}")).andExpect(status().isCreated()));
     }
 
     ResultActions nop(String id) throws Exception {
@@ -121,7 +122,7 @@ class NopBoSungApiTest {
         String id = taoHoSoCanBoSung();
         Object maHoSo = docHoSo(id).get("MA_HO_SO");
         mvc.perform(put("/api/ho-so/{id}", id).header("Authorization", congDan1).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"duLieuToKhai\":{\"lyDoTamVang\":\"B\"}}")).andExpect(status().isOk())
+                .content("{\"duLieuToKhai\":" + ToKhaiMau.cua("TAM_VANG").replace("\"lyDoTamVang\":\"Mẫu\"", "\"lyDoTamVang\":\"B\"") + "}")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.trangThai").value("NEED_SUPPLEMENT"));
 
         nopBoSung(congDan1, id, "{\"ghiChu\":\" Đã sửa \"}").andExpect(status().isOk())
