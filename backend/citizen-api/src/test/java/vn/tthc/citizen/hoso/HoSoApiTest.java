@@ -1,6 +1,7 @@
 /* API hồ sơ của người dân trên PostgreSQL thật (UT-025..UT-051, UT-053..UT-058, UT-172..UT-176, UT-178, UT-179, UT-230, UT-232, UT-233); kho lưu trữ được giả lập. */
 package vn.tthc.citizen.hoso;
 
+import vn.tthc.citizen.common.LuuTruS3Exception;
 import vn.tthc.citizen.tep.GioiHanTepInterceptor;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
@@ -70,7 +71,6 @@ import vn.tthc.citizen.taikhoan.NguoiDungRepository;
 import vn.tthc.citizen.tep.TepHoSoRepository;
 import vn.tthc.citizen.xacthuc.JwtService;
 import vn.tthc.citizen.tep.DonTepMoCoiJob;
-import vn.tthc.citizen.tep.LuuTruS3Exception;
 import vn.tthc.citizen.tep.LuuTruS3Service;
 import vn.tthc.citizen.test.PostgresTestcontainer;
 

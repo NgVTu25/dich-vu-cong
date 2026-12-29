@@ -1,5 +1,5 @@
 /* Lỗi khi gọi kho lưu trữ S3 (SeaweedFS). */
-package vn.tthc.citizen.tep;
+package vn.tthc.citizen.common;
 
 public class LuuTruS3Exception extends RuntimeException {
 

@@ -4,6 +4,7 @@
  */
 package vn.tthc.citizen.tep;
 
+import vn.tthc.citizen.common.LuuTruS3Exception;
 import vn.tthc.citizen.hoso.HoSoService;
 import java.time.Clock;
 import java.time.Instant;

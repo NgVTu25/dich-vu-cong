@@ -18,6 +18,7 @@ import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.model.S3Object;
+import vn.tthc.citizen.common.LuuTruS3Exception;
 import vn.tthc.citizen.config.TthcProperties;
 
 @Service

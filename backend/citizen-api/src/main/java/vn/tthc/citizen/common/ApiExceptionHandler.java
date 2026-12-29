@@ -23,7 +23,6 @@ import org.springframework.validation.BindException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
-import vn.tthc.citizen.tep.LuuTruS3Exception;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {

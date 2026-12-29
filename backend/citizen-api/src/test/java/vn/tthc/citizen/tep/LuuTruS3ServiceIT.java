@@ -27,6 +27,7 @@ import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.utility.MountableFile;
+import vn.tthc.citizen.common.LuuTruS3Exception;
 import vn.tthc.citizen.config.AppConfig;
 import vn.tthc.citizen.config.TthcProperties;
 
