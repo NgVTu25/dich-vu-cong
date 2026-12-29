@@ -80,6 +80,12 @@ public class HoSoController {
                 tep == null ? null : tep.getBytes());
     }
 
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void xoaHoSoNhap(@PathVariable String id) {
+        tepHoSoService.xoaHoSoNhap(docId(id, "hồ sơ"));
+    }
+
     @DeleteMapping("/{id}/tep/{idTep}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void xoaTep(@PathVariable String id, @PathVariable String idTep) {

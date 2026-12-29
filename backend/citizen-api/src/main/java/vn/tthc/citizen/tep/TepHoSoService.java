@@ -21,6 +21,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 import vn.tthc.citizen.thutuc.GiayToYeuCau;
 import vn.tthc.citizen.hoso.HoSo;
 import vn.tthc.citizen.hoso.HoSoRepository;
+import vn.tthc.citizen.hoso.TrangThaiHoSo;
+import vn.tthc.citizen.nhatky.DongNhatKy;
+import vn.tthc.citizen.nhatky.NhatKyThaoTacService;
+import vn.tthc.citizen.nhatky.ThaoTac;
 import vn.tthc.citizen.xacthuc.CurrentUser;
 import vn.tthc.citizen.common.ApiException;
 import vn.tthc.citizen.hoso.HoSoDtos.ThongTinTep;
@@ -40,10 +44,11 @@ public class TepHoSoService {
     private final LuuTruS3Service luuTruS3Service;
     private final TransactionTemplate giaoDich;
     private final Clock clock;
+    private final NhatKyThaoTacService nhatKy;
 
     public TepHoSoService(HoSoService hoSoService, HoSoRepository hoSoRepository,
                           TepHoSoRepository tepHoSoRepository, LuuTruS3Service luuTruS3Service,
-                          PlatformTransactionManager quanLyGiaoDich, Clock clock) {
+                          PlatformTransactionManager quanLyGiaoDich, Clock clock, NhatKyThaoTacService nhatKy) {
         this.hoSoService = hoSoService;
         this.hoSoRepository = hoSoRepository;
         this.tepHoSoRepository = tepHoSoRepository;
@@ -51,6 +56,22 @@ public class TepHoSoService {
         this.giaoDich = new TransactionTemplate(quanLyGiaoDich);
         this.giaoDich.setTimeout(5);
         this.clock = clock;
+        this.nhatKy = nhatKy;
+    }
+
+    /** Xóa hẳn hồ sơ còn nháp của người đăng nhập; lịch sử và tệp đính kèm xóa theo khóa ngoại (ON DELETE CASCADE). */
+    public void xoaHoSoNhap(UUID idHoSo) {
+        List<TepHoSo> tepDaXoa = giaoDich.execute(t -> {
+            HoSo hoSo = hoSoService.khoaHoSoDuocSua(idHoSo);
+            // Hồ sơ chờ bổ sung sửa được nhưng đã được tiếp nhận, không được xóa.
+            if (hoSo.getTrangThai() != TrangThaiHoSo.DRAFT) throw ApiException.tao(HttpStatus.CONFLICT, "MSG-E011");
+            List<TepHoSo> cacTep = tepHoSoRepository.findByIdHoSoOrderByNgayTaiAscIdAsc(idHoSo);
+            nhatKy.ghiNgay(List.of(DongNhatKy.veHoSo(ThaoTac.APPLICATION_DELETE, CurrentUser.layMaNguoiDung(), idHoSo, null)));
+            hoSoRepository.delete(hoSo);
+            return cacTep;
+        });
+        tepDaXoa.forEach(this::xoaTrenKho);
+        log.info("application.draft.deleted id={}", idHoSo);
     }
 
     public record NoiDungTep(String tenTep, String loaiTep, byte[] noiDung) {}
