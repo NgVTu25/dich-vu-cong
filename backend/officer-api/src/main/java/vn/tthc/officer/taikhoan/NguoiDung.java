@@ -1,7 +1,8 @@
-/** Tài khoản NGUOI_DUNG phía cán bộ: chỉ đọc, chỉ ánh xạ các cột cần cho đăng nhập. */
+/** Tài khoản NGUOI_DUNG phía cán bộ: chỉ ánh xạ các cột cần cho đăng nhập và trang cá nhân. */
 package vn.tthc.officer.taikhoan;
 
 import jakarta.persistence.*;
+import java.time.Instant;
 import java.util.UUID;
 
 @Entity
@@ -17,6 +18,25 @@ public class NguoiDung {
     @Column(name = "SO_DIEN_THOAI") private String soDienThoai;
     @Column(name = "DON_VI") private String donVi;
     @Enumerated(EnumType.STRING) @Column(name = "TRANG_THAI") private TrangThaiNguoiDung trangThai;
+
+    @Column(name = "NGAY_SUA") private Instant ngaySua;
+    @Column(name = "NGUOI_SUA") private UUID nguoiSua;
+
+    public void suaLienHe(String email, String soDienThoai) {
+        this.email = email;
+        this.soDienThoai = soDienThoai;
+        danhDauSua();
+    }
+
+    public void doiMatKhau(String matKhauBam) {
+        this.matKhauBam = matKhauBam;
+        danhDauSua();
+    }
+
+    private void danhDauSua() {
+        ngaySua = Instant.now();
+        nguoiSua = maNguoiDung;
+    }
 
     public UUID getMaNguoiDung() { return maNguoiDung; }
     public String getTenDangNhap() { return tenDangNhap; }

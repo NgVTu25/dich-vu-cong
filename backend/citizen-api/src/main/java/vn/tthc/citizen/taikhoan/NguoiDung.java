@@ -245,6 +245,17 @@ public class NguoiDung {
         this.ghiChuDuyet = ghiChuDuyet;
     }
 
+    public void suaLienHe(String email, String soDienThoai) {
+        this.email = email;
+        this.soDienThoai = soDienThoai;
+        capNhatNgaySua(maNguoiDung);
+    }
+
+    public void doiMatKhau(String matKhauBam) {
+        this.matKhauBam = matKhauBam;
+        capNhatNgaySua(maNguoiDung);
+    }
+
     public void capNhatNgaySua(UUID nguoiSua) {
         this.nguoiSua = nguoiSua;
         this.ngaySua = Instant.now();
