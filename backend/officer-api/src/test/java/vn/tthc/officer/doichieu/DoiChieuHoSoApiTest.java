@@ -106,7 +106,7 @@ class DoiChieuHoSoApiTest {
                 .andExpect(jsonPath(muc("gioiTinh", "ketQua"), contains("EMPTY")))
                 .andExpect(jsonPath(muc("gioiTinh", "giaTriKhai"), contains(nullValue())))
                 .andExpect(jsonPath("$.khopThongTinCoBan").value(false))
-                .andExpect(jsonPath("$.truongLech", contains("Họ và tên", "Số điện thoại")));
+                .andExpect(jsonPath("$.truongLech", contains("Họ và tên")));
     }
 
     @Test

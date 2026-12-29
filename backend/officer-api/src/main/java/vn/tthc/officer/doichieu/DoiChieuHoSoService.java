@@ -166,23 +166,17 @@ public class DoiChieuHoSoService {
         }
     }
 
-    /** Cùng điều kiện với bước chặn phê duyệt (F-OFF-005, QA-50): CCCD, họ tên, SĐT nếu biểu mẫu có. */
+    /** Cùng điều kiện với bước chặn phê duyệt (F-OFF-005, QA-50): CCCD và họ tên. SĐT lệch chỉ hiện ở bảng đối chiếu. */
     private List<String> kiemTraCoBan(JsonNode doiTuong, JsonNode toKhai, String soCccd, Map<String, Object> danCu) {
         String khoaHoTen = "";
-        String khoaSdt = "";
         for (JsonNode truong : doiTuong.path("fields")) {
             if (khoaHoTen.isEmpty() && "HO_TEN".equals(truong.path("column").asString(""))) {
                 khoaHoTen = truong.path("key").asString();
             }
-            if (khoaSdt.isEmpty() && "SO_DIEN_THOAI".equals(truong.path("column").asString(""))) {
-                khoaSdt = truong.path("key").asString();
-            }
         }
-        return kiemTraThongTinCoBan.kiemTra(soCccd, layGiaTri(toKhai, khoaHoTen), layGiaTri(toKhai, khoaSdt),
+        return kiemTraThongTinCoBan.kiemTra(soCccd, layGiaTri(toKhai, khoaHoTen), null,
                 danCu == null ? null : (String) danCu.get("SO_CCCD"),
-                danCu == null ? null : (String) danCu.get("HO_TEN"),
-                danCu == null ? null : (String) danCu.get("SO_DIEN_THOAI"),
-                !khoaSdt.isEmpty()).truongLech();
+                danCu == null ? null : (String) danCu.get("HO_TEN"), null, false).truongLech();
     }
 
     private static String layGiaTri(JsonNode toKhai, String khoa) {
