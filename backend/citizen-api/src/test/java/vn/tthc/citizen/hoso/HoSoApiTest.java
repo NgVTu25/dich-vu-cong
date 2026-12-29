@@ -608,6 +608,16 @@ class HoSoApiTest {
     }
 
     @Test
+    void lockedFields_areSetByServer() throws Exception {
+        String toKhai = ToKhaiMau.cua("TAM_TRU").replaceFirst("\\{", "{\"trangThaiXacNhan\":\"Đã xác nhận\",");
+        String id = docJson(tao(congDan1, "{\"maThuTuc\":\"TAM_TRU\",\"duLieuToKhai\":" + toKhai + "}")).get("id").asString();
+        xem(congDan1, id).andExpect(jsonPath("$.duLieuToKhai.trangThaiXacNhan").value("Chưa gửi"));
+        mvc.perform(put("/api/ho-so/{id}", id).header("Authorization", congDan1).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"duLieuToKhai\":" + toKhai + "}")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.duLieuToKhai.trangThaiXacNhan").value("Chưa gửi"));
+    }
+
+    @Test
     void submit_otherOwner_returns404() throws Exception {
         nop(congDan2, taoNhap(congDan1, "TAM_VANG")).andExpect(status().isNotFound());
     }
