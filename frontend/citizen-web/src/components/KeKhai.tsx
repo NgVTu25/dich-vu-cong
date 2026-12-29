@@ -24,7 +24,11 @@ const GHI_CHU_TOI_DA = 1000;
 
 /** Nộp mới theo thủ tục, hoặc bổ sung hồ sơ đã nộp. */
 type Props = { maThuTuc: string; idBoSung?: undefined } | { maThuTuc?: undefined; idBoSung: string };
-const layThongBaoLoi = (e: unknown) => (e instanceof ApiError ? e.message : msg("MSG-E999"));
+const layThongBaoLoi = (e: unknown) => {
+  if (!(e instanceof ApiError)) return msg("MSG-E999");
+  // Lỗi theo ô tờ khai do máy chủ kiểm tra: kể tên từng ô để người dân biết chỗ cần sửa.
+  return e.code === "MSG-E006" && e.fields ? [e.message, ...Object.values(e.fields)].join(" ") : e.message;
+};
 
 export function KeKhai(props: Props) {
   const { user, loading } = useAuth();
