@@ -14,6 +14,8 @@ const MESSAGES = {
   "MSG-I011": "Đã gửi yêu cầu bổ sung hồ sơ.",
   "MSG-I016": "Đã lưu phiên bản {0} (bản nháp).",
   "MSG-I017": "Đã kích hoạt phiên bản {0}.",
+  "MSG-I020": "Đã xóa bản nháp {0}.",
+  "MSG-W004": "Xóa bản nháp {0}? Không khôi phục được.",
   "MSG-W002": "Kích hoạt phiên bản {0}? Người dân sẽ kê khai theo biểu mẫu này ngay sau khi kích hoạt.",
   "MSG-W003": "Biểu mẫu có thay đổi chưa lưu. Bạn có chắc muốn rời trang?",
   "MSG-I006": "Đã duyệt tài khoản.",

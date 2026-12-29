@@ -9,7 +9,7 @@ import { XemTruocBieuMau } from "@/components/XemTruocBieuMau";
 import { Alert, Button, Notice } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import {
-  kichHoatPhienBan, layDanhSachBieuMau, layPhienBan, NHAN_TRANG_THAI_PHIEN_BAN, thongBaoLoi,
+  kichHoatPhienBan, layDanhSachBieuMau, layPhienBan, NHAN_TRANG_THAI_PHIEN_BAN, thongBaoLoi, xoaBanNhap,
 } from "@/lib/bieu-mau";
 import { formatDateTime } from "@/lib/format";
 import { msg } from "@/lib/messages";
@@ -67,22 +67,29 @@ function NoiDung() {
     }
   }
 
-  async function kichHoat(maThuTuc: string, phienBan: number) {
-    if (!window.confirm(msg("MSG-W002", phienBan))) return;
+  /** Hỏi xác nhận, gửi, rồi tải lại; 404 và 409 nghĩa là danh sách trên màn hình đã cũ. */
+  async function thucHien(cauHoi: string, gui: () => Promise<void>, xong: string) {
+    if (!window.confirm(cauHoi)) return;
     setDangGui(true);
     setLoi(null);
     setThongBao(null);
     try {
-      await kichHoatPhienBan(maThuTuc, phienBan);
-      setThongBao(msg("MSG-I017", phienBan));
+      await gui();
+      setThongBao(xong);
       await tai();
     } catch (e) {
       setLoi(thongBaoLoi(e));
-      if (e instanceof ApiError && e.status === 404) await tai();
+      if (e instanceof ApiError && (e.status === 404 || e.status === 409)) await tai();
     } finally {
       setDangGui(false);
     }
   }
+
+  const kichHoat = (maThuTuc: string, phienBan: number) =>
+    thucHien(msg("MSG-W002", phienBan), () => kichHoatPhienBan(maThuTuc, phienBan), msg("MSG-I017", phienBan));
+
+  const xoa = (maThuTuc: string, phienBan: number) =>
+    thucHien(msg("MSG-W004", phienBan), () => xoaBanNhap(maThuTuc, phienBan), msg("MSG-I020", phienBan));
 
   return (
     <section className="space-y-4">
@@ -144,6 +151,13 @@ function NoiDung() {
                               className="font-semibold text-[#166534] underline disabled:opacity-60"
                               onClick={() => kichHoat(thuTuc.maThuTuc, p.phienBan)}>
                         Kích hoạt
+                      </button>
+                    )}
+                    {p.trangThai === "DRAFT" && (
+                      <button type="button" disabled={dangGui}
+                              className="font-semibold text-[#991B1B] underline disabled:opacity-60"
+                              onClick={() => xoa(thuTuc.maThuTuc, p.phienBan)}>
+                        Xóa
                       </button>
                     )}
                   </td>

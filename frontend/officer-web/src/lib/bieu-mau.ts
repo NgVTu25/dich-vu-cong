@@ -27,6 +27,10 @@ export function kichHoatPhienBan(maThuTuc: string, phienBan: number) {
   return api<void>(`${duongDan(maThuTuc)}/${phienBan}/kich-hoat`, { method: "POST" });
 }
 
+export function xoaBanNhap(maThuTuc: string, phienBan: number) {
+  return api<void>(`${duongDan(maThuTuc)}/${phienBan}`, { method: "DELETE" });
+}
+
 /** 403 và 5xx không có message của BE nên web tự chọn thông báo. */
 export function thongBaoLoi(e: unknown) {
   if (!(e instanceof ApiError) || e.message === `Lỗi ${e.status}`) {

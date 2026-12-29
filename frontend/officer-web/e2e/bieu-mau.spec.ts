@@ -286,3 +286,44 @@ test("UT-S95 rời bằng liên kết ở đầu trang cũng hỏi; khung xem tr
   expect(hoi).toEqual(["Biểu mẫu có thay đổi chưa lưu. Bạn có chắc muốn rời trang?"]);
   await expect(page).toHaveURL(/thiet-ke/);
 });
+
+test("UT-S113 chỉ bản nháp có nút Xóa; hỏi xác nhận, xóa xong tải lại danh sách", async ({ page }) => {
+  await gia(page);
+  let daXoa = 0;
+  await page.route("**/api/thu-tuc", (r) => {
+    const ds = danhSach();
+    if (daXoa) ds[0].danhSachPhienBan.shift();
+    return r.fulfill({ json: ds });
+  });
+  await page.route("**/api/thu-tuc/TAM_TRU/phien-ban/4", (r) => {
+    if (r.request().method() === "DELETE") daXoa++;
+    return r.fulfill({ status: 204 });
+  });
+  let dongY = false;
+  page.on("dialog", (d) => (dongY ? d.accept() : d.dismiss()));
+  await page.goto("/bieu-mau");
+  const dong = page.getByTestId("thu-tuc").first().getByTestId("phien-ban");
+  await expect(page.getByRole("button", { name: "Xóa" })).toHaveCount(1);
+  await dong.first().getByRole("button", { name: "Xóa" }).click();
+  expect(daXoa).toBe(0);
+  dongY = true;
+  await dong.first().getByRole("button", { name: "Xóa" }).click();
+  await expect(page.getByTestId("form-notice")).toHaveText("Đã xóa bản nháp 4.");
+  await expect(dong).toHaveCount(2);
+  expect(daXoa).toBe(1);
+});
+
+test("UT-S114 xóa bản không còn là nháp: hiện lỗi và tải lại", async ({ page }) => {
+  await gia(page);
+  page.on("dialog", (d) => d.accept());
+  let soLanTai = 0;
+  await page.route("**/api/thu-tuc", (r) => { soLanTai++; return r.fulfill({ json: danhSach() }); });
+  await page.route("**/api/thu-tuc/TAM_TRU/phien-ban/4", (r) =>
+    r.fulfill({ status: 409, json: { message: "Chỉ xóa được bản nháp." } }));
+  await page.goto("/bieu-mau");
+  await expect(page.getByTestId("thu-tuc")).toHaveCount(2);
+  const truoc = soLanTai;
+  await page.getByRole("button", { name: "Xóa" }).click();
+  await expect(page.getByTestId("form-error")).toHaveText("Chỉ xóa được bản nháp.");
+  await expect.poll(() => soLanTai).toBeGreaterThan(truoc);
+});
