@@ -113,7 +113,7 @@ class NhatKyApiTest {
         JsonNode ketQua = lay("");
         JsonNode dong = ketQua.get("danhSach");
 
-        assertThat(ketQua.get("tongSo").asInt()).isEqualTo(17);
+        assertThat(ketQua.get("tongSo").asInt()).isEqualTo(18);
         assertThat(dong.get(0).get("tenDoiTuong").isNull()).isTrue(); // tài khoản không còn
         assertThat(dong.get(0).get("tenNguoiThucHien").asString()).isEqualTo(hoTenCanBo);
         assertThat(dong.get(0).get("vaiTroNguoiThucHien").asString()).isEqualTo("OFFICER");
@@ -121,7 +121,7 @@ class NhatKyApiTest {
         assertThat(dong.get(2).get("tenNguoiThucHien").isNull()).isTrue();
         assertThat(dong.get(2).get("tenDoiTuong").isNull()).isTrue();
         assertThat(ketQua.toString()).doesNotContain("001090000001");
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM NHAT_KY_THAO_TAC", Integer.class)).isEqualTo(17);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM NHAT_KY_THAO_TAC", Integer.class)).isEqualTo(18);
     }
 
     @Test
@@ -129,11 +129,11 @@ class NhatKyApiTest {
         themDuLoai();
         String hoTenCongDan = jdbc.queryForObject("SELECT HO_TEN FROM NGUOI_DUNG WHERE ID = ?", String.class, congDan);
 
-        assertThat(lay("?nguoi=canbo1").get("tongSo").asInt()).isEqualTo(16);
+        assertThat(lay("?nguoi=canbo1").get("tongSo").asInt()).isEqualTo(17);
         JsonNode theoTen = json.readTree(mvc.perform(get("/api/nhat-ky").param("nguoi", hoTenCongDan.substring(2).toUpperCase())
                         .header("Authorization", token("admin")))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
-        assertThat(theoTen.get("tongSo").asInt()).isEqualTo(14);
+        assertThat(theoTen.get("tongSo").asInt()).isEqualTo(15);
         assertThat(lay("?nguoi=001090000001").get("tongSo").asInt()).isZero();
         assertThat(lay("?nguoi=%25").get("tongSo").asInt()).isZero();
         assertThat(lay("?thaoTac=LOGIN_FAILED").get("tongSo").asInt()).isEqualTo(2);

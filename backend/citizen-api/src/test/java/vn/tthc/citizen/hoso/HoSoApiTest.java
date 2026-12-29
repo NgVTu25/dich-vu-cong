@@ -16,6 +16,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -439,6 +440,19 @@ class HoSoApiTest {
     }
 
     @Test
+    void cleanup_removesFilesLeftBehindByDeletedDraft() throws Exception {
+        String id = taoNhap(congDan1, "TAM_TRU");
+        String khoa = "applications/" + id + "/" + themTep(id, "CT01") + ".pdf";
+        doThrow(new LuuTruS3Exception("down", null)).when(luuTru).xoa(khoa);
+        xoa(congDan1, id).andExpect(status().isNoContent());
+
+        reset(luuTru);
+        when(luuTru.layKhoaGhiTruoc(any())).thenReturn(List.of(khoa));
+        taoJobDonTep(Instant.now()).chay();
+        verify(luuTru).xoa(khoa);
+    }
+
+    @Test
     void UT_233_cleanup_storageFailure_isLogged(CapturedOutput log) {
         when(luuTru.layKhoaGhiTruoc(any())).thenThrow(new LuuTruS3Exception("S3 down", null));
         taoJobDonTep(Instant.now()).chay();
@@ -627,6 +641,57 @@ class HoSoApiTest {
         taoNhap(congDan2, "TAM_VANG");
         nop(congDan1, id).andExpect(status().isOk());
         tao(congDan1, body).andExpect(status().isCreated());
+    }
+
+    ResultActions xoa(String token, String id) throws Exception {
+        return mvc.perform(delete("/api/ho-so/{id}", id).header("Authorization", token));
+    }
+
+    int dem(String sql, String id) { return jdbc.queryForObject(sql, Integer.class, id); }
+
+    @Test
+    void deleteDraft_removesRowsAndStoredFiles_andWritesAudit() throws Exception {
+        String id = taoNhap(congDan1, "TAM_TRU");
+        taiLen(congDan1, id, "CT01", "a.pdf", PDF).andExpect(status().isCreated());
+
+        xoa(congDan1, id).andExpect(status().isNoContent());
+
+        assertThat(dem("SELECT count(*) FROM HO_SO WHERE ID = ?::uuid", id)).isZero();
+        assertThat(dem("SELECT count(*) FROM TEP_HO_SO WHERE ID_HO_SO = ?::uuid", id)).isZero();
+        assertThat(dem("SELECT count(*) FROM NHAT_KY_THAO_TAC WHERE ID_DOI_TUONG = ?::uuid AND THAO_TAC = 'APPLICATION_DELETE'", id))
+                .isEqualTo(1);
+        verify(luuTru).xoa(anyString());
+        xoa(congDan1, id).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void deleteDraft_whenStorageFails_stillDeletesDossier() throws Exception {
+        String id = taoNhap(congDan1, "TAM_TRU");
+        taiLen(congDan1, id, "CT01", "a.pdf", PDF).andExpect(status().isCreated());
+        doThrow(new LuuTruS3Exception("down", null)).when(luuTru).xoa(anyString());
+
+        xoa(congDan1, id).andExpect(status().isNoContent());
+        assertThat(dem("SELECT count(*) FROM HO_SO WHERE ID = ?::uuid", id)).isZero();
+    }
+
+    @Test
+    void deleteDraft_otherOwner_orBadId_isRejectedAndKept() throws Exception {
+        String id = taoNhap(congDan1, "TAM_VANG");
+        xoa(congDan2, id).andExpect(status().isNotFound());
+        xoa(congDan1, "khong-phai-uuid").andExpect(status().is4xxClientError());
+        mvc.perform(delete("/api/ho-so/{id}", id)).andExpect(status().isUnauthorized());
+        assertThat(dem("SELECT count(*) FROM HO_SO WHERE ID = ?::uuid", id)).isEqualTo(1);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"SUBMITTED", "NEED_SUPPLEMENT", "IN_REVIEW", "APPROVED", "REJECTED"})
+    void deleteDraft_afterSubmission_returns409(String trangThai) throws Exception {
+        String id = taoNhap(congDan1, "TAM_VANG");
+        nop(congDan1, id).andExpect(status().isOk());
+        jdbc.update("UPDATE HO_SO SET TRANG_THAI = ? WHERE ID = ?::uuid", trangThai, id);
+
+        xoa(congDan1, id).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("MSG-E011"));
+        assertThat(dem("SELECT count(*) FROM HO_SO WHERE ID = ?::uuid", id)).isEqualTo(1);
     }
 
     @Test

@@ -50,4 +50,9 @@ public interface HoSoRepository extends JpaRepository<HoSo, UUID> {
     /** Khóa tư vấn của PostgreSQL, tự nhả khi giao dịch kết thúc; không cần dòng nào có sẵn để khóa. */
     @Query(value = "SELECT count(*) FROM (SELECT pg_advisory_xact_lock(hashtextextended(:khoa, 0))) k", nativeQuery = true)
     long khoaTaoNhap(String khoa);
+
+    /** Đang có, hoặc là nháp người dân đã xóa (còn dòng APPLICATION_DELETE trong nhật ký). */
+    @Query(value = "SELECT EXISTS (SELECT 1 FROM HO_SO WHERE ID = :id) OR EXISTS (SELECT 1 FROM NHAT_KY_THAO_TAC"
+            + " WHERE ID_DOI_TUONG = :id AND THAO_TAC = 'APPLICATION_DELETE')", nativeQuery = true)
+    boolean daTungCo(UUID id);
 }
