@@ -27,7 +27,7 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(publicPaths).permitAll()
-                        .requestMatchers("/api/nhat-ky/**").hasRole("ADMIN")
+                        .requestMatchers("/api/thu-tuc/**", "/api/thong-ke/**", "/api/nhat-ky/**").hasRole("ADMIN")
                         .anyRequest().hasAnyRole(allowedRoles))
                 .oauth2ResourceServer(rs -> rs.jwt(j -> j.jwtAuthenticationConverter(jwtConverter())))
                 // Đứng sau bước kiểm tra JWT và trước bước gán người dùng ẩn danh, nên biết request đã đăng nhập chưa.

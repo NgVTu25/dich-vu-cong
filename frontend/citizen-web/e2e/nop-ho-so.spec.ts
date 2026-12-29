@@ -278,3 +278,27 @@ test("Phiên hết hạn khi đang kê khai: giữ tờ khai, đăng nhập ở 
   await nut(page, "Lưu nháp").click();
   await expect(page.getByTestId("form-notice")).toHaveText("Đã lưu nháp hồ sơ.");
 });
+
+test("UT-S96 lưu nháp gửi phiên bản đang xem; nháp cũ vẫn hiện biểu mẫu của phiên bản đã khai", async ({ page }) => {
+  await page.route("**/api/thu-tuc/TAM_TRU", (r) => r.fulfill({ json: { ...THU_TUC, phienBanBieuMau: 3 } }));
+  const daGoi = await moTrang(page);
+  // moTrang đăng ký sau nên ghi đè: đặt lại thủ tục có phiên bản rồi tải lại trang.
+  await page.route("**/api/thu-tuc/TAM_TRU", (r) => r.fulfill({ json: { ...THU_TUC, phienBanBieuMau: 3 } }));
+  await page.reload();
+  await expect(page.getByTestId("formio-form")).toHaveAttribute("data-ready", "true");
+  await oHoTen(page).fill("An");
+  await nut(page, "Lưu nháp").click();
+  await expect.poll(() => daGoi).toHaveLength(1);
+  expect(JSON.parse(daGoi[0].slice("POST /api/ho-so ".length)).phienBanBieuMau).toBe(3);
+
+  // Thủ tục đã sang phiên bản 4 (thêm trường), nháp vẫn khai theo phiên bản 3.
+  const phienBan4 = { ...THU_TUC, phienBanBieuMau: 4, bieuMau: { display: "form",
+    components: [{ type: "textfield", key: "truongMoi", label: "Trường mới", input: true }] } };
+  const nhap = hoSo({ phienBanBieuMau: 3, duLieuToKhai: { hoTen: "Đã lưu" } });
+  await page.route("**/api/thu-tuc/TAM_TRU", (r) => r.fulfill({ json: phienBan4 }));
+  await page.route(/\/api\/ho-so(\?|\/h1$)/, (r) => r.fulfill({ json: r.request().url().includes("?")
+    ? { danhSach: [nhap], trang: 0, kichThuoc: 1, tongSo: 1, tongSoTrang: 1 } : nhap }));
+  await page.reload();
+  await expect(oHoTen(page)).toHaveValue("Đã lưu");
+  await expect(page.locator('input[name="data[truongMoi]"]')).toHaveCount(0);
+});
