@@ -4,6 +4,7 @@ const MESSAGES = {
   "MSG-E002": "{0} không đúng định dạng.",
   "MSG-E007": "{0} không được vượt quá {1} ký tự.",
   "MSG-E010": "Không tìm thấy {0}.",
+  "MSG-E021": "Không thể phê duyệt do thông tin cơ bản không khớp dữ liệu dân cư: {0}.",
   "MSG-E027": "Bạn không có quyền sử dụng chức năng này.",
   "MSG-E031": "Đến ngày không được trước Từ ngày.",
   "MSG-E999": "Hệ thống đang bận, vui lòng thử lại sau.",

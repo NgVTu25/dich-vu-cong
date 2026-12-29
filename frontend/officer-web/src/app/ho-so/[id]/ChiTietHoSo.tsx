@@ -11,9 +11,10 @@ import { NhanTrangThai } from "@/components/NhanTrangThai";
 import { Alert, Button, Notice } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import { formatDate, formatDateTime, formatSize } from "@/lib/format";
-import { guiQuyetDinh, layHoSo, NHAN_THAO_TAC, NHAN_TRANG_THAI_HO_SO, taiTepVe, tiepNhanHoSo } from "@/lib/ho-so";
+import { guiQuyetDinh, layDoiChieu, layHoSo, NHAN_THAO_TAC, NHAN_TRANG_THAI_HO_SO, taiTepVe, tiepNhanHoSo } from "@/lib/ho-so";
 import { msg, type MessageId } from "@/lib/messages";
-import type { GiayToYeuCau, HoSoChiTiet, QuyetDinh, ThongTinTep } from "@/lib/types";
+import type { DoiChieuHoSo, GiayToYeuCau, HoSoChiTiet, QuyetDinh, ThongTinTep } from "@/lib/types";
+import { KhoiDoiChieu } from "./KhoiDoiChieu";
 import { KhoiQuyetDinh } from "./KhoiQuyetDinh";
 
 const THONG_BAO_QUYET_DINH: Record<QuyetDinh, MessageId> = { APPROVE: "MSG-I009", REJECT: "MSG-I010", REQUEST_SUPPLEMENT: "MSG-I011" };
@@ -27,6 +28,11 @@ export function ChiTietHoSo({ params }: { params: Promise<{ id: string }> }) {
   const [loi, setLoi] = useState<string | null>(null);
   const [thongBao, setThongBao] = useState<string | null>(null);
   const [dangGui, setDangGui] = useState(false);
+  const [doiChieu, setDoiChieu] = useState<DoiChieuHoSo | null>(null);
+  const [loiDoiChieu, setLoiDoiChieu] = useState<string | null>(null);
+  // Tăng lên để đối chiếu lại với dữ liệu dân cư mới nhất (QA-31).
+  const [lanDoiChieu, setLanDoiChieu] = useState(0);
+  const [lanDaTraLoi, setLanDaTraLoi] = useState(-1);
 
   useEffect(() => {
     if (!user) return;
@@ -48,6 +54,36 @@ export function ChiTietHoSo({ params }: { params: Promise<{ id: string }> }) {
       setThongBao(null);
     };
   }, [user, id]);
+
+  // Tải riêng: đối chiếu lỗi không được chặn phần còn lại của hồ sơ.
+  useEffect(() => {
+    if (!user) return;
+    let daHuy = false;
+    layDoiChieu(id)
+      .then((ketQua) => {
+        if (daHuy) return;
+        setDoiChieu(ketQua);
+        setLoiDoiChieu(null);
+      })
+      .catch((e) => {
+        if (daHuy) return;
+        setDoiChieu(null);
+        setLoiDoiChieu(layThongBaoLoi(e));
+      })
+      .finally(() => !daHuy && setLanDaTraLoi(lanDoiChieu));
+    return () => {
+      daHuy = true;
+    };
+  }, [user, id, lanDoiChieu]);
+
+  // Xóa kết quả khi rời trang (trang được giữ ẩn), không xóa khi chỉ bấm [Kiểm tra lại].
+  useEffect(() => () => {
+    setDoiChieu(null);
+    setLoiDoiChieu(null);
+    setLanDaTraLoi(-1);
+  }, [id]);
+
+  const doiChieuLai = () => setLanDoiChieu((n) => n + 1);
 
   // Trang dài, thông báo nằm trên cùng còn nút bấm ở cuối trang.
   useEffect(() => {
@@ -72,6 +108,8 @@ export function ChiTietHoSo({ params }: { params: Promise<{ id: string }> }) {
     } catch (e) {
       if (e instanceof ApiError && e.fields?.ghiChu) return e.fields.ghiChu;
       setLoi(layThongBaoLoi(e));
+      // Dữ liệu dân cư đã đổi sau lần đối chiếu trên màn hình.
+      if (e instanceof ApiError && e.code === "MSG-E021") doiChieuLai();
       // 409: cán bộ khác đã xử lý trước; tải lại không được thì giữ nguyên thông báo lỗi.
       if (e instanceof ApiError && e.status === 409) await layHoSo(id).then(setHoSo).catch(() => {});
     } finally {
@@ -153,8 +191,10 @@ export function ChiTietHoSo({ params }: { params: Promise<{ id: string }> }) {
             </ul>
           </section>
 
+          <KhoiDoiChieu doiChieu={doiChieu} loi={loiDoiChieu} dangTai={lanDaTraLoi !== lanDoiChieu} onKiemTraLai={doiChieuLai} />
+
           {hoSo.trangThai === "IN_REVIEW" && (
-            <KhoiQuyetDinh dangGui={dangGui} onGui={(quyetDinh, ghiChu) => xuLy(guiQuyetDinh(id, quyetDinh, ghiChu), THONG_BAO_QUYET_DINH[quyetDinh])} />
+            <KhoiQuyetDinh dangGui={dangGui} truongLech={doiChieu?.truongLech ?? []} onGui={(quyetDinh, ghiChu) => xuLy(guiQuyetDinh(id, quyetDinh, ghiChu), THONG_BAO_QUYET_DINH[quyetDinh])} />
           )}
 
           <section className="gov-sheet overflow-x-auto p-5">

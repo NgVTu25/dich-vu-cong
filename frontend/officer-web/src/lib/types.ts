@@ -38,6 +38,17 @@ export type MucDoiChieu = {
   ketQua: KetQuaDoiChieu;
 };
 
+export type DoiChieuHoSo = {
+  idHoSo: string;
+  thoiDiemDoiChieu: string;
+  coAnhXa: boolean;
+  tongHop: TongHopDoiChieu;
+  danhSachDoiTuong: { maDoiTuong: string; nhan: string; soCccd: string | null; coDuLieu: boolean }[];
+  mucDoiChieu: MucDoiChieu[];
+  khopThongTinCoBan: boolean;
+  truongLech: string[];
+};
+
 export type TrangThaiNguoiDung = "PENDING" | "ACTIVE" | "REJECTED";
 
 export type TaiKhoanTomTat = {
