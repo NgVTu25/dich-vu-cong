@@ -36,6 +36,8 @@ import vn.tthc.citizen.hoso.HoSoDtos.YeuCauLietKe;
 @Service
 public class HoSoService {
 
+    static final int SO_KY_TU_TO_KHAI_TOI_DA = 500_000;
+
     private static final Locale VI = Locale.forLanguageTag("vi");
     private static final int DO_DAI_GHI_CHU_TOI_DA = 1000;
     private static final ZoneId MUI_GIO_VN = ZoneId.of("Asia/Ho_Chi_Minh");
@@ -89,8 +91,9 @@ public class HoSoService {
         }
         UUID idNguoiDung = CurrentUser.layMaNguoiDung();
         Instant thoiDiem = clock.instant();
-        String toKhai = dienSanService.khoaTruong(thuTuc, khongCoDuLieu ? "{}" : duLieuToKhai.toString(), idNguoiDung, true);
+        if (!khongCoDuLieu) chanToKhaiQuaLon(duLieuToKhai);
         int phienBan = phienBanBieuMau == null ? thuTuc.getPhienBan() : phienBanBieuMau;
+        String toKhai = khoaToKhai(thuTuc, phienBan, khongCoDuLieu ? "{}" : duLieuToKhai.toString(), idNguoiDung, true);
         HoSo hoSo = hoSoRepository.save(HoSo.taoNhap(thuTuc, phienBan, idNguoiDung, toKhai, thoiDiem));
         lichSuHoSoRepository.save(LichSuHoSo.tao(hoSo.getId(), idNguoiDung, LichSuHoSo.THAO_TAC_TAO,
                 null, TrangThaiHoSo.DRAFT, null, thoiDiem));
@@ -106,7 +109,8 @@ public class HoSoService {
         }
         HoSo hoSo = khoaHoSoDuocSua(id);
         UUID idNguoiDung = CurrentUser.layMaNguoiDung();
-        hoSo.capNhatToKhai(dienSanService.khoaTruong(hoSo.getThuTuc(), duLieuToKhai.toString(), idNguoiDung, false),
+        chanToKhaiQuaLon(duLieuToKhai);
+        hoSo.capNhatToKhai(khoaToKhai(hoSo.getThuTuc(), hoSo.getPhienBanBieuMau(), duLieuToKhai.toString(), idNguoiDung, false),
                 idNguoiDung, clock.instant());
         return taoChiTiet(hoSo);
     }
@@ -189,8 +193,22 @@ public class HoSoService {
 
     /** Dữ liệu dân cư có thể đã đổi sau lần lưu cuối. */
     private void khoaToKhaiTruocKhiNop(HoSo hoSo, UUID idNguoiDung, Instant thoiDiem) {
-        hoSo.capNhatToKhai(dienSanService.khoaTruong(hoSo.getThuTuc(), hoSo.getDuLieuToKhai(), idNguoiDung, false),
+        hoSo.capNhatToKhai(khoaToKhai(hoSo.getThuTuc(), hoSo.getPhienBanBieuMau(), hoSo.getDuLieuToKhai(), idNguoiDung, false),
                 idNguoiDung, thoiDiem);
+    }
+
+    /** Ghi mặc định vào ô khóa trước, để dữ liệu dân cư điền sẵn vẫn thắng nếu cùng ô. */
+    private String khoaToKhai(ThuTuc thuTuc, int phienBan, String duLieuToKhai, UUID idNguoiDung, boolean taoMoi) {
+        String bieuMau = thuTucRepository.layBieuMau(thuTuc.getId(), phienBan);
+        return dienSanService.khoaTruong(thuTuc, kiemTraToKhai.ghiMacDinhOKhoa(bieuMau, duLieuToKhai), idNguoiDung, taoMoi);
+    }
+
+    /** Nháp không kiểm tra từng ô, nên phải chặn kích thước ngay khi lưu. */
+    private void chanToKhaiQuaLon(JsonNode duLieuToKhai) {
+        if (duLieuToKhai.toString().length() > SO_KY_TU_TO_KHAI_TOI_DA) {
+            throw ApiException.duLieuKhongHopLe(Map.of("duLieuToKhai",
+                    layThongBao("MSG-E007", "Dữ liệu tờ khai", String.valueOf(SO_KY_TU_TO_KHAI_TOI_DA))));
+        }
     }
 
     /** Kiểm tra sau khi ghi đè ô khóa, theo đúng phiên bản biểu mẫu của hồ sơ; có lỗi thì giao dịch hoàn tác. */

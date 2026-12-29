@@ -64,15 +64,70 @@ public class KiemTraToKhai {
         JsonNode duLieu = mapper.readTree(duLieuToKhai);
         JsonNode thanhPhan = mapper.readTree(bieuMau).path("components");
         // Ô điều khiển ẩn/hiện chưa được gửi thì lấy giá trị mặc định như Form.io, để không bỏ qua cả khối.
-        ObjectNode goc = mapper.createObjectNode();
         Set<String> oDieuKhien = new HashSet<>();
-        docBieuMau(thanhPhan, goc, oDieuKhien);
-        duLieu.properties().forEach(muc -> goc.set(muc.getKey(), muc.getValue()));
+        ObjectNode goc = gocDieuKien(thanhPhan, duLieu, oDieuKhien);
         Map<String, String> loi = new LinkedHashMap<>();
         duyet(thanhPhan, duLieu, goc, "duLieuToKhai.", loi);
         // Giá trị bịa ở ô điều khiển sẽ ẩn cả khối, nên phải thuộc danh sách lựa chọn.
         kiemTraLuaChon(thanhPhan, duLieu, oDieuKhien, loi);
         return loi;
+    }
+
+    /** Dữ liệu dùng để xét điều kiện ẩn/hiện: giá trị gửi lên, thiếu thì lấy mặc định của biểu mẫu. */
+    private ObjectNode gocDieuKien(JsonNode thanhPhan, JsonNode duLieu, Set<String> oDieuKhien) {
+        ObjectNode goc = mapper.createObjectNode();
+        docBieuMau(thanhPhan, goc, oDieuKhien);
+        duLieu.properties().forEach(muc -> goc.set(muc.getKey(), muc.getValue()));
+        return goc;
+    }
+
+    /**
+     * Người dân không sửa được ô khóa nên server tự ghi giá trị mặc định, bỏ qua giá trị API gửi lên. Ô đang ẩn theo điều kiện thì
+     * xóa, để hồ sơ không mang giá trị không áp dụng (ví dụ lệ phí của hồ sơ miễn phí).
+     * shortcut: ô khóa không khai defaultValue giữ nguyên vì có thể do server điền sẵn; xét thêm khi biểu mẫu dùng tới.
+     */
+    public String ghiMacDinhOKhoa(String bieuMau, String duLieuToKhai) {
+        JsonNode thanhPhan = mapper.readTree(bieuMau).path("components");
+        ObjectNode duLieu = (ObjectNode) mapper.readTree(duLieuToKhai);
+        ghiOKhoa(thanhPhan, duLieu, gocDieuKien(thanhPhan, duLieu, new HashSet<>()), false, false);
+        return duLieu.toString();
+    }
+
+    private static void ghiOKhoa(JsonNode nut, ObjectNode dong, ObjectNode goc, boolean khoaTuKhoiCha, boolean anTuKhoiCha) {
+        if (nut.isArray()) {
+            nut.forEach(con -> ghiOKhoa(con, dong, goc, khoaTuKhoiCha, anTuKhoiCha));
+            return;
+        }
+        if (!nut.isObject()) return;
+        boolean khoa = khoaTuKhoiCha || nut.path("disabled").asBoolean(false);
+        // Điều kiện dùng toán tử chưa hỗ trợ thì không biết ô có ẩn hay không: ghi mặc định, không xóa.
+        boolean an = anTuKhoiCha || hieuDuocDieuKien(nut) && !dangHien(nut, dong, goc);
+        String ten = nut.path("key").asString("");
+        JsonNode macDinh = nut.path("defaultValue");
+        if (khoa && coMacDinh(macDinh) && nut.has("type") && !ten.isEmpty()) {
+            if (an) dong.remove(ten);
+            else dong.set(ten, macDinh);
+        }
+        if (nut.path("type").asString("").equals("datagrid")) {
+            for (JsonNode cacO : dong.path(ten)) {
+                if (cacO instanceof ObjectNode o) ghiOKhoa(nut.path("components"), o, goc, khoa, an);
+            }
+            return;
+        }
+        ghiOKhoa(nut.path("components"), dong, goc, khoa, an);
+        for (JsonNode cot : nut.path("columns")) ghiOKhoa(cot.path("components"), dong, goc, khoa, an);
+    }
+
+    /** Bảng rỗng hoặc chỉ có dòng trống là chỗ giữ chỗ của trình thiết kế, không phải giá trị mặc định. */
+    private static boolean coMacDinh(JsonNode macDinh) {
+        if (macDinh.isMissingNode() || macDinh.isNull()) return false;
+        if (macDinh.isString()) return !macDinh.asString().isEmpty();
+        return !macDinh.isArray() || macDinh.valueStream().anyMatch(dong -> !dong.isObject() || !dong.isEmpty());
+    }
+
+    private static boolean hieuDuocDieuKien(JsonNode tp) {
+        return tp.path("conditional").path("conditions").valueStream()
+                .allMatch(d -> TOAN_TU.contains(d.path("operator").asString("")));
     }
 
     private static void docBieuMau(JsonNode nut, ObjectNode macDinh, Set<String> oDieuKhien) {
