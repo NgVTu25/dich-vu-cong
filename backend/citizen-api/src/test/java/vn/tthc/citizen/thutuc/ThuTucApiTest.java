@@ -4,7 +4,6 @@ package vn.tthc.citizen.thutuc;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.notNullValue;
-import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -65,7 +64,7 @@ class ThuTucApiTest {
                 .andExpect(jsonPath("$[1].coQuanGiaiQuyet").value("Công an cấp xã nơi đăng ký tạm trú"))
                 .andExpect(jsonPath("$[1].soNgayXuLy").value(3))
                 .andExpect(jsonPath("$[1].giayToYeuCau", hasSize(3)))
-                .andExpect(jsonPath("$[2].maQuocGia", nullValue()))
+                .andExpect(jsonPath("$[2].maQuocGia").value("1.003677"))
                 .andExpect(jsonPath("$[2].soNgayXuLy").value(1))
                 .andExpect(jsonPath("$[2].lePhi").value("Miễn lệ phí"))
                 .andExpect(jsonPath("$[2].giayToYeuCau", hasSize(0)))
@@ -109,7 +108,7 @@ class ThuTucApiTest {
                 .andExpect(jsonPath("$.giayToYeuCau[1].ghiChu").value("Bắt buộc khi chọn Cấp đổi GPLX"));
         chiTiet("TAM_VANG")
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.maQuocGia", nullValue()))
+                .andExpect(jsonPath("$.maQuocGia").value("1.003677"))
                 .andExpect(jsonPath("$.giayToYeuCau", hasSize(0)));
         chiTiet("THUONG_TRU")
                 .andExpect(status().isOk())
