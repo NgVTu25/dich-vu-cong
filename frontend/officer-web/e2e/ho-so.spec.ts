@@ -46,7 +46,7 @@ test("UT-S25 chưa đăng nhập thì chuyển về trang đăng nhập", async 
 
 test("UT-S24, UT-S26 từ danh sách mở chi tiết: tờ khai chỉ đọc, tệp, lịch sử", async ({ page }) => {
   await dangNhap(page);
-  await page.route("**/api/ho-so?*", (r) => r.fulfill({ json: trangKetQua([HO_SO]) }));
+  await page.route("**/api/ho-so/tim-kiem", (r) => r.fulfill({ json: trangKetQua([HO_SO]) }));
   await page.route("**/api/ho-so/h1", (r) => r.fulfill({ json: CHI_TIET }));
   await page.route("**/api/ho-so/h1/tep/*", (r) => r.fulfill({ body: PNG, contentType: "image/png" }));
   await page.goto("/");
@@ -74,10 +74,10 @@ test("UT-S24, UT-S26 từ danh sách mở chi tiết: tờ khai chỉ đọc, t�
 test("Lọc trạng thái về trang đầu; chỉ hồ sơ chưa kết thúc mới báo quá hạn", async ({ page }) => {
   await dangNhap(page);
   const daGoi: string[] = [];
-  await page.route("**/api/ho-so?*", (r) => {
-    const { searchParams } = new URL(r.request().url());
-    daGoi.push(`${searchParams.get("trangThai")}:${searchParams.get("trang")}`);
-    if (searchParams.get("trangThai") === "REJECTED") return r.fulfill({ json: trangKetQua([]) });
+  await page.route("**/api/ho-so/tim-kiem", (r) => {
+    const boLoc = r.request().postDataJSON();
+    daGoi.push(`${boLoc.trangThai}:${boLoc.trang}`);
+    if (boLoc.trangThai === "REJECTED") return r.fulfill({ json: trangKetQua([]) });
     const hanGiaiQuyet = "2020-01-01";
     return r.fulfill({ json: trangKetQua([{ ...HO_SO, hanGiaiQuyet }, { ...HO_SO, id: "h2", hanGiaiQuyet, trangThai: "APPROVED", tenCanBoXuLy: "Lê Văn Cường" }], 2) });
   });
@@ -95,8 +95,10 @@ test("Lọc trạng thái về trang đầu; chỉ hồ sơ chưa kết thúc m�
 test("Lọc thủ tục và từ khóa gửi cùng trạng thái, về trang đầu", async ({ page }) => {
   await dangNhap(page);
   const daGoi: object[] = [];
-  await page.route("**/api/ho-so?*", (r) => {
-    daGoi.push(Object.fromEntries(new URL(r.request().url()).searchParams));
+  await page.route("**/api/ho-so/tim-kiem", (r) => {
+    // Từ khóa có thể là số CCCD: chỉ được đi trong thân request.
+    expect(new URL(r.request().url()).search).toBe("");
+    daGoi.push(r.request().postDataJSON());
     return r.fulfill({ json: trangKetQua([HO_SO], 2) });
   });
   await page.goto("/ho-so");
@@ -114,7 +116,7 @@ test("Lọc thủ tục và từ khóa gửi cùng trạng thái, về trang đ�
 
 test("Lỗi API và mất mạng hiện thông báo; UT-S28 hồ sơ không tồn tại có liên kết quay lại", async ({ page }) => {
   await dangNhap(page);
-  await page.route("**/api/ho-so?*", (r) => r.abort());
+  await page.route("**/api/ho-so/tim-kiem", (r) => r.abort());
   await page.route("**/api/ho-so/abc", (r) => r.fulfill({ status: 404, json: { code: "MSG-E010", message: "Không tìm thấy hồ sơ." } }));
   await page.goto("/ho-so/abc");
   await expect(page.getByTestId("form-error")).toHaveText("Không tìm thấy hồ sơ.");
@@ -149,7 +151,7 @@ test("UT-S80 lỗi tải tệp đến sau khi đã rời trang thì không hiệ
   await dangNhap(page);
   let traLoi = () => {};
   const choTraLoi = new Promise<void>((xong) => (traLoi = xong));
-  await page.route("**/api/ho-so?*", (r) => r.fulfill({ json: trangKetQua([HO_SO]) }));
+  await page.route("**/api/ho-so/tim-kiem", (r) => r.fulfill({ json: trangKetQua([HO_SO]) }));
   await page.route("**/api/ho-so/h1", (r) => r.fulfill({ json: { ...CHI_TIET, tepDinhKem: [CHI_TIET.tepDinhKem[0]] } }));
   await page.route("**/api/ho-so/h1/tep/*", async (r) => {
     await choTraLoi;
@@ -225,7 +227,7 @@ test("UT-S39 tiếp nhận ngay trên danh sách rồi tải lại bảng; 409 t
   const daNhan = { ...HO_SO, trangThai: "IN_REVIEW", tenCanBoXuLy: USER.hoTen };
   const daDuyet = { ...daNhan, id: "h3", trangThai: "APPROVED" };
   let danhSach: object[] = [HO_SO, { ...HO_SO, id: "h2" }, daDuyet];
-  await page.route("**/api/ho-so?*", (r) => r.fulfill({ json: trangKetQua(danhSach) }));
+  await page.route("**/api/ho-so/tim-kiem", (r) => r.fulfill({ json: trangKetQua(danhSach) }));
   await page.route("**/api/ho-so/h1/tiep-nhan", (r) => {
     danhSach = [daNhan, { ...HO_SO, id: "h2" }, daDuyet];
     return r.fulfill({ json: DA_TIEP_NHAN });
@@ -255,8 +257,8 @@ test("UT-S39 tiếp nhận ngay trên danh sách rồi tải lại bảng; 409 t
 test("UT-S77 tiếp nhận hồ sơ cuối cùng của trang cuối thì lùi về trang còn dữ liệu", async ({ page }) => {
   await dangNhap(page);
   let daNhan = false;
-  await page.route("**/api/ho-so?*", (r) => {
-    const trang = new URL(r.request().url()).searchParams.get("trang");
+  await page.route("**/api/ho-so/tim-kiem", (r) => {
+    const { trang } = r.request().postDataJSON();
     if (trang === "1") return r.fulfill({ json: daNhan ? trangKetQua([]) : trangKetQua([{ ...HO_SO, id: "h9" }], 2) });
     return r.fulfill({ json: trangKetQua([HO_SO], daNhan ? 1 : 2) });
   });
