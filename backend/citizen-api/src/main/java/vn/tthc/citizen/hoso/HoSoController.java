@@ -1,6 +1,7 @@
 /* API hồ sơ của người dân, cần JWT vai trò CITIZEN: API-CIT-002..009, API-CIT-017. */
 package vn.tthc.citizen.hoso;
 
+import org.springframework.core.io.InputStreamResource;
 import vn.tthc.citizen.common.ApiException;
 import jakarta.validation.Valid;
 import java.io.IOException;
@@ -76,8 +77,7 @@ public class HoSoController {
     @ResponseStatus(HttpStatus.CREATED)
     public ThongTinTep taiTepLen(@PathVariable String id, @RequestParam(required = false) String maGiayTo,
                                  @RequestParam(required = false) MultipartFile tep) throws IOException {
-        return tepHoSoService.taiLen(docId(id, "hồ sơ"), maGiayTo, tep == null ? null : tep.getOriginalFilename(),
-                tep == null ? null : tep.getBytes());
+        return tepHoSoService.taiLen(docId(id, "hồ sơ"), maGiayTo, tep);
     }
 
     @DeleteMapping("/{id}")
@@ -93,14 +93,14 @@ public class HoSoController {
     }
 
     @GetMapping("/{id}/tep/{idTep}")
-    public ResponseEntity<byte[]> taiTepVe(@PathVariable String id, @PathVariable String idTep) {
+    public ResponseEntity<InputStreamResource> taiTepVe(@PathVariable String id, @PathVariable String idTep) {
         var tep = tepHoSoService.taiVe(docId(id, "hồ sơ"), docId(idTep, "tệp đính kèm"));
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(tep.loaiTep()))
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
                         .filename(tep.tenTep(), StandardCharsets.UTF_8).build().toString())
                 .header("X-Content-Type-Options", "nosniff")
-                .body(tep.noiDung());
+                .body(new InputStreamResource(tep.noiDung()));
     }
 
     /** Bỏ khoảng trắng hai đầu; chuỗi rỗng coi như không có. */
