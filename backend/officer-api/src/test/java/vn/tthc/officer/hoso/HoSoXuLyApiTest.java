@@ -237,9 +237,7 @@ class HoSoXuLyApiTest {
             {"TAM_TRU", "{}", "Số CCCD (chưa nhập)"},
             {"TAM_TRU", TO_KHAI_KHOP.replace("001090000001", "001099999999"), "Số CCCD (không tồn tại trong dữ liệu dân cư)"},
             {"TAM_TRU", TO_KHAI_KHOP.replace("Văn An", "Văn B"), "Họ và tên"},
-            {"TAM_TRU", TO_KHAI_KHOP.replace("0912345601", "0999999999"), "Số điện thoại"},
             {"TAM_VANG", "{\"soDdcn\": \"001090000001\", \"hoTen\": \"Người Khác\"}", "Họ và tên"},
-            {"GPLX", "{\"soCccd\": \"001090000001\", \"hoTen\": \"Nguyễn Văn An\"}", "Số điện thoại"},
         };
         for (String[] lech : danhSachLech) {
             UUID id = themHoSo("IN_REVIEW", lech[0], lech[1]);
@@ -258,6 +256,15 @@ class HoSoXuLyApiTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.trangThai").value("APPROVED"));
         quyetDinh("canbo1", themHoSo("IN_REVIEW", "GPLX", """
                 {"soCccd": "001090000001", "hoTen": "Nguyễn Văn An", "soDienThoaiLienHe": "0912345601"}"""), "APPROVE", null)
+                .andExpect(status().isOk());
+    }
+
+    /** SĐT liên hệ người dân được sửa; kê khai theo danh sách không có phần người đề nghị. */
+    @Test
+    void approve_allowsDifferentPhone_andListDeclarationWithoutApplicant() throws Exception {
+        quyetDinh("canbo1", themHoSo("IN_REVIEW", "TAM_TRU", TO_KHAI_KHOP.replace("0912345601", "0999999999")), "APPROVE", null)
+                .andExpect(status().isOk());
+        quyetDinh("canbo1", themHoSo("IN_REVIEW", "TAM_TRU", "{\"truongHop\": \"THEO_DANH_SACH\"}"), "APPROVE", null)
                 .andExpect(status().isOk());
     }
 

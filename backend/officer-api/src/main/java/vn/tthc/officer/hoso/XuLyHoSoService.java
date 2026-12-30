@@ -77,21 +77,19 @@ public class XuLyHoSoService {
         jdbc.query("SELECT 1 FROM HO_SO WHERE ID = :id FOR UPDATE", Map.of("id", id), rs -> { });
         jdbc.query("""
                 SELECT k.CCCD_KHAI, h.DU_LIEU_TO_KHAI ->> k.KHOA_HO_TEN AS HO_TEN_KHAI,
-                       h.DU_LIEU_TO_KHAI ->> k.KHOA_SDT AS SDT_KHAI, k.KHOA_SDT IS NOT NULL AS CO_SDT,
-                       r.SO_CCCD, r.HO_TEN, r.SO_DIEN_THOAI
+                       r.SO_CCCD, r.HO_TEN
                   FROM HO_SO h
                   JOIN THU_TUC t ON t.ID = h.ID_THU_TUC
                  CROSS JOIN LATERAL jsonb_path_query(t.ANH_XA_DIEN_SAN,
                        '$.subjects[*] ? (@.self == true && @.source == "CONG_DAN")') AS d (DOI_TUONG)
                  CROSS JOIN LATERAL (SELECT
                        trim(h.DU_LIEU_TO_KHAI ->> (d.DOI_TUONG ->> 'idKey')) AS CCCD_KHAI,
-                       jsonb_path_query_first(d.DOI_TUONG, '$.fields[*] ? (@.column == "HO_TEN").key') #>> '{}' AS KHOA_HO_TEN,
-                       jsonb_path_query_first(d.DOI_TUONG, '$.fields[*] ? (@.column == "SO_DIEN_THOAI").key') #>> '{}' AS KHOA_SDT) k
+                       jsonb_path_query_first(d.DOI_TUONG, '$.fields[*] ? (@.column == "HO_TEN").key') #>> '{}' AS KHOA_HO_TEN) k
                   LEFT JOIN CONG_DAN r ON r.SO_CCCD = k.CCCD_KHAI
-                 WHERE h.ID = :id AND h.TRANG_THAI = 'IN_REVIEW'""", Map.of("id", id), rs -> {
+                 WHERE h.ID = :id AND h.TRANG_THAI = 'IN_REVIEW'
+                   AND NOT (coalesce(k.CCCD_KHAI, '') = '' AND coalesce(h.DU_LIEU_TO_KHAI ->> 'truongHop', '') = 'THEO_DANH_SACH')""", Map.of("id", id), rs -> {
             var ketQua = kiemTraThongTinCoBan.kiemTra(rs.getString("cccd_khai"), rs.getString("ho_ten_khai"),
-                    rs.getString("sdt_khai"), rs.getString("so_cccd"), rs.getString("ho_ten"),
-                    rs.getString("so_dien_thoai"), rs.getBoolean("co_sdt"));
+                    null, rs.getString("so_cccd"), rs.getString("ho_ten"), null, false);
             if (!ketQua.khop()) {
                 throw ApiException.tao(HttpStatus.BAD_REQUEST, "MSG-E021", String.join(", ", ketQua.truongLech()));
             }
