@@ -18,6 +18,10 @@ public interface NguoiDungRepository extends JpaRepository<NguoiDung, UUID> {
 
     Optional<NguoiDung> findByTenDangNhap(String tenDangNhap);
 
+    /** Chỉ đọc mã băm, không nạp entity, để lần khóa dòng sau đó đọc được dữ liệu mới. */
+    @Query("SELECT n.matKhauBam FROM NguoiDung n WHERE n.maNguoiDung = :maNguoiDung AND n.trangThai = ACTIVE")
+    Optional<String> layMatKhauBamDangHoatDong(@Param("maNguoiDung") UUID maNguoiDung);
+
     /** Khóa dòng trước khi sửa, để không ghi đè mật khẩu hay trạng thái vừa được đổi bởi request khác. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT n FROM NguoiDung n WHERE n.maNguoiDung = :maNguoiDung")

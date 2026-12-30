@@ -212,7 +212,7 @@ class NhatKyThaoTacApiTest {
                 SELECT ?, ID, 'CT01', 'nhat-ky.pdf', 'application/pdf', 1, 'k', ID_NGUOI_NOP, ID_NGUOI_NOP, ID_NGUOI_NOP
                   FROM HO_SO WHERE ID = ?""", tep, hoSo);
         UUID taiKhoan = taoTaiKhoan("079199300007", false);
-        when(luuTru.doc(anyString())).thenReturn(new byte[] {1});
+        when(luuTru.doc(anyString())).thenAnswer(goi -> new java.io.ByteArrayInputStream(new byte[] {1}));
 
         mvc.perform(get("/api/ho-so").header("Authorization", token)).andExpect(status().isOk());
         mvc.perform(get("/api/ho-so/{id}", UUID.randomUUID()).header("Authorization", token)).andExpect(status().isNotFound());

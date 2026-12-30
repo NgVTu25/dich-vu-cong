@@ -18,7 +18,9 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import vn.tthc.citizen.nhatky.DongNhatKy;
 import vn.tthc.citizen.taikhoan.NguoiDung;
 import vn.tthc.citizen.nhatky.ThaoTac;
@@ -51,10 +53,11 @@ public class XacThucService {
     private final MessageSource messages;
     private final String matKhauBamGia;
     private final NhatKyThaoTacService nhatKy;
+    private final TransactionTemplate giaoDich;
 
     public XacThucService(NguoiDungRepository nguoiDungRepository, PasswordEncoder passwordEncoder, JwtService jwtService, TokenLamMoiService tokenLamMoiService,
                           MessageSource messages,
-                          NhatKyThaoTacService nhatKy) {
+                          NhatKyThaoTacService nhatKy, PlatformTransactionManager quanLyGiaoDich) {
         this.nguoiDungRepository = nguoiDungRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
@@ -62,6 +65,8 @@ public class XacThucService {
         this.messages = messages;
         this.matKhauBamGia = passwordEncoder.encode(UUID.randomUUID().toString());
         this.nhatKy = nhatKy;
+        this.giaoDich = new TransactionTemplate(quanLyGiaoDich);
+        this.giaoDich.setTimeout(5);
     }
 
     // Không @Transactional: lần sai phải được lưu dù trả 401, và không giữ kết nối CSDL trong lúc chạy BCrypt.
@@ -127,10 +132,15 @@ public class XacThucService {
 
     private static ApiException hetPhien() { return ApiException.chuaXacThuc("Phiên đăng nhập đã hết hạn."); }
 
-    @Transactional(timeout = 3)
+    // BCrypt chạy trước giao dịch để không giữ kết nối CSDL trong lúc băm mật khẩu.
     public ThongTinNguoiDung dangKy(YeuCauDangKy yeuCau) {
         Map<String, String> loiTruong = kiemTraDuLieu(yeuCau);
         if (!loiTruong.isEmpty()) throw ApiException.duLieuKhongHopLe(loiTruong);
+        String matKhauBam = passwordEncoder.encode(yeuCau.matKhau());
+        return giaoDich.execute(t -> luuDangKy(yeuCau, matKhauBam));
+    }
+
+    private ThongTinNguoiDung luuDangKy(YeuCauDangKy yeuCau, String matKhauBam) {
         // Tài khoản bị từ chối không được giữ CCCD, email của người khác: nhả email, dùng lại dòng cùng CCCD.
         List<NguoiDung> danhSachBiTuChoi = nguoiDungRepository.khoaTaiKhoanBiTuChoi(yeuCau.soCccd(), yeuCau.email());
         danhSachBiTuChoi.forEach(u -> u.setEmail(null));
@@ -141,7 +151,6 @@ public class XacThucService {
         if (nguoiDungRepository.existsBySoCanCuocCongDanOrTenDangNhapOrEmailIgnoreCase(cccdMoi, cccdMoi, yeuCau.email())) {
             throw taoLoiTrungTaiKhoan(yeuCau.soCccd());
         }
-        String matKhauBam = passwordEncoder.encode(yeuCau.matKhau());
         if (nguoiDung == null) {
             nguoiDung = new NguoiDung(yeuCau.soCccd(), matKhauBam, yeuCau.hoTen(), VaiTro.CITIZEN);
             nguoiDung.setSoCanCuocCongDan(yeuCau.soCccd());
@@ -265,8 +274,7 @@ public class XacThucService {
         return ThongTinNguoiDung.tuNguoiDung(nguoiDung);
     }
 
-    // noRollbackFor: lần nhập sai mật khẩu hiện tại phải được lưu để tính khóa.
-    @Transactional(timeout = 5, noRollbackFor = ApiException.class)
+    // Không @Transactional: lần sai được lưu ngay, và không giữ kết nối hay khóa dòng trong lúc chạy BCrypt.
     public void doiMatKhau(String matKhauHienTai, String matKhauMoi) {
         Map<String, String> loi = new LinkedHashMap<>();
         if (matKhauHienTai == null || matKhauHienTai.isEmpty()) themLoi(loi, "matKhauHienTai", "MSG-E001");
@@ -275,11 +283,12 @@ public class XacThucService {
         else if (!matKhauMoi.matches("(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])[ -~]{8,72}")) themLoi(loi, "matKhauMoi", "MSG-E003");
         if (!loi.isEmpty()) throw ApiException.duLieuKhongHopLe(loi);
 
-        NguoiDung nguoiDung = layTaiKhoan();
-        UUID id = nguoiDung.getMaNguoiDung();
+        UUID id = CurrentUser.layMaNguoiDung();
+        String matKhauBamCu = nguoiDungRepository.layMatKhauBamDangHoatDong(id)
+                .orElseThrow(() -> ApiException.chuaXacThuc("Tài khoản không còn tồn tại"));
         // Dùng chung bộ đếm với đăng nhập: có access token cũng không dò được mật khẩu quá 5 lần.
         if (nguoiDungRepository.tinhLanDangNhapSai(id) == 0) throw ApiException.tao(HttpStatus.TOO_MANY_REQUESTS, "MSG-E037");
-        if (!passwordEncoder.matches(matKhauHienTai, nguoiDung.getMatKhauBam())) {
+        if (!passwordEncoder.matches(matKhauHienTai, matKhauBamCu)) {
             themLoi(loi, "matKhauHienTai", "MSG-E023");
             throw ApiException.duLieuKhongHopLe(loi);
         }
@@ -288,10 +297,19 @@ public class XacThucService {
             themLoi(loi, "matKhauMoi", "MSG-E024");
             throw ApiException.duLieuKhongHopLe(loi);
         }
-        nguoiDung.doiMatKhau(passwordEncoder.encode(matKhauMoi));
-        nguoiDungRepository.saveAndFlush(nguoiDung);
-        tokenLamMoiService.thuHoiTatCa(id);
-        nhatKy.ghiNgay(List.of(DongNhatKy.veTaiKhoan(ThaoTac.PASSWORD_CHANGE, id, id, null)));
+        String matKhauBamMoi = passwordEncoder.encode(matKhauMoi);
+        giaoDich.executeWithoutResult(t -> {
+            NguoiDung nguoiDung = layTaiKhoan();
+            // Mật khẩu vừa bị request khác đổi thì mật khẩu hiện tại đã kiểm tra không còn đúng.
+            if (!nguoiDung.getMatKhauBam().equals(matKhauBamCu)) {
+                themLoi(loi, "matKhauHienTai", "MSG-E023");
+                throw ApiException.duLieuKhongHopLe(loi);
+            }
+            nguoiDung.doiMatKhau(matKhauBamMoi);
+            nguoiDungRepository.saveAndFlush(nguoiDung);
+            tokenLamMoiService.thuHoiTatCa(id);
+            nhatKy.ghiNgay(List.of(DongNhatKy.veTaiKhoan(ThaoTac.PASSWORD_CHANGE, id, id, null)));
+        });
         log.info("password.changed userId={}", id);
     }
 
