@@ -208,7 +208,7 @@ class HoSoApiTest {
 
     @Test
     void UT_088_download_returnsBytesAndSafeHeaders() throws Exception {
-        when(luuTru.doc("applications/x.pdf")).thenReturn(PDF);
+        when(luuTru.doc("applications/x.pdf")).thenAnswer(goi -> new java.io.ByteArrayInputStream(PDF));
         goi("/api/ho-so/{id}/tep/{idTep}", nopTruoc, themTep(nopTruoc, "CT01")).andExpect(status().isOk())
                 .andExpect(content().bytes(PDF))
                 .andExpect(header().string("Content-Type", "application/pdf"))
@@ -247,7 +247,7 @@ class HoSoApiTest {
     @Test
     void UT_231_fileLimit_returns503WhenFullAndReleasesSlots() throws Exception {
         UUID idTep = themTep(nopTruoc, "CT01");
-        when(luuTru.doc(anyString())).thenReturn(PDF);
+        when(luuTru.doc(anyString())).thenAnswer(goi -> new java.io.ByteArrayInputStream(PDF));
         var yeuCauKhac = new MockHttpServletRequest("GET", "/");
         int soLuotDaChiem = props.storage().maxConcurrentFiles() - 1;
         for (int i = 0; i < soLuotDaChiem; i++) gioiHanTep.preHandle(yeuCauKhac, null, null);

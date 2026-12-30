@@ -4,6 +4,9 @@
  */
 package vn.tthc.citizen.tep;
 
+import java.io.IOException;
+import java.io.InputStream;
+import org.springframework.web.multipart.MultipartFile;
 import vn.tthc.citizen.common.LuuTruS3Exception;
 import vn.tthc.citizen.hoso.HoSoService;
 import java.time.Clock;
@@ -74,7 +77,7 @@ public class TepHoSoService {
         log.info("application.draft.deleted id={}", idHoSo);
     }
 
-    public record NoiDungTep(String tenTep, String loaiTep, byte[] noiDung) {}
+    public record NoiDungTep(String tenTep, String loaiTep, InputStream noiDung) {}
 
     enum DinhDangTep {
         PDF("application/pdf", new int[] {0x25, 0x50, 0x44, 0x46, 0x2D}, "pdf"),
@@ -105,9 +108,23 @@ public class TepHoSoService {
         }
     }
 
-    public ThongTinTep taiLen(UUID idHoSo, String maGiayTo, String tenGoc, byte[] noiDung) {
-        GiayToYeuCau giayTo = giaoDich.execute(t -> timGiayTo(idHoSo, maGiayTo));
-        if (noiDung == null || noiDung.length == 0) throw loiTep("MSG-E008", "tệp");
+    /** Kiểm tra quyền, trạng thái, số tệp và dung lượng trước, rồi mới đọc nội dung vào bộ nhớ và ghi lên kho. */
+    public ThongTinTep taiLen(UUID idHoSo, String maGiayTo, MultipartFile tepGui) throws IOException {
+        GiayToYeuCau giayTo = giaoDich.execute(t -> {
+            GiayToYeuCau yeuCau = timGiayTo(idHoSo, maGiayTo);
+            if (tepHoSoRepository.demTepLuotNay(idHoSo, maGiayTo.trim()) >= SO_TEP_TOI_DA) {
+                throw loiTep("MSG-E026", SO_TEP_TOI_DA);
+            }
+            return yeuCau;
+        });
+        if (tepGui == null || tepGui.isEmpty()) throw loiTep("MSG-E008", "tệp");
+        boolean coGioiHanRieng = giayTo.dungLuongToiDaKb() != null;
+        long dungLuongToiDa = coGioiHanRieng ? giayTo.dungLuongToiDaKb() * 1024L : DUNG_LUONG_TOI_DA_MAC_DINH;
+        if (tepGui.getSize() > dungLuongToiDa) {
+            throw loiTep("MSG-E013", coGioiHanRieng ? dungLuongToiDa / 1024 + " KB" : "10 MB");
+        }
+        byte[] noiDung = tepGui.getBytes();
+        String tenGoc = tepGui.getOriginalFilename();
 
         DinhDangTep dinhDang = DinhDangTep.nhanDien(noiDung);
         String tenTep = chuanHoaTen(tenGoc);
@@ -116,11 +133,6 @@ public class TepHoSoService {
         String duoiTep = tenTep.substring(tenTep.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
         if (dinhDang == null || !duoiChoPhep.contains(duoiTep) || !dinhDang.duoiTep.contains(duoiTep)) {
             throw loiTep("MSG-E012", String.join(", ", duoiChoPhep).toUpperCase(Locale.ROOT));
-        }
-        boolean coGioiHanRieng = giayTo.dungLuongToiDaKb() != null;
-        long dungLuongToiDa = coGioiHanRieng ? giayTo.dungLuongToiDaKb() * 1024L : DUNG_LUONG_TOI_DA_MAC_DINH;
-        if (noiDung.length > dungLuongToiDa) {
-            throw loiTep("MSG-E013", coGioiHanRieng ? dungLuongToiDa / 1024 + " KB" : "10 MB");
         }
 
         UUID idNguoiDung = CurrentUser.layMaNguoiDung();

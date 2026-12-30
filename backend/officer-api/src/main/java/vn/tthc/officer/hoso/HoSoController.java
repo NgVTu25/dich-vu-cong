@@ -1,6 +1,7 @@
 /** API hồ sơ phía cán bộ: API-OFF-001, 002, 004, 008, 009 (F-OFF-002..F-OFF-007). */
 package vn.tthc.officer.hoso;
 
+import org.springframework.core.io.InputStreamResource;
 import vn.tthc.officer.common.ApiException;
 import vn.tthc.officer.common.CurrentUser;
 import vn.tthc.officer.common.KetQuaTrang;
@@ -107,7 +108,7 @@ public class HoSoController {
     }
 
     @GetMapping("/{id}/tep/{idTep}")
-    public ResponseEntity<byte[]> taiTep(@PathVariable String id, @PathVariable String idTep) {
+    public ResponseEntity<InputStreamResource> taiTep(@PathVariable String id, @PathVariable String idTep) {
         var maHoSo = Params.layThamSoUuid(id, "tệp đính kèm");
         var maTep = Params.layThamSoUuid(idTep, "tệp đính kèm");
         var tep = traCuuHoSoService.taiTep(maHoSo, maTep);
@@ -116,6 +117,6 @@ public class HoSoController {
                 .contentType(MediaType.parseMediaType(tep.loaiTep()))
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
                         .filename(tep.tenTep(), StandardCharsets.UTF_8).build().toString())
-                .body(tep.noiDung());
+                .body(new InputStreamResource(tep.noiDung()));
     }
 }

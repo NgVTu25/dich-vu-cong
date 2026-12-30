@@ -100,31 +100,31 @@ class LuuTruS3ServiceIT {
     }
 
     @Test
-    void get_existing_object_and_throw_when_missing() {
+    void get_existing_object_and_throw_when_missing() throws java.io.IOException {
         byte[] content = "%PDF-1.4 du lieu can bo doc".getBytes(StandardCharsets.UTF_8);
         String key = "applications/off/sample.pdf";
         seed(key, content, "application/pdf");
 
-        assertThat(storage.doc(key)).isEqualTo(content);
+        assertThat(storage.doc(key).readAllBytes()).isEqualTo(content);
         assertThatThrownBy(() -> storage.doc("khong-ton-tai.pdf")).isInstanceOf(LuuTruS3Exception.class);
     }
 
     @Test
-    void get_empty_object_returns_empty_bytes() {
+    void get_empty_object_returns_empty_bytes() throws java.io.IOException {
         String key = "applications/off/empty.bin";
         seed(key, new byte[0], "application/octet-stream");
-        assertThat(storage.doc(key)).isEmpty();
+        assertThat(storage.doc(key).readAllBytes()).isEmpty();
     }
 
     @Test
-    void get_overwritten_and_nested_key_returns_latest_content() {
+    void get_overwritten_and_nested_key_returns_latest_content() throws java.io.IOException {
         String key = "applications/2026/off/to khai cap nhat.pdf";
         byte[] first = "noi dung cu".getBytes(StandardCharsets.UTF_8);
         byte[] latest = "noi dung moi da ghi de".getBytes(StandardCharsets.UTF_8);
 
         seed(key, first, "application/pdf");
         seed(key, latest, "application/pdf");
-        assertThat(storage.doc(key)).isEqualTo(latest);
+        assertThat(storage.doc(key).readAllBytes()).isEqualTo(latest);
     }
 
     @Test

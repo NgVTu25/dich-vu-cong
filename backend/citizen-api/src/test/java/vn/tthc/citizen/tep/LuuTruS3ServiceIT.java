@@ -93,44 +93,44 @@ class LuuTruS3ServiceIT {
     }
 
     @Test
-    void UT_059_put_get_delete_with_auto_created_bucket() {
+    void UT_059_put_get_delete_with_auto_created_bucket() throws java.io.IOException {
         byte[] content = "%PDF-1.4 noi dung mau".getBytes(StandardCharsets.UTF_8);
         String key = "applications/x/y.pdf";
 
         storage.ghi(key, content, "application/pdf");
-        assertThat(storage.doc(key)).isEqualTo(content);
+        assertThat(storage.doc(key).readAllBytes()).isEqualTo(content);
         storage.xoa(key);
         assertThatThrownBy(() -> storage.doc(key)).isInstanceOf(LuuTruS3Exception.class);
         storage.xoa(key);
     }
 
     @Test
-    void overwrite_existing_key_returns_latest_content() {
+    void overwrite_existing_key_returns_latest_content() throws java.io.IOException {
         String key = "applications/overwrite/file.pdf";
         byte[] first = "ban dau".getBytes(StandardCharsets.UTF_8);
         byte[] second = "ban cap nhat moi nhat".getBytes(StandardCharsets.UTF_8);
 
         storage.ghi(key, first, "application/pdf");
         storage.ghi(key, second, "application/pdf");
-        assertThat(storage.doc(key)).isEqualTo(second);
+        assertThat(storage.doc(key).readAllBytes()).isEqualTo(second);
         storage.xoa(key);
     }
 
     @Test
-    void put_and_get_empty_file_zero_bytes() {
+    void put_and_get_empty_file_zero_bytes() throws java.io.IOException {
         String key = "applications/empty/zero.bin";
         storage.ghi(key, new byte[0], "application/octet-stream");
-        assertThat(storage.doc(key)).isEmpty();
+        assertThat(storage.doc(key).readAllBytes()).isEmpty();
         storage.xoa(key);
     }
 
     @Test
-    void put_and_get_nested_key_with_spaces_and_unicode() {
+    void put_and_get_nested_key_with_spaces_and_unicode() throws java.io.IOException {
         String key = "applications/2026/hồ-sơ-01/to khai dinh kem.pdf";
         byte[] content = "noi dung tieng viet".getBytes(StandardCharsets.UTF_8);
 
         storage.ghi(key, content, "application/pdf");
-        assertThat(storage.doc(key)).isEqualTo(content);
+        assertThat(storage.doc(key).readAllBytes()).isEqualTo(content);
         storage.xoa(key);
         assertThatThrownBy(() -> storage.doc(key)).isInstanceOf(LuuTruS3Exception.class);
     }

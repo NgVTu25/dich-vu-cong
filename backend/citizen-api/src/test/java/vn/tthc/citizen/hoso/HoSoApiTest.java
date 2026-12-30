@@ -372,7 +372,7 @@ class HoSoApiTest {
                 .andExpect(jsonPath("$.code").value("MSG-E026"))
                 .andExpect(jsonPath("$.message").value("Mỗi loại giấy tờ chỉ được đính kèm tối đa 5 tệp."));
         assertThat(demTep(id)).isEqualTo(5);
-        verify(luuTru).xoa(any());
+        verify(luuTru, org.mockito.Mockito.times(5)).ghi(any(), any(), any()); // tệp thứ 6 không tới kho
 
         themTep(id, "CHO_O_HOP_PHAP");
         xoaTep(congDan1, id, idTep).andExpect(status().isNoContent());
@@ -539,7 +539,7 @@ class HoSoApiTest {
     void UT_045_download_returnsBytesAndSafeHeaders() throws Exception {
         String id = taoNhap(congDan1, "TAM_TRU");
         String idTep = docJson(taiLen(congDan1, id, "CT01", "Tờ khai CT01.pdf", PDF)).get("id").asString();
-        when(luuTru.doc(anyString())).thenReturn(PDF);
+        when(luuTru.doc(anyString())).thenAnswer(goi -> new java.io.ByteArrayInputStream(PDF));
         taiVe(congDan1, id, idTep).andExpect(status().isOk())
                 .andExpect(content().bytes(PDF))
                 .andExpect(header().string("Content-Type", "application/pdf"))
