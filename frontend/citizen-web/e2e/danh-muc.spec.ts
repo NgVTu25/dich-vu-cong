@@ -98,6 +98,14 @@ test("UT-S65 chi tiết hiện đủ thông tin và nhãn giấy tờ, chưa đ�
   await expect(page.getByRole("main").getByRole("link", { name: "đăng nhập" })).toHaveAttribute("href", "/dang-nhap");
 });
 
+test("UT-S65b chỉ giấy tờ CT01 có liên kết tải mẫu", async ({ page }) => {
+  await page.route("**/api/thu-tuc/TAM_TRU", (r) => r.fulfill({ json: TAM_TRU }));
+  await page.goto("/thu-tuc/TAM_TRU");
+  const lienKet = page.getByTestId("required-docs").getByRole("link");
+  await expect(lienKet).toHaveText(["Tải mẫu CT01"]);
+  await expect(lienKet).toHaveAttribute("href", "/mau/ct01.docx");
+});
+
 test("UT-S66 chi tiết ẩn các dòng không có dữ liệu", async ({ page }) => {
   await page.route("**/api/thu-tuc/TAM_VANG", (r) => r.fulfill({ json: TAM_VANG }));
   await page.goto("/thu-tuc/TAM_VANG");
