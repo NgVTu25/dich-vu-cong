@@ -51,7 +51,9 @@ public class TaiKhoanCongDanController {
         if (!loiTruong.isEmpty()) {
             throw ApiException.duLieuKhongHopLe(loiTruong);
         }
-        return taiKhoanCongDanService.layDanhSach(trangThai, trang, kichThuoc);
+        var ketQua = taiKhoanCongDanService.layDanhSach(trangThai, trang, kichThuoc);
+        nhatKy.ghiSau(DongNhatKy.veTaiKhoan(ThaoTac.ACCOUNT_LIST, CurrentUser.layMaNguoiDung(), null, null));
+        return ketQua;
     }
 
     @GetMapping("/{id}")

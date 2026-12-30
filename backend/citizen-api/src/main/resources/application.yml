@@ -59,3 +59,5 @@ tthc:
     bucket: ${S3_BUCKET:tthc-documents}
     # Mỗi tệp nằm trọn trong bộ nhớ; hết bộ nhớ thì mọi lần tải tệp sau đó đều lỗi tới khi khởi động lại.
     max-concurrent-files: ${MAX_CONCURRENT_FILES:20}
+    # Số lần tải tệp lên của một người trong 10 phút, kể cả lần bị từ chối.
+    max-uploads-per-user: ${MAX_UPLOADS_PER_USER:30}

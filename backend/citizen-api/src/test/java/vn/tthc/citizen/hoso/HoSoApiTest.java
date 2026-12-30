@@ -487,6 +487,22 @@ class HoSoApiTest {
     }
 
     @Test
+    void uploadAndDeleteFile_writeAuditWithoutPersonalData_rejectedOnesDoNot() throws Exception {
+        String id = taoNhap(congDan1, "TAM_TRU");
+        String idTep = themTep(id, "CT01");
+        taiLen(congDan1, id, "CT01", "gia.pdf", "khong phai pdf".getBytes()).andExpect(status().isBadRequest());
+        xoaTep(congDan2, id, idTep).andExpect(status().isNotFound());
+        xoaTep(congDan1, id, idTep).andExpect(status().isNoContent());
+
+        assertThat(jdbc.queryForList("""
+                SELECT k.THAO_TAC || '|' || k.LOAI_DOI_TUONG || '|' || k.CHI_TIET FROM NHAT_KY_THAO_TAC k
+                  JOIN NGUOI_DUNG n ON n.ID = k.ID_NGUOI_THUC_HIEN
+                 WHERE k.ID_DOI_TUONG = ?::uuid AND n.SO_CCCD = '001090000001' ORDER BY k.THOI_DIEM""", String.class, id))
+                .containsExactly("DOCUMENT_UPLOAD|APPLICATION|" + idTep + " CT01",
+                        "DOCUMENT_DELETE|APPLICATION|" + idTep + " CT01");
+    }
+
+    @Test
     void UT_043_deleteFile_ofOtherApplicationOrUnknown_returns404() throws Exception {
         String idTepKhac = themTep(taoNhap(congDan1, "TAM_TRU"), "CT01");
         String id = taoNhap(congDan1, "TAM_VANG");

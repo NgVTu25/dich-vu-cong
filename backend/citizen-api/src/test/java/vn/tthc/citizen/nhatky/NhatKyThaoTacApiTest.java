@@ -16,6 +16,7 @@ import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
@@ -24,8 +25,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import tools.jackson.databind.ObjectMapper;
 import vn.tthc.citizen.test.PostgresTestcontainer;
+import vn.tthc.citizen.xacthuc.KhoaNoiBoFilter;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -36,6 +39,7 @@ class NhatKyThaoTacApiTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
+    @Value("${tthc.security.internal-key}") String khoaNoiBo;
 
     @AfterEach
     void donDep() {
@@ -87,5 +91,33 @@ class NhatKyThaoTacApiTest {
                         Tuple.tuple("LOGIN_BLOCKED", null, choDuyet, "PENDING"),
                         Tuple.tuple("LOGIN_BLOCKED", null, biTuChoi, "REJECTED"));
         assertThat(dong.toString()).doesNotContain("matkhau-go-nham", "001090000001", "0791994", "khong-ton-tai");
+    }
+
+    /** IP chỉ lấy từ header khi có khóa nội bộ; request gọi thẳng bằng token thì lấy IP kết nối, không tin header. */
+    @Test
+    void diaChiIp_chiTinHeaderCuaMayChuWeb() throws Exception {
+        String token = "Bearer " + json.readTree(dangNhap("001090000001", "Congdan@123")
+                .andReturn().getResponse().getContentAsString()).get("token").asString();
+        Timestamp batDau = Timestamp.from(Instant.now());
+        // Gọi thẳng, có token nhưng khóa sai: header bị bỏ qua.
+        mvc.perform(dangNhapVoiIp("203.0.113.1", "khoa-sai").header("Authorization", token)).andExpect(status().isOk());
+        for (String ip : new String[] {"203.0.113.7", "2001:db8::1", "001090000001", "a".repeat(60), null}) {
+            mvc.perform(dangNhapVoiIp(ip, khoaNoiBo)).andExpect(status().isOk());
+        }
+        // Không khóa, không token thì bị chặn trước khi tới API.
+        mvc.perform(dangNhapVoiIp("203.0.113.9", "khoa-sai")).andExpect(status().isForbidden());
+
+        String cau = "SELECT DIA_CHI_IP FROM NHAT_KY_THAO_TAC WHERE THOI_DIEM >= ? ORDER BY THOI_DIEM, ID";
+        await().atMost(Duration.ofSeconds(12)).until(() -> jdbc.queryForList(cau, String.class, batDau).size() >= 6);
+        assertThat(jdbc.queryForList(cau, String.class, batDau))
+                .containsExactly("127.0.0.1", "203.0.113.7", "2001:db8::1", null, null, null);
+    }
+
+    MockHttpServletRequestBuilder dangNhapVoiIp(String ip, String khoa) throws Exception {
+        var yeuCau = post("/api/xac-thuc/dang-nhap").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("tenDangNhap", "001090000001", "matKhau", "Congdan@123")))
+                // Ghi đè khóa đúng mà cấu hình test có thể gắn sẵn.
+                .header(KhoaNoiBoFilter.HEADER, khoa);
+        return ip == null ? yeuCau : yeuCau.header(KhoaNoiBoFilter.HEADER_IP, ip);
     }
 }

@@ -16,7 +16,11 @@ import org.springframework.web.bind.annotation.RestController;
 import vn.tthc.officer.common.ApiException;
 import vn.tthc.officer.common.KetQuaTrang;
 import vn.tthc.officer.common.Params;
+import vn.tthc.officer.nhatky.DongNhatKy;
+import vn.tthc.officer.nhatky.NhatKyThaoTacService;
+import vn.tthc.officer.nhatky.ThaoTac;
 import vn.tthc.officer.taikhoan.TaiKhoanCanBoService.TaiKhoanCanBo;
+import vn.tthc.officer.common.CurrentUser;
 
 @RestController
 @RequestMapping("/api/tai-khoan-can-bo")
@@ -24,10 +28,13 @@ public class TaiKhoanCanBoController {
 
     private final TaiKhoanCanBoService taiKhoanCanBoService;
     private final MessageSource messages;
+    private final NhatKyThaoTacService nhatKy;
 
-    public TaiKhoanCanBoController(TaiKhoanCanBoService taiKhoanCanBoService, MessageSource messages) {
+    public TaiKhoanCanBoController(TaiKhoanCanBoService taiKhoanCanBoService, MessageSource messages,
+                                  NhatKyThaoTacService nhatKy) {
         this.taiKhoanCanBoService = taiKhoanCanBoService;
         this.messages = messages;
+        this.nhatKy = nhatKy;
     }
 
     public record YeuCauTaoCanBo(String tenDangNhap, String hoTen, String donVi, String matKhau) {}
@@ -44,7 +51,9 @@ public class TaiKhoanCanBoController {
         if (!loiTruong.isEmpty()) {
             throw ApiException.duLieuKhongHopLe(loiTruong);
         }
-        return taiKhoanCanBoService.layDanhSach(trang, kichThuoc);
+        var ketQua = taiKhoanCanBoService.layDanhSach(trang, kichThuoc);
+        nhatKy.ghiSau(DongNhatKy.veTaiKhoan(ThaoTac.ACCOUNT_LIST, CurrentUser.layMaNguoiDung(), null, null));
+        return ketQua;
     }
 
     @PostMapping

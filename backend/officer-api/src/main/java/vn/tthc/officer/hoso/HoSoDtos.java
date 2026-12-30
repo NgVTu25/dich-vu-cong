@@ -28,5 +28,8 @@ public final class HoSoDtos {
                               UUID idCanBoXuLy, String tenCanBoXuLy, String ghiChuCanBo,
                               List<ThongTinTep> tepDinhKem, List<SuKienHoSo> lichSu) {}
 
+    // Bộ lọc đi trong thân request vì từ khóa có thể là số CCCD, không được nằm trên URL.
+    public record YeuCauTimKiem(String trangThai, String maThuTuc, String tuKhoa, String trang, String kichThuoc) {}
+
     public record YeuCauQuyetDinh(String quyetDinh, String ghiChu) {}
 }

@@ -10,6 +10,7 @@ import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -23,6 +24,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.CannotGetJdbcConnectionException;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.context.ActiveProfiles;
@@ -45,6 +47,7 @@ class HoSoApiTest {
     static final byte[] PDF = "%PDF-".getBytes();
 
     @Autowired MockMvc mvc;
+    @Autowired tools.jackson.databind.json.JsonMapper json;
     @Autowired JdbcTemplate jdbc;
     @Autowired JwtService jwt;
     @Autowired NguoiDungRepository nguoiDungRepository;
@@ -132,19 +135,38 @@ class HoSoApiTest {
     @Test
     void list_filtersByProcedureAndKeyword() throws Exception {
         String maHoSo = jdbc.queryForObject("SELECT MA_HO_SO FROM HO_SO WHERE ID = ?", String.class, nopSau);
-        goi("/api/ho-so?tuKhoa={tuKhoa}", " " + maHoSo.toLowerCase() + " ").andExpect(status().isOk())
+        timKiem("tuKhoa", " " + maHoSo.toLowerCase() + " ").andExpect(status().isOk())
                 .andExpect(jsonPath("$.danhSach[*].id", contains(nopSau.toString()))).andExpect(jsonPath("$.tongSo").value(1));
-        for (String tuKhoa : new String[] {"", "0010900000", "nguyễn văn", "NGUYỄN VĂN"}) {
-            goi("/api/ho-so?maThuTuc=TAM_TRU&tuKhoa={tuKhoa}", tuKhoa).andExpect(jsonPath("$.tongSo").value(3));
+        for (String tuKhoa : new String[] {"", "0010900000", "001090000001", "nguyễn văn", "NGUYỄN VĂN"}) {
+            timKiem("maThuTuc", "TAM_TRU", "tuKhoa", tuKhoa).andExpect(jsonPath("$.tongSo").value(3));
         }
         for (String thamSo : new String[] {"maThuTuc", "tuKhoa"}) {
             for (String giaTri : new String[] {"%", "_", "'", "' OR 1=1 --", "') OR ('1'='1", "'; SELECT 1/0; --", ":trangThai", "$$?"}) {
-                goi("/api/ho-so?" + thamSo + "={giaTri}", giaTri).andExpect(status().isOk()).andExpect(jsonPath("$.tongSo").value(0));
+                timKiem(thamSo, giaTri).andExpect(status().isOk()).andExpect(jsonPath("$.tongSo").value(0));
             }
-            goi("/api/ho-so?" + thamSo + "={giaTri}", "a\u0000b").andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("MSG-E006"));
+            timKiem(thamSo, "a\u0000b").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("MSG-E006"));
         }
-        goi("/api/ho-so?trangThai=ALL&maThuTuc=GPLX").andExpect(jsonPath("$.tongSo").value(0));
+        timKiem("trangThai", "ALL", "maThuTuc", "GPLX").andExpect(jsonPath("$.tongSo").value(0));
+    }
+
+    @Test
+    void timKiem_bodyRongHoacSai_vaKhongDocTuKhoaTrenUrl() throws Exception {
+        timKiem().andExpect(status().isOk()).andExpect(jsonPath("$.tongSo").value(3));
+        timKiem("trangThai", "DRAFT", "trang", "-1", "kichThuoc", "101").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.trangThai").exists()).andExpect(jsonPath("$.fields.trang").exists())
+                .andExpect(jsonPath("$.fields.kichThuoc").exists());
+        goi("/api/ho-so?tuKhoa=khong-co-ai").andExpect(jsonPath("$.tongSo").value(3));
+        mvc.perform(post("/api/ho-so/tim-kiem")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/ho-so/tim-kiem").header("Authorization", bearer("001090000001")))
+                .andExpect(status().isForbidden());
+    }
+
+    /** capGiaTri: tên trường, giá trị, tên trường, giá trị... */
+    ResultActions timKiem(String... capGiaTri) throws Exception {
+        var body = new java.util.LinkedHashMap<String, String>();
+        for (int i = 0; i < capGiaTri.length; i += 2) body.put(capGiaTri[i], capGiaTri[i + 1]);
+        return mvc.perform(post("/api/ho-so/tim-kiem").header("Authorization", bearer("canbo1"))
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)));
     }
 
     @Test
