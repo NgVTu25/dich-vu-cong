@@ -1,7 +1,8 @@
-/* Thông tin cá nhân của người đang đăng nhập, chỉ xem (SCR-CIT-006). */
+/* Thông tin cá nhân của người đang đăng nhập (SCR-CIT-006). */
 "use client";
 
 import { useRequireAuth } from "@/components/AuthProvider";
+import { SuaTaiKhoan } from "@/components/SuaTaiKhoan";
 
 export default function TrangThongTinCaNhan() {
   const user = useRequireAuth();
@@ -12,10 +13,9 @@ export default function TrangThongTinCaNhan() {
       <dl className="mt-4 grid gap-x-6 gap-y-2 border-t border-[#E2DCD0] pt-4 text-sm md:grid-cols-[180px_1fr] [&_dt]:font-semibold [&_dt]:text-[#57534E]">
         <dt>Họ và tên</dt><dd>{user.hoTen}</dd>
         <dt>Số CCCD</dt><dd className="tabular-nums">{user.soCccd}</dd>
-        <dt>Email</dt><dd>{user.email}</dd>
-        <dt>Số điện thoại</dt><dd className="tabular-nums">{user.soDienThoai}</dd>
         <dt>Địa chỉ</dt><dd>{[user.diaChiChiTiet, user.tenXa, user.tenTinh].filter(Boolean).join(", ")}</dd>
       </dl>
+      <SuaTaiKhoan user={user} />
     </section>
   );
 }
