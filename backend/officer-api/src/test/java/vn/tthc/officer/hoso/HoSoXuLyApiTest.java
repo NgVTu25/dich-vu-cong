@@ -1,6 +1,15 @@
 /** Kiểm thử tích hợp API xử lý hồ sơ của cán bộ (UT-125..UT-135, UT-138, UT-139, UT-187). */
 package vn.tthc.officer.hoso;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.junit.jupiter.api.DynamicTest.dynamicTest;
+import java.util.List;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.DynamicTest;
+import org.junit.jupiter.api.TestFactory;
+import org.springframework.core.io.ClassPathResource;
+import tools.jackson.databind.JsonNode;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.contains;
@@ -298,6 +307,27 @@ class HoSoXuLyApiTest {
         } finally {
             jdbc.update("UPDATE THU_TUC SET ANH_XA_DIEN_SAN = ?::jsonb WHERE MA_THU_TUC = 'TAM_TRU'", anhXa);
         }
+    }
+
+    /** Mỗi dòng của kich-ban-phe-duyet.json: bảng đối chiếu và bước phê duyệt phải cho cùng một kết luận. */
+    @TestFactory
+    Stream<DynamicTest> approvalScenarios() throws Exception {
+        JsonNode kichBan = json.readTree(new ClassPathResource("kich-ban-phe-duyet.json").getContentAsString(UTF_8));
+        return kichBan.valueStream().map(k -> dynamicTest(k.path("ten").asString(), () -> {
+            List<String> truongLech = k.path("truongLech").valueStream().map(JsonNode::asString).toList();
+            UUID id = themHoSo("IN_REVIEW", k.path("maThuTuc").asString(), k.path("toKhai").toString());
+            String doiChieu = mvc.perform(get("/api/ho-so/{id}/doi-chieu", id).header("Authorization", bearer("canbo1")))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(UTF_8);
+            assertThat(json.readTree(doiChieu).path("truongLech").valueStream().map(JsonNode::asString).toList())
+                    .isEqualTo(truongLech);
+            ResultActions pheDuyet = quyetDinh("canbo1", id, "APPROVE", null);
+            if (truongLech.isEmpty()) {
+                pheDuyet.andExpect(status().isOk());
+            } else {
+                pheDuyet.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("MSG-E021"));
+                kiemTraChuaXuLy(id);
+            }
+        }));
     }
 
     /** Phê duyệt gửi đúng lúc cán bộ khác đang tiếp nhận thì vẫn phải kiểm tra thông tin cơ bản. */

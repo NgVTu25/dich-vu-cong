@@ -1,0 +1,23 @@
+[
+  {"ten": "tạm trú khớp hoàn toàn", "maThuTuc": "TAM_TRU", "toKhai": {"soDinhDanh": "001090000001", "hoTen": "Nguyễn Văn An", "sdtLienHe": "0912345601"}, "truongLech": []},
+  {"ten": "tạm trú SĐT liên hệ khác dữ liệu dân cư", "maThuTuc": "TAM_TRU", "toKhai": {"soDinhDanh": "001090000001", "hoTen": "Nguyễn Văn An", "sdtLienHe": "0900000000"}, "truongLech": []},
+  {"ten": "tạm trú họ tên viết hoa, thừa khoảng trắng", "maThuTuc": "TAM_TRU", "toKhai": {"soDinhDanh": "001090000001", "hoTen": "  NGUYỄN   VĂN AN "}, "truongLech": []},
+  {"ten": "tạm trú họ tên dạng Unicode tổ hợp", "maThuTuc": "TAM_TRU", "toKhai": {"soDinhDanh": "001090000001", "hoTen": "Nguyễn Văn An"}, "truongLech": []},
+  {"ten": "tạm trú họ tên không dấu", "maThuTuc": "TAM_TRU", "toKhai": {"soDinhDanh": "001090000001", "hoTen": "Nguyen Van An"}, "truongLech": ["Họ và tên"]},
+  {"ten": "tạm trú họ tên của người khác", "maThuTuc": "TAM_TRU", "toKhai": {"soDinhDanh": "001090000001", "hoTen": "Nguyễn Thị Hoa"}, "truongLech": ["Họ và tên"]},
+  {"ten": "tạm trú thiếu họ tên", "maThuTuc": "TAM_TRU", "toKhai": {"soDinhDanh": "001090000001"}, "truongLech": ["Họ và tên"]},
+  {"ten": "tạm trú CCCD không có trong dân cư", "maThuTuc": "TAM_TRU", "toKhai": {"soDinhDanh": "999999999999", "hoTen": "Nguyễn Văn An"}, "truongLech": ["Số CCCD (không tồn tại trong dữ liệu dân cư)"]},
+  {"ten": "tạm trú CCCD 9 số", "maThuTuc": "TAM_TRU", "toKhai": {"soDinhDanh": "123456789", "hoTen": "Nguyễn Văn An"}, "truongLech": ["Số CCCD (không tồn tại trong dữ liệu dân cư)"]},
+  {"ten": "tạm trú CCCD chèn câu SQL", "maThuTuc": "TAM_TRU", "toKhai": {"soDinhDanh": "' OR 1=1 --", "hoTen": "Nguyễn Văn An"}, "truongLech": ["Số CCCD (không tồn tại trong dữ liệu dân cư)"]},
+  {"ten": "tạm trú không nhập CCCD", "maThuTuc": "TAM_TRU", "toKhai": {"hoTen": "Nguyễn Văn An"}, "truongLech": ["Số CCCD (chưa nhập)"]},
+  {"ten": "danh sách, người đại diện khớp", "maThuTuc": "TAM_TRU", "toKhai": {"truongHop": "THEO_DANH_SACH", "soDdcnDaiDien": "001192000002", "hoTenDaiDien": "Nguyễn Thị Hoa"}, "truongLech": []},
+  {"ten": "danh sách, họ tên đại diện sai", "maThuTuc": "TAM_TRU", "toKhai": {"truongHop": "THEO_DANH_SACH", "soDdcnDaiDien": "001192000002", "hoTenDaiDien": "Nguyễn Văn An"}, "truongLech": ["Họ và tên"]},
+  {"ten": "danh sách, đại diện không có trong dân cư", "maThuTuc": "TAM_TRU", "toKhai": {"truongHop": "THEO_DANH_SACH", "soDdcnDaiDien": "999999999999", "hoTenDaiDien": "Nguyễn Thị Hoa"}, "truongLech": ["Số CCCD (không tồn tại trong dữ liệu dân cư)"]},
+  {"ten": "danh sách, thiếu người đại diện", "maThuTuc": "TAM_TRU", "toKhai": {"truongHop": "THEO_DANH_SACH"}, "truongLech": ["Số CCCD (chưa nhập)"]},
+  {"ten": "danh sách, người khai khớp nhưng đại diện sai", "maThuTuc": "TAM_TRU", "toKhai": {"soDinhDanh": "001090000001", "hoTen": "Nguyễn Văn An", "truongHop": "THEO_DANH_SACH", "soDdcnDaiDien": "001192000002", "hoTenDaiDien": "Sai Tên"}, "truongLech": ["Họ và tên"]},
+  {"ten": "tạm vắng khớp", "maThuTuc": "TAM_VANG", "toKhai": {"soDdcn": "001090000001", "hoTen": "Nguyễn Văn An"}, "truongLech": []},
+  {"ten": "tạm vắng họ tên sai", "maThuTuc": "TAM_VANG", "toKhai": {"soDdcn": "001090000001", "hoTen": "Trần Văn Bảo"}, "truongLech": ["Họ và tên"]},
+  {"ten": "tạm vắng không né kiểm tra bằng truongHop", "maThuTuc": "TAM_VANG", "toKhai": {"truongHop": "THEO_DANH_SACH", "soDdcnDaiDien": "001192000002", "hoTenDaiDien": "Nguyễn Thị Hoa"}, "truongLech": ["Số CCCD (chưa nhập)"]},
+  {"ten": "GPLX khớp", "maThuTuc": "GPLX", "toKhai": {"soCccd": "001090000001", "hoTen": "Nguyễn Văn An"}, "truongLech": []},
+  {"ten": "GPLX CCCD của người khác", "maThuTuc": "GPLX", "toKhai": {"soCccd": "001192000002", "hoTen": "Nguyễn Văn An"}, "truongLech": ["Họ và tên"]}
+]
