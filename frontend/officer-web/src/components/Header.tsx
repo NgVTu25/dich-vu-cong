@@ -47,7 +47,7 @@ export function Header() {
                 <Link href="/thong-ke" className="rounded px-2.5 py-1.5 hover:bg-[#0F2342]">Thống kê</Link>
               )}
               {user.vaiTro === "ADMIN" && <Link href="/nhat-ky" className="rounded px-2.5 py-1.5 hover:bg-[#0F2342]">Nhật ký</Link>}
-              <span className="rounded bg-[#0F2342] px-2.5 py-1 text-xs">{user.hoTen}</span>
+              <Link href="/thong-tin-ca-nhan" title="Thông tin cá nhân" className="rounded bg-[#0F2342] px-2.5 py-1 text-xs hover:underline">{user.hoTen}</Link>
               <button
                 type="button"
                 onClick={dangXuat}
