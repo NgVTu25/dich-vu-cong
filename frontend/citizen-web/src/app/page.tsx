@@ -44,7 +44,7 @@ export default function TrangChu() {
       ) : danhSach.length === 0 ? (
         <p className="gov-sheet p-5 text-sm text-[#57534E]">Hiện chưa có thủ tục nào đang áp dụng.</p>
       ) : (
-        <ul className="grid gap-4 md:grid-cols-3" data-testid="procedure-list">
+        <ul className="grid gap-4 md:grid-cols-2" data-testid="procedure-list">
           {danhSach.map((t) => (
             <li key={t.maThuTuc} className="gov-sheet flex flex-col border-t-[3px] border-t-[#A61C1C] p-5">
               <h2 className="text-lg font-bold leading-snug text-[#1C1917]">{t.tenThuTuc}</h2>

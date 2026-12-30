@@ -1,4 +1,4 @@
-/** Kiểm thử lược đồ hồ sơ và 3 biểu mẫu do migration V5, V6, V9 tạo (TBL-002, TBL-008) trên PostgreSQL thật. */
+/** Kiểm thử lược đồ hồ sơ và 4 biểu mẫu do migration V5, V6, V9, V25 tạo (TBL-002, TBL-008) trên PostgreSQL thật. */
 package vn.tthc.citizen.hoso;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -38,9 +38,9 @@ class HoSoMigrationIT {
     }
 
     @Test
-    void dangApDungDung3ThuTuc() {
+    void dangApDungDung4ThuTuc() {
         assertThat(jdbc.queryForList("SELECT MA_THU_TUC FROM THU_TUC WHERE DANG_AP_DUNG ORDER BY MA_THU_TUC", String.class))
-                .containsExactly("GPLX", "TAM_TRU", "TAM_VANG");
+                .containsExactly("GPLX", "TAM_TRU", "TAM_VANG", "THUONG_TRU");
     }
 
     /** Thiếu initEmpty thì người đăng ký tạm trú một mình không nộp được (DD-SCR-CIT-003 QA-04). */
@@ -51,6 +51,16 @@ class HoSoMigrationIT {
                   FROM THU_TUC, jsonb_path_query(BIEU_MAU_JSON, 'strict $.** ? (@.type == "datagrid" && @.initEmpty == true)') AS bang
                  WHERE MA_THU_TUC = 'TAM_TRU'
                 """, String.class)).containsExactlyInAnyOrder("thanhVienCungThayDoi", "danhSachXinYKien");
+    }
+
+    @Test
+    void bieuMauThuongTru_bonBangDuocDeTrong() {
+        assertThat(jdbc.queryForList("""
+                SELECT bang ->> 'key'
+                  FROM THU_TUC, jsonb_path_query(BIEU_MAU_JSON, 'strict $.** ? (@.type == "datagrid" && @.initEmpty == true)') AS bang
+                 WHERE MA_THU_TUC = 'THUONG_TRU'
+                """, String.class)).containsExactlyInAnyOrder(
+                "quaTrinhSongLamViec", "nguoiThanRuotThit", "thanhVienCungThayDoi", "danhSachXinYKien");
     }
 
     @Test

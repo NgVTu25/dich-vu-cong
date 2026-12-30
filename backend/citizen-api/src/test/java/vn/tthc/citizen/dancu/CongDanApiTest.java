@@ -67,6 +67,17 @@ class CongDanApiTest {
     }
 
     @Test
+    void thuongTru_returnsOwnData_withLockFlagsAndCondition() throws Exception {
+        layDienSan("001090000001", "THUONG_TRU").andExpect(status().isOk())
+                .andExpect(jsonPath("$.coDuLieu").value(true))
+                .andExpect(jsonPath("$.truong[?(@.khoa == 'hoTen')].giaTri").value("Nguyễn Văn An"))
+                .andExpect(jsonPath("$.truong[?(@.khoa == 'ngaySinh')].giaTri").value("1990-05-20T00:00:00+07:00"))
+                .andExpect(jsonPath("$.truong[?(@.khoa == 'hoTen')].khoaSua").value(true))
+                .andExpect(jsonPath("$.truong[?(@.khoa == 'sdtLienHe')].khoaSua").value(false))
+                .andExpect(jsonPath("$.truong[0].dienKhi.khoa").value("doiTuongKhai"));
+    }
+
+    @Test
     void UT_061_tamVang_addressFollowsHouseholdType() throws Exception {
         layDienSan("001090000002", "TAM_VANG").andExpect(status().isOk())
                 .andExpect(jsonPath("$.truong[?(@.khoa == 'xaCuTru' && @.dieuKien.bang == 'THUONG_TRU')].giaTri").value(4))
