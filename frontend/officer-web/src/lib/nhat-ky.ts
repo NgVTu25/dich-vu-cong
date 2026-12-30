@@ -20,6 +20,10 @@ export const NHAN_THAO_TAC: Record<ThaoTac, string> = {
   FORM_SAVE: "Lưu nháp biểu mẫu",
   FORM_ACTIVATE: "Kích hoạt biểu mẫu",
   FORM_DELETE: "Xóa nháp biểu mẫu",
+  ACCOUNT_CREATE: "Tạo tài khoản cán bộ",
+  ACCOUNT_LOCK: "Khóa tài khoản",
+  ACCOUNT_UNLOCK: "Mở khóa tài khoản",
+  PASSWORD_RESET: "Đặt lại mật khẩu",
 };
 
 const NHAN_CHI_TIET: Record<string, string> = {
