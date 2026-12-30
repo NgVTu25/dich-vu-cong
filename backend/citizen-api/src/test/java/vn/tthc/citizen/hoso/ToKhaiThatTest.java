@@ -1,4 +1,4 @@
-/* Phá từng ô của tờ khai hợp lệ trên biểu mẫu thật của 3 thủ tục (mức A, DD-API-CIT-007). */
+/* Phá từng ô của tờ khai hợp lệ trên biểu mẫu thật của 4 thủ tục (mức A, DD-API-CIT-007). */
 package vn.tthc.citizen.hoso;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -43,7 +43,7 @@ class ToKhaiThatTest {
     String bieuMau;
 
     @ParameterizedTest
-    @ValueSource(strings = {"TAM_TRU", "TAM_VANG", "GPLX"})
+    @ValueSource(strings = {"TAM_TRU", "TAM_VANG", "GPLX", "THUONG_TRU"})
     void phaTungOThiBiTuChoi(String maThuTuc) {
         bieuMau = jdbc.queryForObject(SQL_BIEU_MAU, String.class, maThuTuc);
         ObjectNode hopLe = (ObjectNode) json.readTree(ToKhaiMau.cua(maThuTuc));
@@ -84,7 +84,7 @@ class ToKhaiThatTest {
     @ParameterizedTest
     @ValueSource(strings = {"{}", "null", "[]", "\"abc\"", "1"})
     void toKhaiKhongPhaiDoiTuongHopLeThiBiTuChoi(String duLieu) {
-        for (String maThuTuc : List.of("TAM_TRU", "TAM_VANG", "GPLX")) {
+        for (String maThuTuc : List.of("TAM_TRU", "TAM_VANG", "GPLX", "THUONG_TRU")) {
             String mau = jdbc.queryForObject(SQL_BIEU_MAU, String.class, maThuTuc);
             assertThat(kiemTra.kiemTra(mau, duLieu)).as(maThuTuc).isNotEmpty();
         }
@@ -94,10 +94,10 @@ class ToKhaiThatTest {
     @Test
     void duLieuDienSanKhongBiBaoSai() {
         SoftAssertions kiem = new SoftAssertions();
-        for (String maThuTuc : List.of("TAM_TRU", "TAM_VANG", "GPLX")) {
+        for (String maThuTuc : List.of("TAM_TRU", "TAM_VANG", "GPLX", "THUONG_TRU")) {
             // Một số ô chỉ được điền sẵn khi đã chọn đối tượng kê khai hoặc loại nơi cư trú.
             String daChon = switch (maThuTuc) {
-                case "TAM_TRU" -> "{\"doiTuongKhai\":\"CHINH_CHU\"}";
+                case "TAM_TRU", "THUONG_TRU" -> "{\"doiTuongKhai\":\"CHINH_CHU\"}";
                 case "TAM_VANG" -> "{\"loaiNoiCuTru\":\"THUONG_TRU\"}";
                 default -> "{}";
             };

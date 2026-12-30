@@ -140,6 +140,23 @@ class DoiChieuHoSoApiTest {
     }
 
     @Test
+    void thuongTru_comparesMatchAndMismatch() throws Exception {
+        UUID khop = themHoSo("THUONG_TRU", TAM_TRU_KHOP);
+        doiChieu(khop).andExpect(status().isOk())
+                .andExpect(jsonPath("$.coAnhXa").value(true))
+                .andExpect(jsonPath("$.tongHop.khop").value(5))
+                .andExpect(jsonPath("$.tongHop.lech").value(0))
+                .andExpect(jsonPath("$.khopThongTinCoBan").value(true))
+                .andExpect(jsonPath("$.truongLech", empty()));
+
+        UUID lech = themHoSo("THUONG_TRU", TAM_TRU_KHOP.replace("nguyễn  văn an", "Người Khác"));
+        doiChieu(lech).andExpect(status().isOk())
+                .andExpect(jsonPath(muc("hoTen", "ketQua"), contains("MISMATCH")))
+                .andExpect(jsonPath("$.khopThongTinCoBan").value(false))
+                .andExpect(jsonPath("$.truongLech", contains("Họ và tên")));
+    }
+
+    @Test
     void unknownCitizen_allFieldsNotFound() throws Exception {
         UUID id = themHoSo("TAM_TRU", "{\"soDinhDanh\": \"099999999999\", \"hoTen\": \"Ai Đó\"}");
         doiChieu(id).andExpect(status().isOk())

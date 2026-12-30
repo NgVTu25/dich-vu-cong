@@ -185,7 +185,7 @@ class BieuMauApiTest {
     void UT_189_list_activeProceduresWithVersionsNewestFirst() throws Exception {
         int nhap = luuNhap("GPLX", bieuMau("GPLX"));
         xem("/api/thu-tuc").andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].maThuTuc", org.hamcrest.Matchers.contains("GPLX", "TAM_TRU", "TAM_VANG")))
+                .andExpect(jsonPath("$[*].maThuTuc", org.hamcrest.Matchers.contains("GPLX", "TAM_TRU", "TAM_VANG", "THUONG_TRU")))
                 .andExpect(jsonPath("$[0].danhSachPhienBan[0].phienBan").value(nhap))
                 .andExpect(jsonPath("$[0].danhSachPhienBan[0].trangThai").value("DRAFT"))
                 .andExpect(jsonPath("$[0].danhSachPhienBan[0].tenNguoiTao").value("Quản trị hệ thống"))
@@ -213,9 +213,14 @@ class BieuMauApiTest {
 
     @Test
     void UT_192_version_unknown_returns404() throws Exception {
-        for (String d : new String[] {"KHONG_CO/phien-ban/1", "THUONG_TRU/phien-ban/1"}) {
-            xem("/api/thu-tuc/" + d).andExpect(status().isNotFound())
+        xem("/api/thu-tuc/KHONG_CO/phien-ban/1").andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Không tìm thấy thủ tục."));
+        jdbc.update("UPDATE THU_TUC SET DANG_AP_DUNG = FALSE WHERE MA_THU_TUC = 'THUONG_TRU'");
+        try {
+            xem("/api/thu-tuc/THUONG_TRU/phien-ban/1").andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.message").value("Không tìm thấy thủ tục."));
+        } finally {
+            jdbc.update("UPDATE THU_TUC SET DANG_AP_DUNG = TRUE WHERE MA_THU_TUC = 'THUONG_TRU'");
         }
         for (String so : new String[] {"999", "0", "abc", "99999999999"}) {
             xem("/api/thu-tuc/TAM_TRU/phien-ban/" + so).andExpect(status().isNotFound())
@@ -237,7 +242,7 @@ class BieuMauApiTest {
 
     @Test
     void UT_194_save_createsDraft_withoutTouchingProcedure() throws Exception {
-        for (String ma : new String[] {"TAM_TRU", "TAM_VANG", "GPLX"}) {
+        for (String ma : new String[] {"TAM_TRU", "TAM_VANG", "GPLX", "THUONG_TRU"}) {
             int cu = phienBan(ma);
             String truoc = bieuMau(ma);
             assertThat(luuNhap(ma, truoc)).isEqualTo(cu + 1);
@@ -253,8 +258,12 @@ class BieuMauApiTest {
             luu("TAM_TRU", than).andExpect(status().isBadRequest()).andExpect(jsonPath("$.fields.bieuMau").exists());
         }
         luu("TAM_TRU", "không phải json").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("MSG-E006"));
-        for (String ma : new String[] {"KHONG_CO", "THUONG_TRU"}) {
-            luu(ma, "{\"bieuMau\":" + chiGom("a") + "}").andExpect(status().isNotFound());
+        luu("KHONG_CO", "{\"bieuMau\":" + chiGom("a") + "}").andExpect(status().isNotFound());
+        jdbc.update("UPDATE THU_TUC SET DANG_AP_DUNG = FALSE WHERE MA_THU_TUC = 'THUONG_TRU'");
+        try {
+            luu("THUONG_TRU", "{\"bieuMau\":" + chiGom("a") + "}").andExpect(status().isNotFound());
+        } finally {
+            jdbc.update("UPDATE THU_TUC SET DANG_AP_DUNG = TRUE WHERE MA_THU_TUC = 'THUONG_TRU'");
         }
     }
 

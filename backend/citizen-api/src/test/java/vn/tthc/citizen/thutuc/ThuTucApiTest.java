@@ -46,7 +46,7 @@ class ThuTucApiTest {
     void UT_155_list_withoutToken_returnsActiveProceduresOnly_withoutForm() throws Exception {
         danhSach()
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].maThuTuc", contains("GPLX", "TAM_TRU", "TAM_VANG")))
+                .andExpect(jsonPath("$[*].maThuTuc", contains("GPLX", "TAM_TRU", "TAM_VANG", "THUONG_TRU")))
                 .andExpect(jsonPath("$[*].bieuMau").doesNotExist())
                 .andExpect(jsonPath("$[*].canCuPhapLy").doesNotExist())
                 .andExpect(jsonPath("$[*].moTa").doesNotExist());
@@ -68,7 +68,12 @@ class ThuTucApiTest {
                 .andExpect(jsonPath("$[2].maQuocGia", nullValue()))
                 .andExpect(jsonPath("$[2].soNgayXuLy").value(1))
                 .andExpect(jsonPath("$[2].lePhi").value("Miễn lệ phí"))
-                .andExpect(jsonPath("$[2].giayToYeuCau", hasSize(0)));
+                .andExpect(jsonPath("$[2].giayToYeuCau", hasSize(0)))
+                .andExpect(jsonPath("$[3].tenThuTuc").value("Đăng ký thường trú"))
+                .andExpect(jsonPath("$[3].maQuocGia").value("1.004222"))
+                .andExpect(jsonPath("$[3].coQuanGiaiQuyet").value("Công an cấp xã nơi đăng ký thường trú"))
+                .andExpect(jsonPath("$[3].soNgayXuLy").value(7))
+                .andExpect(jsonPath("$[3].giayToYeuCau", hasSize(9)));
     }
 
     @Test
@@ -106,12 +111,31 @@ class ThuTucApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.maQuocGia", nullValue()))
                 .andExpect(jsonPath("$.giayToYeuCau", hasSize(0)));
+        chiTiet("THUONG_TRU")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tenThuTuc").value("Đăng ký thường trú"))
+                .andExpect(jsonPath("$.maQuocGia").value("1.004222"))
+                .andExpect(jsonPath("$.soNgayXuLy").value(7))
+                .andExpect(jsonPath("$.giayToYeuCau", hasSize(9)))
+                .andExpect(jsonPath("$.giayToYeuCau[0].maGiayTo").value("CT01"))
+                .andExpect(jsonPath("$.giayToYeuCau[0].batBuoc").value(true))
+                .andExpect(jsonPath("$.bieuMau.components[0].key").value("panelCoQuanThucHien"));
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"KHONG_CO", "THUONG_TRU", "tam_tru"})
-    void UT_160_detail_unknownOrInactive_returns404(String maThuTuc) throws Exception {
+    @ValueSource(strings = {"KHONG_CO", "tam_tru"})
+    void UT_160_detail_unknown_returns404(String maThuTuc) throws Exception {
         chiTiet(maThuTuc)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("MSG-E010"))
+                .andExpect(jsonPath("$.message").value("Không tìm thấy thủ tục."));
+    }
+
+    @Test
+    @Transactional
+    void UT_160_detail_inactive_returns404() throws Exception {
+        jdbc.update("UPDATE THU_TUC SET DANG_AP_DUNG = FALSE WHERE MA_THU_TUC = 'THUONG_TRU'");
+        chiTiet("THUONG_TRU")
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("MSG-E010"))
                 .andExpect(jsonPath("$.message").value("Không tìm thấy thủ tục."));

@@ -216,13 +216,21 @@ class HoSoApiTest {
         tao(congDan1, body).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("MSG-E006"));
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"KHONG_CO", "THUONG_TRU"})
-    void UT_027_create_unknownOrInactiveProcedure_returns404(String maThuTuc) throws Exception {
-        tao(congDan1, "{\"maThuTuc\":\"" + maThuTuc + "\"}")
+    @Test
+    void UT_027_create_unknownOrInactiveProcedure_returns404() throws Exception {
+        tao(congDan1, "{\"maThuTuc\":\"KHONG_CO\"}")
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("MSG-E010"))
                 .andExpect(jsonPath("$.message").value("Không tìm thấy thủ tục."));
+        jdbc.update("UPDATE THU_TUC SET DANG_AP_DUNG = FALSE WHERE MA_THU_TUC = 'THUONG_TRU'");
+        try {
+            tao(congDan1, "{\"maThuTuc\":\"THUONG_TRU\"}")
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("MSG-E010"))
+                    .andExpect(jsonPath("$.message").value("Không tìm thấy thủ tục."));
+        } finally {
+            jdbc.update("UPDATE THU_TUC SET DANG_AP_DUNG = TRUE WHERE MA_THU_TUC = 'THUONG_TRU'");
+        }
     }
 
     @Test
@@ -590,6 +598,23 @@ class HoSoApiTest {
             soThuTu[i] = Integer.parseInt(maHoSo.substring(maHoSo.lastIndexOf('-') + 1));
         }
         assertThat(soThuTu[1]).isEqualTo(soThuTu[0] + 1);
+    }
+
+    @Test
+    void thuongTru_createUploadCt01AndSubmit_setsDueDate7Days() throws Exception {
+        String id = taoNhap(congDan1, "THUONG_TRU");
+        nop(congDan1, id).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MSG-E015"))
+                .andExpect(jsonPath("$.fields.CT01", containsString("Vui lòng đính kèm")));
+        themTep(id, "CT01");
+        String maHoSo = docJson(nop(congDan1, id).andExpect(status().isOk())
+                .andExpect(jsonPath("$.trangThai").value("SUBMITTED"))
+                .andExpect(jsonPath("$.hanGiaiQuyet").value(hanSau(7)))).get("maHoSo").asString();
+        xem(congDan1, id).andExpect(status().isOk())
+                .andExpect(jsonPath("$.maHoSo").value(maHoSo))
+                .andExpect(jsonPath("$.giayToYeuCau", hasSize(9)))
+                .andExpect(jsonPath("$.tepDinhKem[*].maGiayTo", contains("CT01")))
+                .andExpect(jsonPath("$.lichSu[*].thaoTac", contains("CREATE", "SUBMIT")));
     }
 
     @Test

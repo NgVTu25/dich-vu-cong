@@ -237,6 +237,7 @@ class HoSoXuLyApiTest {
             {"TAM_TRU", "{}", "Số CCCD (chưa nhập)"},
             {"TAM_TRU", TO_KHAI_KHOP.replace("001090000001", "001099999999"), "Số CCCD (không tồn tại trong dữ liệu dân cư)"},
             {"TAM_TRU", TO_KHAI_KHOP.replace("Văn An", "Văn B"), "Họ và tên"},
+            {"THUONG_TRU", TO_KHAI_KHOP.replace("Văn An", "Văn B"), "Họ và tên"},
             {"TAM_VANG", "{\"soDdcn\": \"001090000001\", \"hoTen\": \"Người Khác\"}", "Họ và tên"},
         };
         for (String[] lech : danhSachLech) {
@@ -257,6 +258,8 @@ class HoSoXuLyApiTest {
         quyetDinh("canbo1", themHoSo("IN_REVIEW", "GPLX", """
                 {"soCccd": "001090000001", "hoTen": "Nguyễn Văn An", "soDienThoaiLienHe": "0912345601"}"""), "APPROVE", null)
                 .andExpect(status().isOk());
+        quyetDinh("canbo1", themHoSo("IN_REVIEW", "THUONG_TRU", TO_KHAI_KHOP), "APPROVE", null)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.trangThai").value("APPROVED"));
     }
 
     /** SĐT liên hệ người dân được sửa; kê khai theo danh sách không có phần người đề nghị. */
