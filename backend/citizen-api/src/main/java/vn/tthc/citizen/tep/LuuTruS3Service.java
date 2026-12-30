@@ -1,6 +1,7 @@
 /* Lưu tệp đính kèm lên SeaweedFS qua S3 API; tự tạo bucket ở lần ghi đầu tiên. */
 package vn.tthc.citizen.tep;
 
+import java.io.InputStream;
 import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
@@ -41,7 +42,8 @@ public class LuuTruS3Service {
                 .forcePathStyle(true)
                 .requestChecksumCalculation(RequestChecksumCalculation.WHEN_REQUIRED)
                 .responseChecksumValidation(ResponseChecksumValidation.WHEN_REQUIRED)
-                .overrideConfiguration(c -> c.apiCallTimeout(Duration.ofSeconds(30)))
+                .overrideConfiguration(c -> c.apiCallTimeout(Duration.ofSeconds(30))
+                        .apiCallAttemptTimeout(Duration.ofSeconds(10)))
                 .build();
     }
 
@@ -54,9 +56,10 @@ public class LuuTruS3Service {
         }
     }
 
-    public byte[] doc(String key) {
+    /** Trả luồng để không nạp cả tệp vào bộ nhớ; người gọi đóng luồng. */
+    public InputStream doc(String key) {
         try {
-            return s3.getObjectAsBytes(b -> b.bucket(bucket).key(key)).asByteArray();
+            return s3.getObject(b -> b.bucket(bucket).key(key));
         } catch (SdkException e) {
             throw new LuuTruS3Exception("Không đọc được đối tượng " + key, e);
         }
