@@ -92,11 +92,8 @@ public class DoiChieuHoSoService {
                 danhSachDoiTuong.add(new DoiTuongDoiChieu(maDoiTuong, doiTuong.path("label").asString(),
                         soCccd.isEmpty() ? null : soCccd, danCu != null));
                 themMucDoiChieu(mucDoiChieu, doiTuong, toKhai, soCccd, danCu);
-                // Kê khai theo danh sách thì biểu mẫu không có phần người đề nghị, nên không có gì để so.
-                boolean theoDanhSach = soCccd.isEmpty() && "THEO_DANH_SACH".equals(layGiaTri(toKhai, "truongHop"));
-                if (!theoDanhSach && doiTuong.path("self").asBoolean(false)
-                        && "CONG_DAN".equals(doiTuong.path("source").asString(""))) {
-                    truongLech.addAll(kiemTraCoBan(doiTuong, toKhai, soCccd, danCu));
+                if (doiTuong.path("self").asBoolean(false) && "CONG_DAN".equals(doiTuong.path("source").asString(""))) {
+                    truongLech.addAll(kiemTraCoBan(doiTuong, toKhai));
                 }
             }
         }
@@ -167,13 +164,23 @@ public class DoiChieuHoSoService {
     }
 
     /** Cùng điều kiện với bước chặn phê duyệt (F-OFF-005, QA-50): CCCD và họ tên. SĐT lệch chỉ hiện ở bảng đối chiếu. */
-    private List<String> kiemTraCoBan(JsonNode doiTuong, JsonNode toKhai, String soCccd, Map<String, Object> danCu) {
+    private List<String> kiemTraCoBan(JsonNode doiTuong, JsonNode toKhai) {
+        String khoaCccd = doiTuong.path("idKey").asString();
         String khoaHoTen = "";
         for (JsonNode truong : doiTuong.path("fields")) {
             if (khoaHoTen.isEmpty() && "HO_TEN".equals(truong.path("column").asString(""))) {
                 khoaHoTen = truong.path("key").asString();
             }
         }
+        // Kê khai theo danh sách thì người đứng tên là người đại diện.
+        JsonNode danhSach = doiTuong.path("danhSach");
+        if (danhSach.isObject() && "THEO_DANH_SACH".equals(layGiaTri(toKhai, "truongHop"))) {
+            khoaCccd = danhSach.path("idKey").asString();
+            khoaHoTen = danhSach.path("hoTenKey").asString();
+        }
+        String soCccd = layGiaTri(toKhai, khoaCccd);
+        Map<String, Object> danCu = soCccd.isEmpty() ? null
+                : jdbc.queryForList(SQL_DAN_CU, Map.of("soCccd", soCccd)).stream().findFirst().orElse(null);
         return kiemTraThongTinCoBan.kiemTra(soCccd, layGiaTri(toKhai, khoaHoTen), null,
                 danCu == null ? null : (String) danCu.get("SO_CCCD"),
                 danCu == null ? null : (String) danCu.get("HO_TEN"), null, false).truongLech();

@@ -71,10 +71,23 @@ public class XuLyHoSoService {
         return traCuuHoSoService.layChiTiet(id);
     }
 
-    /** Không có dòng nào (sai trạng thái, hoặc thủ tục không có ánh xạ) thì bỏ qua; câu UPDATE phía sau báo lỗi trạng thái. */
+    /** Hồ sơ không ở IN_REVIEW thì bỏ qua, câu UPDATE phía sau báo lỗi trạng thái. */
     private void kiemTraTruocKhiPheDuyet(UUID id) {
         // Khóa dòng để trạng thái không đổi giữa lúc kiểm tra và câu UPDATE phía sau.
-        jdbc.query("SELECT 1 FROM HO_SO WHERE ID = :id FOR UPDATE", Map.of("id", id), rs -> { });
+        // Chỉ lọc theo ID: lọc thêm trạng thái thì không chờ khóa khi hồ sơ đang được tiếp nhận.
+        var hoSo = jdbc.queryForList("""
+                SELECT h.TRANG_THAI, jsonb_path_exists(t.ANH_XA_DIEN_SAN,
+                           '$.subjects[*] ? (@.self == true && @.source == "CONG_DAN")') AS CO_ANH_XA
+                  FROM HO_SO h
+                  JOIN THU_TUC t ON t.ID = h.ID_THU_TUC
+                 WHERE h.ID = :id
+                   FOR UPDATE OF h""", Map.of("id", id));
+        if (hoSo.isEmpty() || !"IN_REVIEW".equals(hoSo.get(0).get("TRANG_THAI"))) return;
+        // Thiếu ánh xạ thì không kiểm tra được người nộp, nên không cho duyệt.
+        if (!Boolean.TRUE.equals(hoSo.get(0).get("CO_ANH_XA"))) {
+            throw new IllegalStateException("approval.mapping.missing id=" + id);
+        }
+        // Kê khai theo danh sách thì người đứng tên là người đại diện (khóa "danhSach" trong ánh xạ).
         jdbc.query("""
                 SELECT k.CCCD_KHAI, h.DU_LIEU_TO_KHAI ->> k.KHOA_HO_TEN AS HO_TEN_KHAI,
                        r.SO_CCCD, r.HO_TEN
@@ -82,12 +95,14 @@ public class XuLyHoSoService {
                   JOIN THU_TUC t ON t.ID = h.ID_THU_TUC
                  CROSS JOIN LATERAL jsonb_path_query(t.ANH_XA_DIEN_SAN,
                        '$.subjects[*] ? (@.self == true && @.source == "CONG_DAN")') AS d (DOI_TUONG)
+                 CROSS JOIN LATERAL (SELECT CASE WHEN h.DU_LIEU_TO_KHAI ->> 'truongHop' = 'THEO_DANH_SACH'
+                       THEN d.DOI_TUONG -> 'danhSach' END AS KHOA) n
                  CROSS JOIN LATERAL (SELECT
-                       trim(h.DU_LIEU_TO_KHAI ->> (d.DOI_TUONG ->> 'idKey')) AS CCCD_KHAI,
-                       jsonb_path_query_first(d.DOI_TUONG, '$.fields[*] ? (@.column == "HO_TEN").key') #>> '{}' AS KHOA_HO_TEN) k
+                       trim(h.DU_LIEU_TO_KHAI ->> coalesce(n.KHOA ->> 'idKey', d.DOI_TUONG ->> 'idKey')) AS CCCD_KHAI,
+                       coalesce(n.KHOA ->> 'hoTenKey', jsonb_path_query_first(d.DOI_TUONG,
+                           '$.fields[*] ? (@.column == "HO_TEN").key') #>> '{}') AS KHOA_HO_TEN) k
                   LEFT JOIN CONG_DAN r ON r.SO_CCCD = k.CCCD_KHAI
-                 WHERE h.ID = :id AND h.TRANG_THAI = 'IN_REVIEW'
-                   AND NOT (coalesce(k.CCCD_KHAI, '') = '' AND coalesce(h.DU_LIEU_TO_KHAI ->> 'truongHop', '') = 'THEO_DANH_SACH')""", Map.of("id", id), rs -> {
+                 WHERE h.ID = :id""", Map.of("id", id), rs -> {
             var ketQua = kiemTraThongTinCoBan.kiemTra(rs.getString("cccd_khai"), rs.getString("ho_ten_khai"),
                     null, rs.getString("so_cccd"), rs.getString("ho_ten"), null, false);
             if (!ketQua.khop()) {

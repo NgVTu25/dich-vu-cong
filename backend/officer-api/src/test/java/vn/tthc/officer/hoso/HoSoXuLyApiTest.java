@@ -261,11 +261,43 @@ class HoSoXuLyApiTest {
 
     /** SĐT liên hệ người dân được sửa; kê khai theo danh sách không có phần người đề nghị. */
     @Test
-    void approve_allowsDifferentPhone_andListDeclarationWithoutApplicant() throws Exception {
+    void approve_allowsDifferentPhone() throws Exception {
         quyetDinh("canbo1", themHoSo("IN_REVIEW", "TAM_TRU", TO_KHAI_KHOP.replace("0912345601", "0999999999")), "APPROVE", null)
                 .andExpect(status().isOk());
-        quyetDinh("canbo1", themHoSo("IN_REVIEW", "TAM_TRU", "{\"truongHop\": \"THEO_DANH_SACH\"}"), "APPROVE", null)
-                .andExpect(status().isOk());
+    }
+
+    @Test
+    void approve_listDeclaration_checksRepresentative() throws Exception {
+        String khop = """
+                {"truongHop": "THEO_DANH_SACH", "soDdcnDaiDien": "001090000001", "hoTenDaiDien": "Nguyễn Văn An"}""";
+        quyetDinh("canbo1", themHoSo("IN_REVIEW", "TAM_TRU", khop), "APPROVE", null).andExpect(status().isOk());
+        for (String toKhai : new String[] {"{\"truongHop\": \"THEO_DANH_SACH\"}",
+                khop.replace("Nguyễn Văn An", "Người Khác"), khop.replace("001090000001", "999999999999")}) {
+            UUID id = themHoSo("IN_REVIEW", "TAM_TRU", toKhai);
+            quyetDinh("canbo1", id, "APPROVE", null).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("MSG-E021"));
+            kiemTraChuaXuLy(id);
+        }
+        // Khóa "danhSach" chỉ có ở tạm trú: thủ tục khác không bỏ qua được kiểm tra bằng truongHop.
+        UUID tamVang = themHoSo("IN_REVIEW", "TAM_VANG", "{\"truongHop\": \"THEO_DANH_SACH\"}");
+        quyetDinh("canbo1", tamVang, "APPROVE", null).andExpect(status().isBadRequest());
+        kiemTraChuaXuLy(tamVang);
+    }
+
+    @Test
+    void approve_withoutResidentMapping_isRefused() throws Exception {
+        String anhXa = jdbc.queryForObject(
+                "SELECT ANH_XA_DIEN_SAN::text FROM THU_TUC WHERE MA_THU_TUC = 'TAM_TRU'", String.class);
+        try {
+            for (String thayThe : new String[] {null, "{\"subjects\": []}"}) {
+                jdbc.update("UPDATE THU_TUC SET ANH_XA_DIEN_SAN = ?::jsonb WHERE MA_THU_TUC = 'TAM_TRU'", thayThe);
+                UUID id = themHoSo("IN_REVIEW");
+                quyetDinh("canbo1", id, "APPROVE", null).andExpect(status().isInternalServerError());
+                kiemTraChuaXuLy(id);
+            }
+        } finally {
+            jdbc.update("UPDATE THU_TUC SET ANH_XA_DIEN_SAN = ?::jsonb WHERE MA_THU_TUC = 'TAM_TRU'", anhXa);
+        }
     }
 
     /** Phê duyệt gửi đúng lúc cán bộ khác đang tiếp nhận thì vẫn phải kiểm tra thông tin cơ bản. */
