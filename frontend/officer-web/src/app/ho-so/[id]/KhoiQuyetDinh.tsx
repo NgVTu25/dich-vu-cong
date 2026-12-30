@@ -2,7 +2,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@/components/ui";
+import { Alert, Button } from "@/components/ui";
 import { msg } from "@/lib/messages";
 import type { QuyetDinh } from "@/lib/types";
 
@@ -14,11 +14,13 @@ const NHAN_BAT_BUOC: Partial<Record<QuyetDinh, string>> = {
 
 type Props = {
   dangGui: boolean;
+  /** Trường thông tin cơ bản lệch dữ liệu dân cư; có thì không cho phê duyệt (QA-50). */
+  truongLech: string[];
   /** Trả lỗi của ô ghi chú do API báo, nếu có. */
   onGui: (quyetDinh: QuyetDinh, ghiChu: string) => Promise<string | undefined>;
 };
 
-export function KhoiQuyetDinh({ dangGui, onGui }: Props) {
+export function KhoiQuyetDinh({ dangGui, truongLech, onGui }: Props) {
   const [ghiChu, setGhiChu] = useState("");
   const [loiGhiChu, setLoiGhiChu] = useState<string>();
 
@@ -35,6 +37,7 @@ export function KhoiQuyetDinh({ dangGui, onGui }: Props) {
   return (
     <section className="gov-sheet space-y-4 border-t-[3px] border-t-[#C9971A] p-5" data-testid="decision-form">
       <h2 className="text-base font-bold text-[#172030]">Quyết định xử lý hồ sơ</h2>
+      {truongLech.length > 0 && <Alert>{msg("MSG-E021", truongLech.join(", "))}</Alert>}
       <label className="block text-sm">
         <span className="mb-1 block font-semibold text-[#172030]">Ghi chú / lý do xử lý (bắt buộc khi yêu cầu bổ sung hoặc từ chối, tối đa 1000 ký tự)</span>
         <textarea
@@ -51,7 +54,7 @@ export function KhoiQuyetDinh({ dangGui, onGui }: Props) {
         {loiGhiChu && <span role="alert" className="mt-1 block text-xs font-medium text-[#B91C1C]" data-testid="note-error">{loiGhiChu}</span>}
       </label>
       <div className="flex flex-wrap gap-3">
-        <Button type="button" disabled={dangGui} onClick={() => khiBam("APPROVE")}>Phê duyệt</Button>
+        <Button type="button" disabled={dangGui || truongLech.length > 0} onClick={() => khiBam("APPROVE")}>Phê duyệt</Button>
         <button type="button" disabled={dangGui} onClick={() => khiBam("REQUEST_SUPPLEMENT")} className={`${nutPhu} border-[#9A3412] text-[#9A3412] hover:bg-[#FFF7ED]`}>
           Yêu cầu bổ sung
         </button>
