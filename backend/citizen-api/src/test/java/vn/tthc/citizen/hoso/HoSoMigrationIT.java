@@ -1,4 +1,4 @@
-/** Kiểm thử lược đồ hồ sơ và 4 biểu mẫu do migration V5, V6, V9, V19 tạo (TBL-002, TBL-008) trên PostgreSQL thật. */
+/** Kiểm thử lược đồ hồ sơ và 4 biểu mẫu do migration V5, V6, V9, V25 tạo (TBL-002, TBL-008) trên PostgreSQL thật. */
 package vn.tthc.citizen.hoso;
 
 import static org.assertj.core.api.Assertions.assertThat;

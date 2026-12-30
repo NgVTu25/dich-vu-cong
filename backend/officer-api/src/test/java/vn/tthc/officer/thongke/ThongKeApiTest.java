@@ -49,7 +49,7 @@ class ThongKeApiTest {
     void don() {
         hoSoDaThem.forEach(id -> jdbc.update("DELETE FROM HO_SO WHERE ID = ?", id));
         hoSoDaThem.clear();
-        jdbc.update("UPDATE THU_TUC SET DANG_AP_DUNG = TRUE WHERE MA_THU_TUC = 'THUONG_TRU'"); // V19 đã bật lại
+        jdbc.update("UPDATE THU_TUC SET DANG_AP_DUNG = TRUE WHERE MA_THU_TUC = 'THUONG_TRU'"); // V25 đã bật lại
     }
 
     private void themHoSo(String maThuTuc, String trangThai) {
