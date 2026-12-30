@@ -104,6 +104,8 @@ class HoSoApiTest {
 
     @BeforeEach
     void layToken() {
+        // Hạn mong đợi chỉ tính cuối tuần; ngày lễ nạp sẵn được thử riêng.
+        jdbc.update("DELETE FROM NGAY_NGHI_LE");
         jdbc.update("DELETE FROM HO_SO WHERE TRANG_THAI = 'DRAFT'"); // mỗi test tính trần số nháp từ đầu
         congDan1 = bearer("001090000001");
         congDan2 = bearer("001090000002");
