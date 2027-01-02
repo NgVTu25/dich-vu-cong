@@ -83,7 +83,9 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/${{ matrix.project }}/package-lock.json
       - run: npm ci
+      - run: npm run format:check
       - run: npm run lint
+      - run: npm run typecheck
       # Playwright tự build và chạy web; API được giả lập, trình duyệt là Chrome có sẵn trên máy chạy CI.
       - run: npm run test:e2e
         env:
