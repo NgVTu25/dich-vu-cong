@@ -27,7 +27,7 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(publicPaths).permitAll()
-                        .requestMatchers("/api/thu-tuc/**", "/api/thong-ke/**", "/api/nhat-ky/**").hasRole("ADMIN")
+                        .requestMatchers("/api/thu-tuc/**", "/api/thong-ke/**", "/api/nhat-ky/**", "/api/tai-khoan-can-bo/**").hasRole("ADMIN")
                         // ADMIN quản trị thủ tục, không mở hay xử lý dữ liệu của người dân.
                         .requestMatchers("/api/ho-so/**", "/api/tai-khoan-cong-dan/**").hasRole("OFFICER")
                         .anyRequest().hasAnyRole(allowedRoles))

@@ -89,8 +89,10 @@ public class XacThucService {
             ghiDangNhap(ThaoTac.LOGIN_BLOCKED, nguoiDung.getMaNguoiDung(), nguoiDung.getTrangThai().name());
             throw ApiException.khongCoQuyen("Tài khoản không hoạt động");
         }
-        return new PhienDangNhap(jwtService.phatHanh(nguoiDung), tokenLamMoiService.phatHanh(nguoiDung.getMaNguoiDung()),
-                ThongTinNguoiDung.tuNguoiDung(nguoiDung));
+        JwtService.IssuedToken tokenLamMoi = tokenLamMoiService
+                .phatHanh(nguoiDung.getMaNguoiDung(), nguoiDung.getMatKhauBam())
+                .orElseThrow(() -> ApiException.chuaXacThuc("Sai tên đăng nhập hoặc mật khẩu"));
+        return new PhienDangNhap(jwtService.phatHanh(nguoiDung), tokenLamMoi, ThongTinNguoiDung.tuNguoiDung(nguoiDung));
     }
 
     private void ghiDangNhap(ThaoTac thaoTac, UUID idTaiKhoan, String chiTiet) {

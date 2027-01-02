@@ -6,5 +6,6 @@ package vn.tthc.citizen.taikhoan;
 public enum TrangThaiNguoiDung {
     PENDING,
     ACTIVE,
-    REJECTED
+    REJECTED,
+    LOCKED
 }
