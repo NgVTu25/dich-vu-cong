@@ -65,19 +65,22 @@ jobs:
       - name: Tóm tắt coverage
         if: always()
         run: |
-          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          python3 - <<'PY'
           import os, xml.etree.ElementTree as ET
           path = "build/reports/jacoco/test/jacocoTestReport.xml"
-          print("### Coverage ${{ matrix.project }}")
+          summary = open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8")
+          print("### Coverage ${{ matrix.project }}", file=summary)
           if not os.path.exists(path):
-              print("Không có báo cáo (build lỗi trước khi test xong).")
+              print("Không có báo cáo (build lỗi trước khi test xong).", file=summary)
               raise SystemExit
-          print("| Chỉ số | Đã phủ | Tổng | Tỷ lệ |")
-          print("|---|---:|---:|---:|")
+          print("| Chỉ số | Đã phủ | Tổng | Tỷ lệ |", file=summary)
+          print("|---|---:|---:|---:|", file=summary)
           for c in ET.parse(path).getroot().findall("counter"):
               covered, missed = int(c.get("covered")), int(c.get("missed"))
               total = covered + missed
-              print(f"| {c.get('type')} | {covered} | {total} | {covered / total:.2%} |")
+              print(f"| {c.get('type')} | {covered} | {total} | {covered / total:.2%} |", file=summary)
+              if c.get("type") in ("LINE", "BRANCH"):
+                  print(f"::notice title=Coverage ${{ matrix.project }}::{c.get('type')} {covered}/{total} = {covered / total:.2%}")
           PY
       - uses: actions/upload-artifact@v7
         if: always()
