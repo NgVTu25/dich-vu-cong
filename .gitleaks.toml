@@ -1,0 +1,30 @@
+# Dùng bộ rule mặc định của Gitleaks. Mỗi allowlist khóa đồng thời theo file VÀ giá trị chính xác.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Khóa dev cố định cho bootRun và file .env mẫu"
+condition = "AND"
+paths = [
+  '''(^|/)backend/(citizen|officer)-api/build\.gradle\.kts$''',
+  '''(^|/)\.env\.example$''',
+]
+regexes = [
+  '''^dev-only-(citizen|officer)-secret-0123456789abcdef$''',
+  '''^dev-only-(citizen|officer)-internal-key-0123456789$''',
+]
+
+[[allowlists]]
+description = "Báo nhầm: thuộc tính key của form.io trong migration (không được sửa migration cũ)"
+condition = "AND"
+paths = [
+  '''(^|/)database/migrations/V6__bieu_mau_3_thu_tuc\.sql$''',
+  '''(^|/)database/migrations/V31__bieu_mau_4_thu_tuc\.sql$''',
+]
+regexes = ['''^colsNguoiKhai[12]$''']
+
+[[allowlists]]
+description = "Báo nhầm: tên đối tượng S3 giả trong test"
+condition = "AND"
+paths = ['''(^|/)backend/officer-api/src/test/java/vn/tthc/officer/tep/LuuTruS3ServiceIT\.java$''']
+regexes = ['''^applications/2026/off/to$''']
