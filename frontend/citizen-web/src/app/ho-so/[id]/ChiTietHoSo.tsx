@@ -95,7 +95,6 @@ export function ChiTietHoSo({ params }: { params: Promise<{ id: string }> }) {
 
           <section>
             <h2 className={tieuDe}>Thành phần hồ sơ</h2>
-            {/* shortcut: tệp có mã giấy tờ đã bị bỏ khỏi thủ tục sẽ không hiện, xử lý khi danh mục giấy tờ sửa được. */}
             <DanhSachGiayTo
               giayToYeuCau={hoSo.giayToYeuCau}
               tepDinhKem={hoSo.tepDinhKem}

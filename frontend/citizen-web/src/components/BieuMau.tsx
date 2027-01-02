@@ -5,6 +5,7 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
+import { Formio } from "@formio/js";
 import { Form } from "@formio/react";
 import "@formio/js/dist/formio.form.min.css";
 import "@/app/formio.css";
@@ -27,6 +28,9 @@ type Props = {
   onThayDoi?: () => void;
   chiDoc?: boolean;
 };
+
+// Form.io ghép địa chỉ bắt đầu bằng "/" (danh mục /tinh-thanh) vào https://api.form.io nếu không đặt lại.
+Formio.setBaseUrl(window.location.origin);
 
 const CHI_DOC = { readOnly: true };
 const DAU_BAT_BUOC = /\s*:?\s*(?:\(\*\)|\*)\s*$/;

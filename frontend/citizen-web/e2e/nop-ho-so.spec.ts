@@ -25,10 +25,10 @@ const oHoTen = (page: Page) => page.locator('input[name="data[hoTen]"]');
 const nut = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
 /** Ghi lại các lời gọi làm thay đổi dữ liệu, theo dạng "POST /api/ho-so {body}". */
-async function moTrang(page: Page, { nhap = null as object | null, nop = (r: Route) => r.fulfill({ json: {} }) } = {}) {
+async function moTrang(page: Page, { nhap = null as object | null, nop = (r: Route) => r.fulfill({ json: {} }), bieuMau = THU_TUC.bieuMau as object } = {}) {
   const daGoi: string[] = [];
   await page.route("**/api/xac-thuc/toi", (r) => r.fulfill({ json: USER }));
-  await page.route("**/api/thu-tuc/TAM_TRU", (r) => r.fulfill({ json: THU_TUC }));
+  await page.route("**/api/thu-tuc/TAM_TRU", (r) => r.fulfill({ json: { ...THU_TUC, bieuMau } }));
   await page.route(/\/api\/ho-so/, (r) => {
     const req = r.request();
     const { pathname, searchParams } = new URL(req.url());
@@ -312,4 +312,38 @@ test("Máy chủ từ chối tờ khai thì kể tên từng ô sai", async ({ p
   await oHoTen(page).fill("An");
   await nut(page, "Nộp hồ sơ").click();
   await expect(page.getByTestId("form-error")).toHaveText(`${loi.message} ${loi.fields["duLieuToKhai.tamVangDenNgay"]}`);
+});
+
+test("Tệp của giấy tờ đã bỏ khỏi danh mục vẫn xem và xóa được, không cho tải thêm", async ({ page }) => {
+  const tep = { id: "t9", maGiayTo: "CHO_O_SO_HUU", tenTep: "so-do.pdf", loaiTep: "application/pdf", dungLuong: 2048, ngayTai: "" };
+  const daGoi = await moTrang(page, { nhap: hoSo({ tepDinhKem: [tep] }) });
+  const dong = page.getByTestId("doc-row-CHO_O_SO_HUU");
+  await expect(dong).toContainText("không còn trong danh mục");
+  await expect(dong.getByRole("button", { name: "so-do.pdf", exact: true })).toBeVisible();
+  await expect(page.getByTestId("file-input-CHO_O_SO_HUU")).toHaveCount(0);
+  await expect(page.getByTestId("file-input-CT01")).toHaveCount(1);
+  await dong.getByRole("button", { name: "Xóa so-do.pdf" }).click();
+  await expect(dong).toHaveCount(0);
+  expect(daGoi.some((goi) => goi.startsWith("DELETE /api/ho-so/h1/tep/t9"))).toBe(true);
+});
+
+test("Ô Tỉnh, Xã của biểu mẫu lấy danh mục qua /tinh-thanh của trang, lỗi thì vẫn mở được tờ khai", async ({ page }) => {
+  const oChon = (key: string, url: string, them: object = {}) => ({
+    type: "select", key, label: key, input: true, widget: "html5", dataSrc: "url", data: { url, headers: [] }, valueProperty: "code",
+    template: "<span>{{ item.name }}</span>", disableLimit: true, authenticate: false, ...them,
+  });
+  const components = [
+    oChon("tinh", "/tinh-thanh"),
+    oChon("xa", "/tinh-thanh/{{ data.tinh }}", { selectValues: "wards", refreshOn: "tinh", clearOnRefresh: true }),
+  ];
+  const noiKhac: string[] = [];
+  page.on("request", (r) => { if (r.url().includes("form.io")) noiKhac.push(r.url()); });
+  await page.route(/\/tinh-thanh(\/\d*)?$/, (r) =>
+    r.request().url().endsWith("/1") ? r.fulfill({ json: { wards: [{ code: 4, name: "Phường Ba Đình" }] } })
+      : r.request().url().endsWith("/tinh-thanh") ? r.fulfill({ json: [{ code: 1, name: "Thành phố Hà Nội" }] })
+        : r.fulfill({ status: 502, json: {} }));
+  await moTrang(page, { bieuMau: { display: "form", components } });
+  await page.locator('select[name="data[tinh]"]').selectOption({ label: "Thành phố Hà Nội" });
+  await page.locator('select[name="data[xa]"]').selectOption({ label: "Phường Ba Đình" });
+  expect(noiKhac).toEqual([]);
 });

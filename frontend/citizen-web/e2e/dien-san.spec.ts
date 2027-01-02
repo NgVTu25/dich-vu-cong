@@ -14,6 +14,8 @@ const thuTuc = {
       radio("doiTuongKhai", [["CHINH_CHU", "Chính chủ"], ["KHAI_HO", "Khai hộ"]]),
       radio("loaiNoiCuTru", [["THUONG_TRU", "Thường trú"], ["TAM_TRU", "Tạm trú"], ["KHAC", "Khác"]]),
       oChu("hoTen"), oChu("sdtLienHe"), oChu("diaChiCuTru"),
+      { type: "checkbox", key: "nguoiNuocNgoai", label: "Người nước ngoài", input: true },
+      { ...oChu("soCccd"), conditional: { show: false, when: "nguoiNuocNgoai", eq: true } },
     ],
   },
 };
@@ -23,6 +25,7 @@ const DIEN_SAN = {
   truong: [
     truong("hoTen", "Nguyễn Văn An", true),
     truong("sdtLienHe", "0912345678", false),
+    { ...truong("soCccd", "001090000001", true), dienKhi: null },
     truong("diaChiCuTru", "Số 12 Đội Cấn", true, { khoa: "loaiNoiCuTru", bang: "THUONG_TRU" }),
     truong("diaChiCuTru", "Số 7 Ngọc Hà", true, { khoa: "loaiNoiCuTru", bang: "TAM_TRU" }),
   ],
@@ -75,4 +78,27 @@ test("UT-S20 mở lại nháp rồi khai hộ thì không còn liên hệ của 
   await expect(o(page, "hoTen")).toBeDisabled();
   await chon(page, "Khai hộ");
   await expect(o(page, "sdtLienHe")).toHaveValue("");
+});
+
+test("Ô khóa bị ẩn theo điều kiện thì không điền lại liên tục; hiện lại thì có giá trị", async ({ page }) => {
+  await page.addInitScript(() => {
+    const goc = window.setTimeout.bind(window);
+    Object.assign(window, { soLanHen: 0 });
+    window.setTimeout = ((...thamSo: Parameters<typeof setTimeout>) => {
+      (window as unknown as { soLanHen: number }).soLanHen++;
+      return goc(...thamSo);
+    }) as typeof window.setTimeout;
+  });
+  const demLanHen = () => page.evaluate(() => (window as unknown as { soLanHen: number }).soLanHen);
+  await moTrang(page);
+  await expect(o(page, "soCccd")).toHaveValue("001090000001");
+  await page.getByLabel("Người nước ngoài").check();
+  await expect(o(page, "soCccd")).toHaveCount(0);
+  await page.waitForTimeout(1000);
+  const truoc = await demLanHen();
+  await page.waitForTimeout(2000);
+  expect((await demLanHen()) - truoc).toBeLessThan(10);
+  await page.getByLabel("Người nước ngoài").uncheck();
+  await expect(o(page, "soCccd")).toHaveValue("001090000001");
+  await expect(o(page, "soCccd")).toBeDisabled();
 });
