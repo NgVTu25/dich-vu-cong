@@ -1,4 +1,4 @@
-/** Mọi request phải có khóa nội bộ của máy chủ web, kể cả khi có access token, nên bên khác không gọi thẳng được. */
+/** Request không có access token hợp lệ phải có khóa nội bộ của máy chủ web, nên bên khác không gọi thẳng được. */
 package vn.tthc.citizen.xacthuc;
 
 import jakarta.servlet.FilterChain;
@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 import vn.tthc.citizen.config.TthcProperties;
 
@@ -33,8 +34,9 @@ public class KhoaNoiBoFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
             throws ServletException, IOException {
+        boolean daDangNhap = SecurityContextHolder.getContext().getAuthentication() != null;
         String khoaNhan = req.getHeader(HEADER);
-        if (khoaNhan != null && MessageDigest.isEqual(khoaNoiBo, khoaNhan.getBytes(StandardCharsets.UTF_8))) {
+        if (daDangNhap || khoaNhan != null && MessageDigest.isEqual(khoaNoiBo, khoaNhan.getBytes(StandardCharsets.UTF_8))) {
             chain.doFilter(req, res);
             return;
         }
@@ -42,6 +44,6 @@ public class KhoaNoiBoFilter extends OncePerRequestFilter {
         res.setStatus(HttpServletResponse.SC_FORBIDDEN);
         res.setContentType(MediaType.APPLICATION_JSON_VALUE);
         res.setCharacterEncoding(StandardCharsets.UTF_8.name());
-        res.getWriter().write("{\"message\":\"Cần gọi qua máy chủ web.\"}");
+        res.getWriter().write("{\"message\":\"Cần đăng nhập hoặc gọi qua máy chủ web.\"}");
     }
 }
