@@ -52,6 +52,18 @@ export function nopHoSo(id: string) {
   return api<HoSoChiTiet>(`${duongDan(id)}/nop`, { method: "POST" });
 }
 
+/** Tờ khai và tệp trong một request; gửi lại cùng id không tạo hồ sơ thứ hai. */
+export function nopHoSoMotLan(
+  id: string,
+  toKhai: { maThuTuc: string; duLieuToKhai: DuLieuToKhai; phienBanBieuMau: number },
+  cacTep: ThongTinTep[],
+) {
+  const body = new FormData();
+  body.append("hoSo", new Blob([JSON.stringify(toKhai)], { type: "application/json" }));
+  cacTep.forEach((t) => body.append(t.maGiayTo, t.tep!));
+  return api<HoSoChiTiet>(`${duongDan(id)}/nop`, { method: "POST", body });
+}
+
 export function nopBoSungHoSo(id: string, ghiChu: string) {
   return api<HoSoChiTiet>(`${duongDan(id)}/nop-bo-sung`, { method: "POST", body: JSON.stringify({ ghiChu }) });
 }
@@ -77,7 +89,7 @@ export function layNoiDungTep(id: string, idTep: string) {
 
 /** Tải qua Blob vì thẻ <a> thường không gửi được Bearer token. */
 export async function taiTepVe(id: string, tep: ThongTinTep) {
-  const url = URL.createObjectURL(await layNoiDungTep(id, tep.id));
+  const url = URL.createObjectURL(tep.tep ?? (await layNoiDungTep(id, tep.id)));
   const a = document.createElement("a");
   a.href = url;
   a.download = tep.tenTep;

@@ -12,6 +12,7 @@ const radio = (key: string, values: [string, string][]) => ({
 const oChu = (key: string) => ({ type: "textfield", key, label: key, input: true });
 const thuTuc = {
   maThuTuc: "TAM_TRU",
+  choLuuNhap: true, // UT-S20 mở lại nháp
   maQuocGia: "1.004194",
   tenThuTuc: "Đăng ký tạm trú",
   linhVuc: "Cư trú",

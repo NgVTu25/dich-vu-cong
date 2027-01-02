@@ -154,7 +154,7 @@ function DanhSachHoSo() {
                     <Link href={`/ho-so/${h.id}`} aria-label={`Xem ${h.maHoSo ?? `nháp ${h.tenThuTuc}`}`}>
                       Xem
                     </Link>
-                    {h.trangThai === "DRAFT" && (
+                    {h.trangThai === "DRAFT" && h.choLuuNhap && (
                       <Link href={`/thu-tuc/${encodeURIComponent(h.maThuTuc)}/nop-ho-so`}>Tiếp tục kê khai</Link>
                     )}
                     {h.trangThai === "DRAFT" && (

@@ -5,7 +5,7 @@ import { msg } from "./messages";
 
 export function useCanhBaoRoiTrang(
   bat: boolean,
-  ghiChu: string,
+  coThayDoiKhac: boolean, // ghi chú bổ sung, hoặc tệp đã chọn mà chưa gửi
   formio: RefObject<BieuMauFormio | null>,
   banDaLuu: RefObject<string | undefined>,
 ) {
@@ -14,12 +14,12 @@ export function useCanhBaoRoiTrang(
   useEffect(() => {
     if (!bat) return;
     const hoiLai = (e: Event) => {
-      if (!ghiChu && JSON.stringify(formio.current?.submission.data) === banDaLuu.current) return;
+      if (!coThayDoiKhac && JSON.stringify(formio.current?.submission.data) === banDaLuu.current) return;
       const laLienKet = e.type === "click" && (e.target as Element).closest('a[href^="/"]:not([target])');
       if (e.type === "beforeunload" || (laLienKet && !window.confirm(msg("MSG-W001")))) e.preventDefault();
     };
     const suKien = ["click", "beforeunload"];
     suKien.forEach((ten) => window.addEventListener(ten, hoiLai, true));
     return () => suKien.forEach((ten) => window.removeEventListener(ten, hoiLai, true));
-  }, [bat, ghiChu, formio, banDaLuu]);
+  }, [bat, coThayDoiKhac, formio, banDaLuu]);
 }

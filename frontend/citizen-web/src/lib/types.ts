@@ -41,6 +41,7 @@ export type ThuTucChiTiet = ThuTucTomTat & {
   moTa: string | null;
   bieuMau: Record<string, unknown>;
   phienBanBieuMau: number;
+  choLuuNhap: boolean;
 };
 
 export type TrangThaiHoSo = "DRAFT" | "SUBMITTED" | "IN_REVIEW" | "NEED_SUPPLEMENT" | "APPROVED" | "REJECTED";
@@ -54,6 +55,8 @@ export type ThongTinTep = {
   loaiTep: string;
   dungLuong: number;
   ngayTai: string;
+  /** Chỉ có ở tệp còn nằm trong trình duyệt, chưa gửi lên máy chủ. */
+  tep?: File;
 };
 
 export type HoSoTomTat = {
@@ -65,6 +68,7 @@ export type HoSoTomTat = {
   trangThai: TrangThaiHoSo;
   ngayNop: string | null;
   hanGiaiQuyet: string | null;
+  choLuuNhap: boolean;
 };
 
 export type SuKienHoSo = {

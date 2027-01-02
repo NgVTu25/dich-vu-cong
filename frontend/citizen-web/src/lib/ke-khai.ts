@@ -5,7 +5,7 @@ import { layHoSo, timHoSoNhap } from "./ho-so";
 import type { HoSoChiTiet, ThuTucChiTiet } from "./types";
 
 export type BanDau = {
-  thuTuc: Pick<ThuTucChiTiet, "tenThuTuc" | "giayToYeuCau" | "bieuMau" | "phienBanBieuMau">;
+  thuTuc: Pick<ThuTucChiTiet, "tenThuTuc" | "giayToYeuCau" | "bieuMau" | "phienBanBieuMau" | "choLuuNhap">;
   nhap: HoSoChiTiet | null;
   truongDienSan: TruongDienSan[];
 };
@@ -22,9 +22,11 @@ export async function taiBanDau(maThuTuc: string | undefined, idBoSung: string |
     const hoSo = await layHoSo(idBoSung);
     return { thuTuc: hoSo, nhap: hoSo, truongDienSan: await taiDienSan(hoSo.maThuTuc) };
   }
+  const taiThuTuc = api<ThuTucChiTiet>(`/api/thu-tuc/${encodeURIComponent(maThuTuc!)}`);
   const [thuTuc, nhap, truongDienSan] = await Promise.all([
-    api<ThuTucChiTiet>(`/api/thu-tuc/${encodeURIComponent(maThuTuc!)}`),
-    timHoSoNhap(maThuTuc!),
+    taiThuTuc,
+    // Thủ tục không cho lưu nháp thì không tìm nháp, kể cả khi còn nháp cũ.
+    taiThuTuc.then((t) => (t.choLuuNhap ? timHoSoNhap(maThuTuc!) : null)),
     taiDienSan(maThuTuc!),
   ]);
   return { thuTuc, nhap, truongDienSan };
