@@ -28,6 +28,7 @@ test("UT-S105 bảng hiện đúng nhãn, giờ Việt Nam và khoảng ngày m�
     PASSWORD_CHANGE: "Đổi mật khẩu", PROFILE_UPDATE: "Sửa thông tin cá nhân", ACCOUNT_APPROVE: "Duyệt tài khoản",
     ACCOUNT_REJECT: "Từ chối tài khoản", ACCOUNT_AUTO_REJECT: "Tự động từ chối tài khoản",
     APPLICATION_VIEW: "Xem hồ sơ", ACCOUNT_VIEW: "Xem tài khoản", DOCUMENT_DOWNLOAD: "Tải tệp",
+    ACCOUNT_CREATE: "Tạo tài khoản cán bộ", ACCOUNT_LOCK: "Khóa tài khoản", ACCOUNT_UNLOCK: "Mở khóa tài khoản", PASSWORD_RESET: "Đặt lại mật khẩu",
   };
   const chiTiet: Record<string, string> = { LOGIN_BLOCKED: "WRONG_ROLE", PROFILE_UPDATE: "email,soDienThoai", DOCUMENT_DOWNLOAD: "t-1" };
   const dong = Object.keys(nhan).map((thaoTac, i) => ({ ...DONG, id: `d${i}`, thaoTac, chiTiet: chiTiet[thaoTac] ?? null }));
@@ -35,7 +36,7 @@ test("UT-S105 bảng hiện đúng nhãn, giờ Việt Nam và khoảng ngày m�
   const daGoi = await moTrang(page, ADMIN, () => ({ json: trangKetQua(dong) }));
 
   const hang = page.getByTestId("audit-row");
-  await expect(hang).toHaveCount(11);
+  await expect(hang).toHaveCount(15);
   for (const [i, ten] of Object.values(nhan).entries()) await expect(hang.nth(i).locator("td").nth(2)).toHaveText(ten);
   await expect(hang.nth(0).locator("td").first()).toHaveText("16/12/2026 08:02:03");
   await expect(hang.nth(1).locator("td")).toContainText(["08:02:03", "—", "Đăng nhập sai", "—", "—"]);
