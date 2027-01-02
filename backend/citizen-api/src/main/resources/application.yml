@@ -21,7 +21,7 @@ spring:
   servlet:
     multipart:
       max-file-size: 11MB
-      max-request-size: 12MB
+      max-request-size: 26MB # nộp một lần: tổng tệp 25 MB cộng tờ khai
   jpa:
     open-in-view: false
     hibernate:

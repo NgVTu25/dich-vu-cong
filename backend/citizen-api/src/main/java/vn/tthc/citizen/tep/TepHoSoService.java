@@ -34,7 +34,7 @@ import vn.tthc.citizen.tep.KiemTraTep.TepDaKiemTra;
 @Service
 public class TepHoSoService {
 
-    private static final int SO_TEP_TOI_DA = 5; // cho mỗi loại giấy tờ trong một lượt nộp (QA-27)
+    public static final int SO_TEP_TOI_DA = 5; // cho mỗi loại giấy tờ trong một lượt nộp (QA-27)
     private static final Logger log = LoggerFactory.getLogger(TepHoSoService.class);
 
     private final HoSoService hoSoService;
@@ -150,7 +150,7 @@ public class TepHoSoService {
     }
 
     /** Kho lỗi thì chỉ còn tệp mồ côi, không làm hỏng thao tác của người dân. */
-    private void xoaTrenKho(TepHoSo tep) {
+    public void xoaTrenKho(TepHoSo tep) {
         try {
             luuTruS3Service.xoa(tep.getKhoaLuuTru());
         } catch (LuuTruS3Exception e) {

@@ -125,7 +125,7 @@ public class HoSoService {
         HoSo hoSo = khoaHoSo(id);
         kiemTraTrangThai(hoSo.getTrangThai() == TrangThaiHoSo.DRAFT);
         if (!hoSo.getThuTuc().isDangApDung()) throw khongThayThuTuc();
-        kiemTraDuGiayTo(hoSo);
+        kiemTraDuGiayTo(hoSo, tepHoSoRepository.layMaGiayToDaDinhKem(id));
 
         UUID idNguoiDung = CurrentUser.layMaNguoiDung();
         Instant thoiDiem = clock.instant();
@@ -150,7 +150,7 @@ public class HoSoService {
         }
         HoSo hoSo = khoaHoSo(id);
         kiemTraTrangThai(hoSo.getTrangThai() == TrangThaiHoSo.NEED_SUPPLEMENT);
-        kiemTraDuGiayTo(hoSo);
+        kiemTraDuGiayTo(hoSo, tepHoSoRepository.layMaGiayToDaDinhKem(id));
 
         UUID idNguoiDung = CurrentUser.layMaNguoiDung();
         Instant thoiDiem = clock.instant();
@@ -203,13 +203,13 @@ public class HoSoService {
     }
 
     /** Ghi mặc định vào ô khóa trước, để dữ liệu dân cư điền sẵn vẫn thắng nếu cùng ô. */
-    private String khoaToKhai(ThuTuc thuTuc, int phienBan, String duLieuToKhai, UUID idNguoiDung, boolean taoMoi) {
+    String khoaToKhai(ThuTuc thuTuc, int phienBan, String duLieuToKhai, UUID idNguoiDung, boolean taoMoi) {
         String bieuMau = thuTucRepository.layBieuMau(thuTuc.getId(), phienBan);
         return dienSanService.khoaTruong(thuTuc, kiemTraToKhai.ghiMacDinhOKhoa(bieuMau, duLieuToKhai), idNguoiDung, taoMoi);
     }
 
     /** Nháp không kiểm tra từng ô, nên phải chặn kích thước ngay khi lưu. */
-    private void chanToKhaiQuaLon(JsonNode duLieuToKhai) {
+    void chanToKhaiQuaLon(JsonNode duLieuToKhai) {
         if (duLieuToKhai.toString().length() > SO_KY_TU_TO_KHAI_TOI_DA) {
             throw ApiException.duLieuKhongHopLe(Map.of("duLieuToKhai",
                     layThongBao("MSG-E007", "Dữ liệu tờ khai", String.valueOf(SO_KY_TU_TO_KHAI_TOI_DA))));
@@ -217,7 +217,7 @@ public class HoSoService {
     }
 
     /** Kiểm tra sau khi ghi đè ô khóa, theo đúng phiên bản biểu mẫu của hồ sơ; có lỗi thì giao dịch hoàn tác. */
-    private void kiemTraToKhai(HoSo hoSo) {
+    void kiemTraToKhai(HoSo hoSo) {
         Map<String, String> loi = kiemTraToKhai.kiemTra(
                 thuTucRepository.layBieuMau(hoSo.getThuTuc().getId(), hoSo.getPhienBanBieuMau()), hoSo.getDuLieuToKhai());
         if (!loi.isEmpty()) {
@@ -226,8 +226,7 @@ public class HoSoService {
         }
     }
 
-    private void kiemTraDuGiayTo(HoSo hoSo) {
-        Set<String> daDinhKem = tepHoSoRepository.layMaGiayToDaDinhKem(hoSo.getId());
+    void kiemTraDuGiayTo(HoSo hoSo, Set<String> daDinhKem) {
         Map<String, String> giayToThieu = new LinkedHashMap<>();
         for (GiayToYeuCau giayTo : docGiayToYeuCau(hoSo.getThuTuc())) {
             if (giayTo.batBuoc() && !daDinhKem.contains(giayTo.maGiayTo())) {
@@ -244,9 +243,9 @@ public class HoSoService {
         return List.of(mapper.readValue(thuTuc.getGiayToYeuCau(), GiayToYeuCau[].class));
     }
 
-    private ApiException khongThayThuTuc() { return ApiException.tao(HttpStatus.NOT_FOUND, "MSG-E010", "thủ tục"); }
+    ApiException khongThayThuTuc() { return ApiException.tao(HttpStatus.NOT_FOUND, "MSG-E010", "thủ tục"); }
 
-    private ApiException khongThayHoSo() { return ApiException.tao(HttpStatus.NOT_FOUND, "MSG-E010", "hồ sơ"); }
+    ApiException khongThayHoSo() { return ApiException.tao(HttpStatus.NOT_FOUND, "MSG-E010", "hồ sơ"); }
 
     private HoSoChiTiet taoChiTiet(HoSo hoSo) {
         var tepDinhKem = tepHoSoRepository.findByIdHoSoOrderByNgayTaiAscIdAsc(hoSo.getId()).stream()

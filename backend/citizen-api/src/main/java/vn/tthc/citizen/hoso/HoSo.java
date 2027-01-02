@@ -83,6 +83,14 @@ public class HoSo {
         return hoSo;
     }
 
+    /** ID do người gọi chọn, để gửi lại cùng request không tạo hồ sơ thứ hai. */
+    public static HoSo taoNhap(UUID id, ThuTuc thuTuc, int phienBanBieuMau, UUID idNguoiNop, String duLieuToKhai,
+                               Instant thoiDiem) {
+        HoSo hoSo = taoNhap(thuTuc, phienBanBieuMau, idNguoiNop, duLieuToKhai, thoiDiem);
+        hoSo.id = id;
+        return hoSo;
+    }
+
     public void capNhatToKhai(String duLieuToKhai, UUID nguoiSua, Instant thoiDiem) {
         this.duLieuToKhai = duLieuToKhai;
         capNhatNgaySua(nguoiSua, thoiDiem);

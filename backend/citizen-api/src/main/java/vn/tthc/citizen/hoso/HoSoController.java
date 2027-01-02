@@ -23,9 +23,12 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.multipart.MultipartHttpServletRequest;
 import vn.tthc.citizen.tep.TepHoSoService;
 import vn.tthc.citizen.hoso.HoSoDtos.HoSoChiTiet;
 import vn.tthc.citizen.hoso.HoSoDtos.HoSoTomTat;
@@ -42,10 +45,12 @@ public class HoSoController {
 
     private final HoSoService hoSoService;
     private final TepHoSoService tepHoSoService;
+    private final NopHoSoService nopHoSoService;
 
-    public HoSoController(HoSoService hoSoService, TepHoSoService tepHoSoService) {
+    public HoSoController(HoSoService hoSoService, TepHoSoService tepHoSoService, NopHoSoService nopHoSoService) {
         this.hoSoService = hoSoService;
         this.tepHoSoService = tepHoSoService;
+        this.nopHoSoService = nopHoSoService;
     }
 
     @GetMapping
@@ -71,6 +76,14 @@ public class HoSoController {
     @PostMapping("/{id}/nop-bo-sung")
     public HoSoChiTiet nopBoSung(@PathVariable String id, @RequestBody(required = false) YeuCauNopBoSung yeuCau) {
         return hoSoService.nopBoSung(docId(id, "hồ sơ"), yeuCau == null ? null : yeuCau.ghiChu());
+    }
+
+    @PostMapping(path = "/{id}/nop", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public HoSoChiTiet nopMotLan(@PathVariable String id, @RequestPart(name = "hoSo", required = false) YeuCauTaoHoSo hoSo,
+                                 MultipartHttpServletRequest yeuCau) throws IOException {
+        var cacTep = new LinkedMultiValueMap<>(yeuCau.getMultiFileMap());
+        cacTep.remove("hoSo");
+        return nopHoSoService.nop(docId(id, "hồ sơ"), hoSo, cacTep);
     }
 
     @PostMapping(path = "/{id}/tep", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
