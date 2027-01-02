@@ -73,17 +73,53 @@ export function SuaTaiKhoan({ user }: { user: ThongTinNguoiDung }) {
         <h2 className="font-official text-lg font-bold">Thông tin liên hệ</h2>
         {daLuu && <Notice>{msg("MSG-I014")}</Notice>}
         {loiLienHe.chung && <Alert>{loiLienHe.chung}</Alert>}
-        <Field label="Email" name="email" type="email" autoComplete="email" defaultValue={user.email ?? ""} error={loiLienHe.truong?.email} />
-        <Field label="Số điện thoại" name="soDienThoai" inputMode="numeric" autoComplete="tel" defaultValue={user.soDienThoai ?? ""} error={loiLienHe.truong?.soDienThoai} />
-        <Button type="submit" disabled={dangGui !== null}>Lưu thay đổi</Button>
+        <Field
+          label="Email"
+          name="email"
+          type="email"
+          autoComplete="email"
+          defaultValue={user.email ?? ""}
+          error={loiLienHe.truong?.email}
+        />
+        <Field
+          label="Số điện thoại"
+          name="soDienThoai"
+          inputMode="numeric"
+          autoComplete="tel"
+          defaultValue={user.soDienThoai ?? ""}
+          error={loiLienHe.truong?.soDienThoai}
+        />
+        <Button type="submit" disabled={dangGui !== null}>
+          Lưu thay đổi
+        </Button>
       </form>
       <form onSubmit={doiMatKhau} noValidate className="space-y-3">
         <h2 className="font-official text-lg font-bold">Đổi mật khẩu</h2>
         {loiMatKhau.chung && <Alert>{loiMatKhau.chung}</Alert>}
-        <Field label="Mật khẩu hiện tại" name="matKhauHienTai" type="password" autoComplete="current-password" error={loiMatKhau.truong?.matKhauHienTai} />
-        <Field label="Mật khẩu mới" name="matKhauMoi" type="password" autoComplete="new-password" error={loiMatKhau.truong?.matKhauMoi} />
-        <Field label="Xác nhận mật khẩu mới" name="xacNhanMatKhau" type="password" autoComplete="new-password" error={loiMatKhau.truong?.xacNhanMatKhau} />
-        <Button type="submit" disabled={dangGui !== null}>Đổi mật khẩu</Button>
+        <Field
+          label="Mật khẩu hiện tại"
+          name="matKhauHienTai"
+          type="password"
+          autoComplete="current-password"
+          error={loiMatKhau.truong?.matKhauHienTai}
+        />
+        <Field
+          label="Mật khẩu mới"
+          name="matKhauMoi"
+          type="password"
+          autoComplete="new-password"
+          error={loiMatKhau.truong?.matKhauMoi}
+        />
+        <Field
+          label="Xác nhận mật khẩu mới"
+          name="xacNhanMatKhau"
+          type="password"
+          autoComplete="new-password"
+          error={loiMatKhau.truong?.xacNhanMatKhau}
+        />
+        <Button type="submit" disabled={dangGui !== null}>
+          Đổi mật khẩu
+        </Button>
       </form>
     </div>
   );

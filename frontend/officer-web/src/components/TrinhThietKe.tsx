@@ -16,13 +16,30 @@ import type { BieuMauJson } from "@/lib/types";
 Formio.setBaseUrl(window.location.origin);
 
 // Đúng 13 loại mà API-OFF-018 cho phép (BM-03).
-const TRUONG_NHAP = ["textfield", "textarea", "number", "datetime", "select", "selectboxes", "radio", "checkbox", "email"];
+const TRUONG_NHAP = [
+  "textfield",
+  "textarea",
+  "number",
+  "datetime",
+  "select",
+  "selectboxes",
+  "radio",
+  "checkbox",
+  "email",
+];
 const BO_CUC = ["panel", "columns", "datagrid", "htmlelement"];
 
 const an = (...khoa: string[]) => khoa.map((key) => ({ key, ignore: true }));
 // Ẩn mọi ô nhập mã lệnh: API từ chối biểu mẫu có mã lệnh (BM-06).
-const AN_CHUNG = an("logic", "customConditional-js", "customDefaultValue-js", "calculateValue-js",
-  "custom-validation-js", "json-validation-json", "customOptions");
+const AN_CHUNG = an(
+  "logic",
+  "customConditional-js",
+  "customDefaultValue-js",
+  "calculateValue-js",
+  "custom-validation-js",
+  "json-validation-json",
+  "customOptions",
+);
 const AN_RIENG: Record<string, ReturnType<typeof an>> = {
   datetime: an("panel-disable-function"),
   select: an("data.custom", "data.resource", "data.json"),
@@ -39,18 +56,24 @@ const nhom = (title: string, loai: string[], weight: number) => ({
 const CAU_HINH = {
   noDefaultSubmitButton: true,
   builder: {
-    basic: false, advanced: false, data: false, layout: false, premium: false, resource: false,
+    basic: false,
+    advanced: false,
+    data: false,
+    layout: false,
+    premium: false,
+    resource: false,
     truongNhap: nhom("Trường nhập", TRUONG_NHAP, 0),
     boCuc: nhom("Bố cục", BO_CUC, 10),
   },
-  editForm: Object.fromEntries(
-    [...TRUONG_NHAP, ...BO_CUC].map((l) => [l, [...AN_CHUNG, ...(AN_RIENG[l] ?? [])]]),
-  ),
+  editForm: Object.fromEntries([...TRUONG_NHAP, ...BO_CUC].map((l) => [l, [...AN_CHUNG, ...(AN_RIENG[l] ?? [])]])),
 };
 
 type Builder = { instance: { form: BieuMauJson } };
 
-export default function TrinhThietKe({ bieuMauBanDau, onDoi }: {
+export default function TrinhThietKe({
+  bieuMauBanDau,
+  onDoi,
+}: {
   bieuMauBanDau: BieuMauJson;
   onDoi: (bieuMau: BieuMauJson, daDoi: boolean) => void;
 }) {

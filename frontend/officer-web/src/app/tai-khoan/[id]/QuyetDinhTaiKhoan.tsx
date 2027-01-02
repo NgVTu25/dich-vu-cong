@@ -18,8 +18,8 @@ export function QuyetDinhTaiKhoan({ chiTiet, ghiChu, loiGhiChu, busy, onDoiGhiCh
       {!chiTiet.khopThongTinCoBan && (
         <Alert>
           <span data-testid="basic-info-mismatch-warning">
-            Không thể phê duyệt do thông tin cơ bản không khớp dữ liệu dân cư: {chiTiet.truongLech.join(", ")}.
-            Vui lòng kiểm tra hoặc từ chối tài khoản.
+            Không thể phê duyệt do thông tin cơ bản không khớp dữ liệu dân cư: {chiTiet.truongLech.join(", ")}. Vui lòng
+            kiểm tra hoặc từ chối tài khoản.
           </span>
         </Alert>
       )}

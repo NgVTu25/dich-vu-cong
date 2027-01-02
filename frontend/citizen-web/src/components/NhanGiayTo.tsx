@@ -14,7 +14,9 @@ export function NhanGiayTo({ giayTo }: { giayTo: GiayToYeuCau }) {
         <i className="text-[#57534E]">({giayTo.ghiChu || "nếu có"})</i>
       )}
       {mau && (
-        <a href={mau} download className="ml-2 font-semibold text-[#8B1515] underline">Tải mẫu {giayTo.maGiayTo}</a>
+        <a href={mau} download className="ml-2 font-semibold text-[#8B1515] underline">
+          Tải mẫu {giayTo.maGiayTo}
+        </a>
       )}
     </>
   );

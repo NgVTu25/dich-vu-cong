@@ -14,7 +14,13 @@ const THUOC_TINH = {
   path: "/api",
 } as const;
 
-type Phien = { token: string; hetHanLuc: string; tokenLamMoi: string | null; tokenLamMoiHetHanLuc: string | null; nguoiDung: ThongTinNguoiDung };
+type Phien = {
+  token: string;
+  hetHanLuc: string;
+  tokenLamMoi: string | null;
+  tokenLamMoiHetHanLuc: string | null;
+  nguoiDung: ThongTinNguoiDung;
+};
 
 export async function layPhien() {
   const kho = await cookies();
@@ -25,14 +31,20 @@ export async function layPhien() {
 export async function luuPhien(res: Response): Promise<Phien | null> {
   const phien: Phien | null = await res.json().catch(() => null);
   const saiHan = (han: string | null) => Number.isNaN(Date.parse(han ?? ""));
-  if (!phien?.token || !phien.nguoiDung || saiHan(phien.hetHanLuc) || (phien.tokenLamMoi && saiHan(phien.tokenLamMoiHetHanLuc))) {
+  if (
+    !phien?.token ||
+    !phien.nguoiDung ||
+    saiHan(phien.hetHanLuc) ||
+    (phien.tokenLamMoi && saiHan(phien.tokenLamMoiHetHanLuc))
+  ) {
     console.error(`session.invalid_response status=${res.status} traceId=${res.headers.get("X-Trace-Id")}`);
     return null;
   }
   const kho = await cookies();
   kho.set(TOKEN, phien.token, { ...THUOC_TINH, expires: new Date(phien.hetHanLuc) });
   // Không có token làm mới: một request khác vừa đổi và đã gửi token mới về trình duyệt.
-  if (phien.tokenLamMoi) kho.set(TOKEN_LAM_MOI, phien.tokenLamMoi, { ...THUOC_TINH, expires: new Date(phien.tokenLamMoiHetHanLuc!) });
+  if (phien.tokenLamMoi)
+    kho.set(TOKEN_LAM_MOI, phien.tokenLamMoi, { ...THUOC_TINH, expires: new Date(phien.tokenLamMoiHetHanLuc!) });
   return phien;
 }
 

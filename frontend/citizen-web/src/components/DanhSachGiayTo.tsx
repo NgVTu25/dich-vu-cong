@@ -21,7 +21,17 @@ type Props = {
   daNop?: (tep: ThongTinTep) => boolean;
 };
 
-export function DanhSachGiayTo({ giayToYeuCau, tepDinhKem, idHoSo, khoa, loi = {}, onTaiLen, onXoa, onTaiVe, daNop = () => false }: Props) {
+export function DanhSachGiayTo({
+  giayToYeuCau,
+  tepDinhKem,
+  idHoSo,
+  khoa,
+  loi = {},
+  onTaiLen,
+  onXoa,
+  onTaiVe,
+  daNop = () => false,
+}: Props) {
   // Danh mục đổi sau khi đính kèm thì tệp có mã cũ vẫn phải xem và xóa được.
   const maDaBo = new Set(tepDinhKem.map((t) => t.maGiayTo));
   giayToYeuCau.forEach((g) => maDaBo.delete(g.maGiayTo));
@@ -43,47 +53,58 @@ export function DanhSachGiayTo({ giayToYeuCau, tepDinhKem, idHoSo, khoa, loi = {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex-1">
                 <span className="font-semibold">{g.tenGiayTo}</span> <NhanGiayTo giayTo={g} />
-                {!maDaBo.has(g.maGiayTo) && <p className="mt-0.5 text-xs text-[#57534E]">
-                  Định dạng {loaiTep.join(", ").toUpperCase()}, tối đa {g.dungLuongToiDaKb ? `${g.dungLuongToiDaKb} KB` : "10 MB"} mỗi tệp, nhiều nhất {SO_TEP_TOI_DA} tệp
-                </p>}
+                {!maDaBo.has(g.maGiayTo) && (
+                  <p className="mt-0.5 text-xs text-[#57534E]">
+                    Định dạng {loaiTep.join(", ").toUpperCase()}, tối đa{" "}
+                    {g.dungLuongToiDaKb ? `${g.dungLuongToiDaKb} KB` : "10 MB"} mỗi tệp, nhiều nhất {SO_TEP_TOI_DA} tệp
+                  </p>
+                )}
               </div>
-              {onTaiLen && !maDaBo.has(g.maGiayTo) && <label className="cursor-pointer rounded border border-[#A61C1C] px-3 py-1.5 text-xs font-semibold text-[#8B1515] focus-within:ring-2 focus-within:ring-[#A61C1C]/40 hover:bg-[#FAF5EF] has-disabled:pointer-events-none has-disabled:opacity-60">
-                {daDu ? `Đã đủ ${SO_TEP_TOI_DA} tệp` : "Chọn tệp"}
-                <input
-                  type="file"
-                  className="sr-only"
-                  aria-label={`Chọn tệp ${g.tenGiayTo}`}
-                  data-testid={`file-input-${g.maGiayTo}`}
-                  accept={loaiTep.map((duoi) => `.${duoi}`).join(",")}
-                  disabled={khoa || daDu}
-                  onChange={(e) => {
-                    const tep = e.target.files?.[0];
-                    e.target.value = "";
-                    if (tep) onTaiLen(g.maGiayTo, tep);
-                  }}
-                />
-              </label>}
+              {onTaiLen && !maDaBo.has(g.maGiayTo) && (
+                <label className="cursor-pointer rounded border border-[#A61C1C] px-3 py-1.5 text-xs font-semibold text-[#8B1515] focus-within:ring-2 focus-within:ring-[#A61C1C]/40 hover:bg-[#FAF5EF] has-disabled:pointer-events-none has-disabled:opacity-60">
+                  {daDu ? `Đã đủ ${SO_TEP_TOI_DA} tệp` : "Chọn tệp"}
+                  <input
+                    type="file"
+                    className="sr-only"
+                    aria-label={`Chọn tệp ${g.tenGiayTo}`}
+                    data-testid={`file-input-${g.maGiayTo}`}
+                    accept={loaiTep.map((duoi) => `.${duoi}`).join(",")}
+                    disabled={khoa || daDu}
+                    onChange={(e) => {
+                      const tep = e.target.files?.[0];
+                      e.target.value = "";
+                      if (tep) onTaiLen(g.maGiayTo, tep);
+                    }}
+                  />
+                </label>
+              )}
             </div>
             {!onTaiLen && tepCuaGiayTo.length === 0 && <p className="text-xs text-[#57534E]">Không có tệp</p>}
             {tepCuaGiayTo.map((t) => (
               <div key={t.id} className="space-y-2 rounded border border-[#E2DCD0] bg-[#FAF7F2] px-3 py-2 text-xs">
                 <div className="flex items-center justify-between gap-2">
                   <span>
-                    <button type="button" className="font-medium text-[#8B1515] hover:underline" onClick={() => onTaiVe(t)}>
+                    <button
+                      type="button"
+                      className="font-medium text-[#8B1515] hover:underline"
+                      onClick={() => onTaiVe(t)}
+                    >
                       {t.tenTep}
                     </button>{" "}
                     <span className="tabular-nums text-[#57534E]">({formatSize(t.dungLuong)})</span>
                   </span>
                   {onXoa && daNop(t) && <span className="text-[#57534E]">Đã nộp trước đó</span>}
-                  {onXoa && !daNop(t) && <button
-                    type="button"
-                    disabled={khoa}
-                    aria-label={`Xóa ${t.tenTep}`}
-                    className="font-medium text-[#57534E] hover:text-[#A61C1C]"
-                    onClick={() => onXoa(t)}
-                  >
-                    Xóa
-                  </button>}
+                  {onXoa && !daNop(t) && (
+                    <button
+                      type="button"
+                      disabled={khoa}
+                      aria-label={`Xóa ${t.tenTep}`}
+                      className="font-medium text-[#57534E] hover:text-[#A61C1C]"
+                      onClick={() => onXoa(t)}
+                    >
+                      Xóa
+                    </button>
+                  )}
                 </div>
                 {idHoSo && t.loaiTep.startsWith("image/") && <AnhXemTruoc idHoSo={idHoSo} tep={t} />}
               </div>

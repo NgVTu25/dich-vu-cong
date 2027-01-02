@@ -163,8 +163,14 @@ export function XetDuyetTaiKhoan({ params }: { params: Promise<{ id: string }> }
       </section>
 
       {a.trangThai === "PENDING" && (
-        <QuyetDinhTaiKhoan chiTiet={chiTiet} ghiChu={ghiChu} loiGhiChu={loiGhiChu} busy={busy}
-                           onDoiGhiChu={setGhiChu} onQuyetDinh={guiQuyetDinh} />
+        <QuyetDinhTaiKhoan
+          chiTiet={chiTiet}
+          ghiChu={ghiChu}
+          loiGhiChu={loiGhiChu}
+          busy={busy}
+          onDoiGhiChu={setGhiChu}
+          onQuyetDinh={guiQuyetDinh}
+        />
       )}
     </article>
   );

@@ -2,32 +2,80 @@
 import { expect, test, type Page } from "@playwright/test";
 
 const USER = {
-  id: "1", tenDangNhap: "001090000001", hoTen: "Nguyễn Văn An", vaiTro: "CITIZEN", soCccd: "001090000001",
-  email: "an@example.com", soDienThoai: "0900000001", tenTinh: "Hà Nội", tenXa: "Phường Ba Đình", diaChiChiTiet: "Số 1",
+  id: "1",
+  tenDangNhap: "001090000001",
+  hoTen: "Nguyễn Văn An",
+  vaiTro: "CITIZEN",
+  soCccd: "001090000001",
+  email: "an@example.com",
+  soDienThoai: "0900000001",
+  tenTinh: "Hà Nội",
+  tenXa: "Phường Ba Đình",
+  diaChiChiTiet: "Số 1",
 };
 const DA_NOP = {
-  id: "h1", maHoSo: "HS-20261223-000001", maThuTuc: "TAM_TRU", tenThuTuc: "Đăng ký tạm trú", trangThai: "REJECTED",
-  ngayNop: "2026-12-22T18:30:00Z", hanGiaiQuyet: "2026-12-28",
+  id: "h1",
+  maHoSo: "HS-20261223-000001",
+  maThuTuc: "TAM_TRU",
+  tenThuTuc: "Đăng ký tạm trú",
+  trangThai: "REJECTED",
+  ngayNop: "2026-12-22T18:30:00Z",
+  hanGiaiQuyet: "2026-12-28",
 };
-const NHAP = { ...DA_NOP, id: "h2", ngaySua: "2026-12-23T02:00:00Z", maHoSo: null, trangThai: "DRAFT", ngayNop: null, hanGiaiQuyet: null };
+const NHAP = {
+  ...DA_NOP,
+  id: "h2",
+  ngaySua: "2026-12-23T02:00:00Z",
+  maHoSo: null,
+  trangThai: "DRAFT",
+  ngayNop: null,
+  hanGiaiQuyet: null,
+};
 const CHI_TIET = {
   ...DA_NOP,
   bieuMau: { display: "form", components: [{ type: "textfield", key: "hoTen", label: "Họ tên", input: true }] },
   duLieuToKhai: { hoTen: "An" },
-  giayToYeuCau: [{ maGiayTo: "CT01", tenGiayTo: "Tờ khai CT01", batBuoc: true }, { maGiayTo: "KHAC", tenGiayTo: "Giấy tờ khác", batBuoc: false }],
-  tepDinhKem: [{ id: "t1", maGiayTo: "CT01", tenTep: "ct01.pdf", loaiTep: "application/pdf", dungLuong: 2048, ngayTai: "" }],
+  giayToYeuCau: [
+    { maGiayTo: "CT01", tenGiayTo: "Tờ khai CT01", batBuoc: true },
+    { maGiayTo: "KHAC", tenGiayTo: "Giấy tờ khác", batBuoc: false },
+  ],
+  tepDinhKem: [
+    { id: "t1", maGiayTo: "CT01", tenTep: "ct01.pdf", loaiTep: "application/pdf", dungLuong: 2048, ngayTai: "" },
+  ],
   lichSu: [
-    { thaoTac: "SUBMIT", trangThaiSau: "SUBMITTED", tenNguoiThucHien: "Nguyễn Văn An", ghiChu: null, ngayTao: "2026-12-22T18:30:00Z" },
-    { thaoTac: "REJECT", trangThaiSau: "REJECTED", tenNguoiThucHien: "Cán bộ Bình", ghiChu: "Ảnh mờ", ngayTao: "2026-12-23T02:00:00Z" },
+    {
+      thaoTac: "SUBMIT",
+      trangThaiSau: "SUBMITTED",
+      tenNguoiThucHien: "Nguyễn Văn An",
+      ghiChu: null,
+      ngayTao: "2026-12-22T18:30:00Z",
+    },
+    {
+      thaoTac: "REJECT",
+      trangThaiSau: "REJECTED",
+      tenNguoiThucHien: "Cán bộ Bình",
+      ghiChu: "Ảnh mờ",
+      ngayTao: "2026-12-23T02:00:00Z",
+    },
   ],
 };
 
 async function giaLap(page: Page, danhSach: object[] = [DA_NOP, NHAP]) {
   await page.route("**/api/xac-thuc/toi", (r) => r.fulfill({ json: USER }));
-  await page.route("**/api/thu-tuc", (r) => r.fulfill({ json: [{ maThuTuc: "TAM_TRU", tenThuTuc: "Đăng ký tạm trú" }] }));
+  await page.route("**/api/thu-tuc", (r) =>
+    r.fulfill({ json: [{ maThuTuc: "TAM_TRU", tenThuTuc: "Đăng ký tạm trú" }] }),
+  );
   await page.route("**/api/ho-so?*", (r) => {
     const trang = Number(new URL(r.request().url()).searchParams.get("trang"));
-    return r.fulfill({ json: { danhSach: danhSach.slice(trang, trang + 2), trang, kichThuoc: 20, tongSo: danhSach.length, tongSoTrang: danhSach.length > 2 ? 2 : 1 } });
+    return r.fulfill({
+      json: {
+        danhSach: danhSach.slice(trang, trang + 2),
+        trang,
+        kichThuoc: 20,
+        tongSo: danhSach.length,
+        tongSoTrang: danhSach.length > 2 ? 2 : 1,
+      },
+    });
   });
   await page.route("**/api/ho-so/h1", (r) => r.fulfill({ json: CHI_TIET }));
   await page.route("**/api/ho-so/h1/tep/t1", (r) => r.fulfill({ body: "pdf", contentType: "application/pdf" }));
@@ -43,11 +91,17 @@ test("UT-S16 danh sách: mã, giờ Việt Nam, trạng thái; nháp có liên k
   await expect(dong.nth(1).getByTestId("status-badge")).toHaveText("Từ chối");
   await expect(dong.nth(1).getByRole("link", { name: "Tiếp tục kê khai" })).toHaveCount(0);
   await expect(dong.nth(2)).toContainText("(chưa có)");
-  await expect(dong.nth(2).getByRole("link", { name: "Tiếp tục kê khai" })).toHaveAttribute("href", "/thu-tuc/TAM_TRU/nop-ho-so");
+  await expect(dong.nth(2).getByRole("link", { name: "Tiếp tục kê khai" })).toHaveAttribute(
+    "href",
+    "/thu-tuc/TAM_TRU/nop-ho-so",
+  );
 });
 
 test("Phân trang; không có hồ sơ; API lỗi", async ({ page }) => {
-  await giaLap(page, [DA_NOP, DA_NOP, NHAP].map((h, i) => ({ ...h, id: `x${i}` })));
+  await giaLap(
+    page,
+    [DA_NOP, DA_NOP, NHAP].map((h, i) => ({ ...h, id: `x${i}` })),
+  );
   await page.goto("/ho-so");
   await page.getByRole("button", { name: "Sau", exact: true }).click();
   await expect(page.getByText("Trang 2 / 2")).toBeVisible();
@@ -61,7 +115,10 @@ test("Phân trang; không có hồ sơ; API lỗi", async ({ page }) => {
 });
 
 test("Lọc theo trạng thái, thủ tục, mã hồ sơ và về trang đầu; không có kết quả thì báo", async ({ page }) => {
-  await giaLap(page, [DA_NOP, DA_NOP, NHAP].map((h, i) => ({ ...h, id: `x${i}` })));
+  await giaLap(
+    page,
+    [DA_NOP, DA_NOP, NHAP].map((h, i) => ({ ...h, id: `x${i}` })),
+  );
   await page.goto("/ho-so");
   await page.getByRole("button", { name: "Sau", exact: true }).click();
   await expect(page.getByText("Trang 2 / 2")).toBeVisible();
@@ -75,11 +132,13 @@ test("Lọc theo trạng thái, thủ tục, mã hồ sơ và về trang đầu;
   await page.getByLabel("Thủ tục").selectOption("Đăng ký tạm trú");
   await page.getByLabel("Mã hồ sơ").fill("HS-1");
   await page.getByLabel("Mã hồ sơ").press("Enter");
-  await expect.poll(() => daGoi).toEqual([
-    "?trangThai=REJECTED&trang=0",
-    "?trangThai=REJECTED&maThuTuc=TAM_TRU&trang=0",
-    "?trangThai=REJECTED&maThuTuc=TAM_TRU&maHoSo=HS-1&trang=0",
-  ]);
+  await expect
+    .poll(() => daGoi)
+    .toEqual([
+      "?trangThai=REJECTED&trang=0",
+      "?trangThai=REJECTED&maThuTuc=TAM_TRU&trang=0",
+      "?trangThai=REJECTED&maThuTuc=TAM_TRU&maHoSo=HS-1&trang=0",
+    ]);
 });
 
 test("Xóa nháp: hỏi lại, hủy thì giữ, đồng ý thì dòng biến mất; hồ sơ đã nộp không có nút xóa", async ({ page }) => {
@@ -111,7 +170,9 @@ test("Xóa nháp: hỏi lại, hủy thì giữ, đồng ý thì dòng biến m�
 
 test("Xóa nháp lỗi thì hiện thông báo của API và giữ dòng", async ({ page }) => {
   await giaLap(page);
-  await page.route("**/api/ho-so/h2", (r) => r.fulfill({ status: 409, json: { code: "MSG-E011", message: "Hồ sơ đã nộp." } }));
+  await page.route("**/api/ho-so/h2", (r) =>
+    r.fulfill({ status: 409, json: { code: "MSG-E011", message: "Hồ sơ đã nộp." } }),
+  );
   await page.goto("/ho-so");
   page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Xóa nháp Đăng ký tạm trú" }).click();
@@ -137,7 +198,9 @@ test("UT-S17 chi tiết: tờ khai chỉ đọc, tải được tệp, thấy l�
 
 test("Hồ sơ không tồn tại thì hiện thông báo của API", async ({ page }) => {
   await giaLap(page);
-  await page.route("**/api/ho-so/h1", (r) => r.fulfill({ status: 404, json: { code: "MSG-E010", message: "Không tìm thấy hồ sơ." } }));
+  await page.route("**/api/ho-so/h1", (r) =>
+    r.fulfill({ status: 404, json: { code: "MSG-E010", message: "Không tìm thấy hồ sơ." } }),
+  );
   await page.goto("/ho-so/h1");
   await expect(page.getByTestId("form-error")).toHaveText("Không tìm thấy hồ sơ.");
 });

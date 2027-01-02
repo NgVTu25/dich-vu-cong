@@ -1,5 +1,6 @@
 plugins {
     java
+    jacoco
     id("org.springframework.boot") version "4.2.0"
     id("io.spring.dependency-management") version "1.1.7"
 }
@@ -49,4 +50,42 @@ tasks.bootRun {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+}
+
+// Ngưỡng coverage tối thiểu (tỷ lệ 0..1): đặt theo baseline đo được, chỉ nâng lên, không hạ xuống.
+val minLineCoverage = "0.00".toBigDecimal()
+val minBranchCoverage = "0.00".toBigDecimal()
+
+tasks.test {
+    finalizedBy(tasks.jacocoTestReport)
+}
+
+tasks.jacocoTestReport {
+    dependsOn(tasks.test)
+    reports {
+        xml.required = true
+        html.required = true
+    }
+}
+
+tasks.jacocoTestCoverageVerification {
+    dependsOn(tasks.test)
+    violationRules {
+        rule {
+            limit {
+                counter = "LINE"
+                value = "COVEREDRATIO"
+                minimum = minLineCoverage
+            }
+            limit {
+                counter = "BRANCH"
+                value = "COVEREDRATIO"
+                minimum = minBranchCoverage
+            }
+        }
+    }
+}
+
+tasks.check {
+    dependsOn(tasks.jacocoTestCoverageVerification)
 }

@@ -1,19 +1,47 @@
 /* Test danh mục và chi tiết thủ tục (UT-S60..UT-S69), giả lập API. */
 import { expect, test, type Page, type Route } from "@playwright/test";
 
-const giayTo = (maGiayTo: string, batBuoc: boolean, ghiChu?: string) => ({ maGiayTo, tenGiayTo: `Giấy ${maGiayTo}`, batBuoc, ghiChu });
+const giayTo = (maGiayTo: string, batBuoc: boolean, ghiChu?: string) => ({
+  maGiayTo,
+  tenGiayTo: `Giấy ${maGiayTo}`,
+  batBuoc,
+  ghiChu,
+});
 const TAM_TRU = {
-  maThuTuc: "TAM_TRU", maQuocGia: "1.004194", tenThuTuc: "Đăng ký tạm trú", linhVuc: "Cư trú", coQuanGiaiQuyet: "Công an xã",
-  soNgayXuLy: 3, lePhi: "15.000 đồng", canCuPhapLy: "Luật Cư trú", moTa: "Đăng ký nơi tạm trú", bieuMau: { components: [] },
+  maThuTuc: "TAM_TRU",
+  maQuocGia: "1.004194",
+  tenThuTuc: "Đăng ký tạm trú",
+  linhVuc: "Cư trú",
+  coQuanGiaiQuyet: "Công an xã",
+  soNgayXuLy: 3,
+  lePhi: "15.000 đồng",
+  canCuPhapLy: "Luật Cư trú",
+  moTa: "Đăng ký nơi tạm trú",
+  bieuMau: { components: [] },
   giayToYeuCau: [giayTo("CT01", true), giayTo("CHO_O_HOP_PHAP", true), giayTo("Y_KIEN_GIAM_HO", false)],
 };
 const GPLX = {
-  ...TAM_TRU, maThuTuc: "GPLX", tenThuTuc: "Cấp đổi GPLX", lePhi: null,
-  giayToYeuCau: [giayTo("A", true), giayTo("B", false, "Bắt buộc khi chọn Cấp đổi GPLX"), giayTo("C", true), giayTo("D", false)],
+  ...TAM_TRU,
+  maThuTuc: "GPLX",
+  tenThuTuc: "Cấp đổi GPLX",
+  lePhi: null,
+  giayToYeuCau: [
+    giayTo("A", true),
+    giayTo("B", false, "Bắt buộc khi chọn Cấp đổi GPLX"),
+    giayTo("C", true),
+    giayTo("D", false),
+  ],
 };
 const TAM_VANG = {
-  ...TAM_TRU, maThuTuc: "TAM_VANG", tenThuTuc: "Khai báo tạm vắng", maQuocGia: null, lePhi: null, canCuPhapLy: null, moTa: null,
-  soNgayXuLy: 1, giayToYeuCau: [],
+  ...TAM_TRU,
+  maThuTuc: "TAM_VANG",
+  tenThuTuc: "Khai báo tạm vắng",
+  maQuocGia: null,
+  lePhi: null,
+  canCuPhapLy: null,
+  moTa: null,
+  soNgayXuLy: 1,
+  giayToYeuCau: [],
 };
 const the = (page: Page) => page.getByTestId("procedure-list").getByRole("listitem");
 const loiMotLan = (json: object, loi: (r: Route) => Promise<void>) => {
@@ -30,7 +58,8 @@ test("UT-S60 danh mục hiện đủ thông tin theo thứ tự API, bấm thẻ
   await page.route("**/api/thu-tuc/TAM_TRU", (r) => r.fulfill({ json: TAM_TRU }));
   await page.goto("/");
   await expect(the(page).getByRole("heading")).toHaveText([GPLX.tenThuTuc, TAM_TRU.tenThuTuc, TAM_VANG.tenThuTuc]);
-  for (const chu of ["1.004194", "3 ngày làm việc", "3 loại giấy tờ, 2 bắt buộc"]) await expect(the(page).nth(1)).toContainText(chu);
+  for (const chu of ["1.004194", "3 ngày làm việc", "3 loại giấy tờ, 2 bắt buộc"])
+    await expect(the(page).nth(1)).toContainText(chu);
   await page.getByRole("link", { name: "Xem chi tiết Đăng ký tạm trú" }).click();
   await expect(page).toHaveURL("/thu-tuc/TAM_TRU");
 });
@@ -68,7 +97,10 @@ for (const [ten, loi] of LOI) {
   });
 }
 
-for (const [ma, duongDan, json] of [["UT-S64", "/", [TAM_TRU]], ["UT-S69", "/thu-tuc/TAM_TRU", TAM_TRU]] as const) {
+for (const [ma, duongDan, json] of [
+  ["UT-S64", "/", [TAM_TRU]],
+  ["UT-S69", "/thu-tuc/TAM_TRU", TAM_TRU],
+] as const) {
   test(`${ma} hết phiên: chờ khôi phục phiên rồi mới gọi API`, async ({ page }) => {
     const thuTu: string[] = [];
     await page.route("**/api/xac-thuc/toi", async (r) => {
@@ -89,11 +121,22 @@ for (const [ma, duongDan, json] of [["UT-S64", "/", [TAM_TRU]], ["UT-S69", "/thu
 test("UT-S65 chi tiết hiện đủ thông tin và nhãn giấy tờ, chưa đăng nhập thì mời đăng nhập", async ({ page }) => {
   await page.route("**/api/thu-tuc/GPLX", (r) => r.fulfill({ json: { ...GPLX, lePhi: "115.000 đồng" } }));
   await page.goto("/thu-tuc/GPLX");
-  for (const chu of ["1.004194", "Cư trú", "Công an xã", "3 ngày làm việc", "115.000 đồng", "Luật Cư trú", "Đăng ký nơi tạm trú"]) {
+  for (const chu of [
+    "1.004194",
+    "Cư trú",
+    "Công an xã",
+    "3 ngày làm việc",
+    "115.000 đồng",
+    "Luật Cư trú",
+    "Đăng ký nơi tạm trú",
+  ]) {
     await expect(page.getByRole("article")).toContainText(chu);
   }
   await expect(page.getByTestId("required-docs").getByRole("listitem")).toHaveText([
-    "Giấy A (bắt buộc)", "Giấy B (Bắt buộc khi chọn Cấp đổi GPLX)", "Giấy C (bắt buộc)", "Giấy D (nếu có)",
+    "Giấy A (bắt buộc)",
+    "Giấy B (Bắt buộc khi chọn Cấp đổi GPLX)",
+    "Giấy C (bắt buộc)",
+    "Giấy D (nếu có)",
   ]);
   await expect(page.getByRole("main").getByRole("link", { name: "đăng nhập" })).toHaveAttribute("href", "/dang-nhap");
 });
@@ -111,7 +154,8 @@ test("UT-S66 chi tiết ẩn các dòng không có dữ liệu", async ({ page }
   await page.goto("/thu-tuc/TAM_VANG");
   await expect(page.getByText("Thủ tục này không yêu cầu giấy tờ đính kèm.")).toBeVisible();
   await expect(page.getByRole("article")).toContainText("Chưa có");
-  for (const nhan of ["Lệ phí", "Căn cứ pháp lý", "Mô tả"]) await expect(page.getByText(nhan, { exact: true })).toHaveCount(0);
+  for (const nhan of ["Lệ phí", "Căn cứ pháp lý", "Mô tả"])
+    await expect(page.getByText(nhan, { exact: true })).toHaveCount(0);
 });
 
 for (const ma of ["KHONG_CO", "A B?"]) {

@@ -132,7 +132,14 @@ export type HoSoTomTat = {
 
 export type GiayToYeuCau = { maGiayTo: string; tenGiayTo: string; batBuoc: boolean; ghiChu?: string };
 
-export type ThongTinTep = { id: string; maGiayTo: string; tenTep: string; loaiTep: string; dungLuong: number; ngayTai: string };
+export type ThongTinTep = {
+  id: string;
+  maGiayTo: string;
+  tenTep: string;
+  loaiTep: string;
+  dungLuong: number;
+  ngayTai: string;
+};
 
 export type SuKienHoSo = {
   thaoTac: string;
@@ -170,11 +177,25 @@ export type ThuTucBieuMau = { maThuTuc: string; tenThuTuc: string; danhSachPhien
 export type PhienBanChiTiet = { phienBan: number; trangThai: TrangThaiPhienBan; bieuMau: BieuMauJson };
 
 export type ThaoTac =
-  | "LOGIN_SUCCESS" | "LOGIN_FAILED" | "LOGIN_BLOCKED" | "PASSWORD_CHANGE" | "PROFILE_UPDATE"
-  | "ACCOUNT_APPROVE" | "ACCOUNT_REJECT" | "ACCOUNT_AUTO_REJECT"
-  | "ACCOUNT_CREATE" | "ACCOUNT_LOCK" | "ACCOUNT_UNLOCK" | "PASSWORD_RESET"
-  | "APPLICATION_VIEW" | "ACCOUNT_VIEW" | "DOCUMENT_DOWNLOAD" | "APPLICATION_DELETE"
-  | "FORM_SAVE" | "FORM_ACTIVATE" | "FORM_DELETE";
+  | "LOGIN_SUCCESS"
+  | "LOGIN_FAILED"
+  | "LOGIN_BLOCKED"
+  | "PASSWORD_CHANGE"
+  | "PROFILE_UPDATE"
+  | "ACCOUNT_APPROVE"
+  | "ACCOUNT_REJECT"
+  | "ACCOUNT_AUTO_REJECT"
+  | "ACCOUNT_CREATE"
+  | "ACCOUNT_LOCK"
+  | "ACCOUNT_UNLOCK"
+  | "PASSWORD_RESET"
+  | "APPLICATION_VIEW"
+  | "ACCOUNT_VIEW"
+  | "DOCUMENT_DOWNLOAD"
+  | "APPLICATION_DELETE"
+  | "FORM_SAVE"
+  | "FORM_ACTIVATE"
+  | "FORM_DELETE";
 
 export type NhatKy = {
   id: string;

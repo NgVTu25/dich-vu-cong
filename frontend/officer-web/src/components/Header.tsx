@@ -35,37 +35,71 @@ export function Header() {
           <div className="text-[11px] uppercase tracking-wider text-[#E2E8F0]">Phân hệ nghiệp vụ nội bộ</div>
         </Link>
         <nav className="flex flex-wrap items-center gap-3 text-sm font-medium">
-          <Link href="/" className="rounded px-2.5 py-1.5 hover:bg-[#0F2342]">Trang chủ</Link>
-          {!loading && (user ? (
-            <>
-              {user.vaiTro !== "ADMIN" && <Link href="/ho-so" className="rounded px-2.5 py-1.5 hover:bg-[#0F2342]">Hồ sơ</Link>}
-              {user.vaiTro !== "ADMIN" && <Link href="/tai-khoan" className="rounded px-2.5 py-1.5 hover:bg-[#0F2342]">Duyệt tài khoản</Link>}
-              {user.vaiTro === "ADMIN" && (
-                <Link href="/tai-khoan-can-bo" className="rounded px-2.5 py-1.5 hover:bg-[#0F2342]">Cán bộ</Link>
-              )}
-              {user.vaiTro === "ADMIN" && (
-                <Link href="/bieu-mau" className="rounded px-2.5 py-1.5 hover:bg-[#0F2342]">Biểu mẫu</Link>
-              )}
-              {user.vaiTro === "ADMIN" && (
-                <Link href="/thong-ke" className="rounded px-2.5 py-1.5 hover:bg-[#0F2342]">Thống kê</Link>
-              )}
-              {user.vaiTro === "ADMIN" && <Link href="/nhat-ky" className="rounded px-2.5 py-1.5 hover:bg-[#0F2342]">Nhật ký</Link>}
-              <Link href="/thong-tin-ca-nhan" title="Thông tin cá nhân" className="rounded bg-[#0F2342] px-2.5 py-1 text-xs hover:underline">{user.hoTen}</Link>
-              <button
-                type="button"
-                onClick={dangXuat}
-                disabled={dangXuLy}
-                className="disabled:opacity-60 rounded border border-[#CBD5E1]/70 px-2.5 py-1 text-xs hover:bg-[#0F2342]"
+          <Link href="/" className="rounded px-2.5 py-1.5 hover:bg-[#0F2342]">
+            Trang chủ
+          </Link>
+          {!loading &&
+            (user ? (
+              <>
+                {user.vaiTro !== "ADMIN" && (
+                  <Link href="/ho-so" className="rounded px-2.5 py-1.5 hover:bg-[#0F2342]">
+                    Hồ sơ
+                  </Link>
+                )}
+                {user.vaiTro !== "ADMIN" && (
+                  <Link href="/tai-khoan" className="rounded px-2.5 py-1.5 hover:bg-[#0F2342]">
+                    Duyệt tài khoản
+                  </Link>
+                )}
+                {user.vaiTro === "ADMIN" && (
+                  <Link href="/tai-khoan-can-bo" className="rounded px-2.5 py-1.5 hover:bg-[#0F2342]">
+                    Cán bộ
+                  </Link>
+                )}
+                {user.vaiTro === "ADMIN" && (
+                  <Link href="/bieu-mau" className="rounded px-2.5 py-1.5 hover:bg-[#0F2342]">
+                    Biểu mẫu
+                  </Link>
+                )}
+                {user.vaiTro === "ADMIN" && (
+                  <Link href="/thong-ke" className="rounded px-2.5 py-1.5 hover:bg-[#0F2342]">
+                    Thống kê
+                  </Link>
+                )}
+                {user.vaiTro === "ADMIN" && (
+                  <Link href="/nhat-ky" className="rounded px-2.5 py-1.5 hover:bg-[#0F2342]">
+                    Nhật ký
+                  </Link>
+                )}
+                <Link
+                  href="/thong-tin-ca-nhan"
+                  title="Thông tin cá nhân"
+                  className="rounded bg-[#0F2342] px-2.5 py-1 text-xs hover:underline"
+                >
+                  {user.hoTen}
+                </Link>
+                <button
+                  type="button"
+                  onClick={dangXuat}
+                  disabled={dangXuLy}
+                  className="disabled:opacity-60 rounded border border-[#CBD5E1]/70 px-2.5 py-1 text-xs hover:bg-[#0F2342]"
+                >
+                  Đăng xuất
+                </button>
+                {loiDangXuatCua === user && (
+                  <span role="alert" className="text-xs">
+                    {msg("MSG-E999")}
+                  </span>
+                )}
+              </>
+            ) : (
+              <Link
+                href="/dang-nhap"
+                className="rounded bg-[#C9971A] px-3 py-1.5 font-semibold text-[#0F2342] hover:bg-[#d8a62a]"
               >
-                Đăng xuất
-              </button>
-              {loiDangXuatCua === user && <span role="alert" className="text-xs">{msg("MSG-E999")}</span>}
-            </>
-          ) : (
-            <Link href="/dang-nhap" className="rounded bg-[#C9971A] px-3 py-1.5 font-semibold text-[#0F2342] hover:bg-[#d8a62a]">
-              Đăng nhập
-            </Link>
-          ))}
+                Đăng nhập
+              </Link>
+            ))}
         </nav>
       </div>
     </header>

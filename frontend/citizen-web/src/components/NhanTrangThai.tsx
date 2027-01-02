@@ -13,7 +13,10 @@ const MAU: Record<TrangThaiHoSo, string> = {
 
 export function NhanTrangThai({ trangThai }: { trangThai: TrangThaiHoSo }) {
   return (
-    <span data-testid="status-badge" className={`inline-block rounded border px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${MAU[trangThai]}`}>
+    <span
+      data-testid="status-badge"
+      className={`inline-block rounded border px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${MAU[trangThai]}`}
+    >
       {NHAN_TRANG_THAI_HO_SO[trangThai]}
     </span>
   );

@@ -7,11 +7,22 @@ const BIEU_MAU = {
   display: "form",
   components: [{ type: "textfield", key: "hoTen", label: "Họ tên", input: true, validate: { required: true } }],
 };
-const pb = (phienBan: number, trangThai: string, tenNguoiTao: string | null = "Quản trị hệ thống") =>
-  ({ phienBan, trangThai, tenNguoiTao, ngayTao: "2026-12-26T01:00:00Z" });
+const pb = (phienBan: number, trangThai: string, tenNguoiTao: string | null = "Quản trị hệ thống") => ({
+  phienBan,
+  trangThai,
+  tenNguoiTao,
+  ngayTao: "2026-12-26T01:00:00Z",
+});
 const danhSach = (trangThaiV4 = "DRAFT") => [
-  { maThuTuc: "TAM_TRU", tenThuTuc: "Đăng ký tạm trú", danhSachPhienBan: [
-    pb(4, trangThaiV4, null), pb(3, trangThaiV4 === "ACTIVE" ? "ARCHIVED" : "ACTIVE"), pb(2, "ARCHIVED")] },
+  {
+    maThuTuc: "TAM_TRU",
+    tenThuTuc: "Đăng ký tạm trú",
+    danhSachPhienBan: [
+      pb(4, trangThaiV4, null),
+      pb(3, trangThaiV4 === "ACTIVE" ? "ARCHIVED" : "ACTIVE"),
+      pb(2, "ARCHIVED"),
+    ],
+  },
   { maThuTuc: "TAM_VANG", tenThuTuc: "Khai báo tạm vắng", danhSachPhienBan: [pb(1, "ACTIVE")] },
 ];
 
@@ -21,7 +32,8 @@ async function gia(page: Page, user: object = ADMIN) {
   await page.route("**/api/xac-thuc/toi", (r) => r.fulfill({ json: user }));
   await page.route("**/api/thu-tuc", (r) => r.fulfill({ json: danhSach() }));
   await page.route("**/api/thu-tuc/*/phien-ban/*", (r) =>
-    r.fulfill({ json: { phienBan: 3, trangThai: "ACTIVE", bieuMau: BIEU_MAU } }));
+    r.fulfill({ json: { phienBan: 3, trangThai: "ACTIVE", bieuMau: BIEU_MAU } }),
+  );
   await page.route("**/api/thu-tuc/*/phien-ban", (r) => {
     daGui.push({ url: r.request().url(), than: r.request().postDataJSON() });
     return r.fulfill({ status: 201, json: { phienBan: 5 } });
@@ -50,7 +62,10 @@ test("UT-S83 danh sách phiên bản đúng thứ tự và nhãn", async ({ page
 
 test("UT-S84 chỉ ADMIN được vào", async ({ page }) => {
   let soLanGoi = 0;
-  await page.route("**/api/thu-tuc", (r) => { soLanGoi++; return r.fulfill({ json: [] }); });
+  await page.route("**/api/thu-tuc", (r) => {
+    soLanGoi++;
+    return r.fulfill({ json: [] });
+  });
   await page.goto("/bieu-mau");
   await expect(page.getByRole("main").getByRole("link", { name: "đăng nhập" })).toBeVisible();
   await page.route("**/api/xac-thuc/toi", (r) => r.fulfill({ json: CANBO }));
@@ -63,7 +78,9 @@ test("UT-S84 chỉ ADMIN được vào", async ({ page }) => {
 test("UT-S85 xem trước và nhập thử, không gửi gì", async ({ page }) => {
   await gia(page);
   const post: string[] = [];
-  page.on("request", (r) => { if (r.method() === "POST") post.push(r.url()); });
+  page.on("request", (r) => {
+    if (r.method() === "POST") post.push(r.url());
+  });
   await page.goto("/bieu-mau");
   await page.getByRole("button", { name: "Xem trước" }).first().click();
   const khung = page.getByTestId("xem-truoc");
@@ -83,7 +100,10 @@ test("UT-S86 kích hoạt phải xác nhận, xong thì tải lại danh sách",
   await gia(page);
   let daKichHoat = 0;
   await page.route("**/api/thu-tuc", (r) => r.fulfill({ json: danhSach(daKichHoat ? "ACTIVE" : "DRAFT") }));
-  await page.route("**/api/thu-tuc/TAM_TRU/phien-ban/4/kich-hoat", (r) => { daKichHoat++; return r.fulfill({ status: 204 }); });
+  await page.route("**/api/thu-tuc/TAM_TRU/phien-ban/4/kich-hoat", (r) => {
+    daKichHoat++;
+    return r.fulfill({ status: 204 });
+  });
   let dongY = false;
   page.on("dialog", (d) => (dongY ? d.accept() : d.dismiss()));
   await page.goto("/bieu-mau");
@@ -102,22 +122,28 @@ test("UT-S87 lỗi API hiện đúng thông báo", async ({ page }) => {
   page.on("dialog", (d) => d.accept());
   let hong = true;
   await page.route("**/api/thu-tuc", (r) =>
-    hong ? r.fulfill({ status: 500, json: {} }) : r.fulfill({ json: danhSach() }));
+    hong ? r.fulfill({ status: 500, json: {} }) : r.fulfill({ json: danhSach() }),
+  );
   await page.goto("/bieu-mau");
   await expect(page.getByTestId("form-error")).toHaveText("Hệ thống đang bận, vui lòng thử lại sau.");
   hong = false;
   await page.getByRole("button", { name: "Thử lại" }).click();
   await expect(page.getByTestId("thu-tuc")).toHaveCount(2);
   await page.route("**/api/thu-tuc/TAM_TRU/phien-ban/4/kich-hoat", (r) =>
-    r.fulfill({ status: 400, json: { message: "Không thể kích hoạt vì biểu mẫu thiếu trường." } }));
+    r.fulfill({ status: 400, json: { message: "Không thể kích hoạt vì biểu mẫu thiếu trường." } }),
+  );
   const nut = page.getByRole("button", { name: "Kích hoạt" }).first();
   await nut.click();
   await expect(page.getByTestId("form-error")).toHaveText("Không thể kích hoạt vì biểu mẫu thiếu trường.");
   await expect(nut).toBeEnabled();
   let soLanTai = 0;
-  page.on("request", (r) => { if (r.url().endsWith("/api/thu-tuc")) soLanTai++; });
+  page.on("request", (r) => {
+    if (r.url().endsWith("/api/thu-tuc")) soLanTai++;
+  });
   const kichHoat = "**/api/thu-tuc/TAM_TRU/phien-ban/4/kich-hoat";
-  await page.route(kichHoat, (r) => r.fulfill({ status: 404, json: { message: "Không tìm thấy phiên bản biểu mẫu." } }));
+  await page.route(kichHoat, (r) =>
+    r.fulfill({ status: 404, json: { message: "Không tìm thấy phiên bản biểu mẫu." } }),
+  );
   await nut.click();
   await expect(page.getByTestId("form-error")).toHaveText("Không tìm thấy phiên bản biểu mẫu.");
   await expect.poll(() => soLanTai).toBe(1);
@@ -129,7 +155,8 @@ test("UT-S87 lỗi API hiện đúng thông báo", async ({ page }) => {
   await expect(page.getByTestId("form-error")).toHaveText("Hệ thống đang bận, vui lòng thử lại sau.");
   await expect(nut).toBeEnabled();
   await page.route("**/api/thu-tuc/TAM_TRU/phien-ban/3", (r) =>
-    r.fulfill({ status: 404, json: { message: "Không tìm thấy phiên bản biểu mẫu." } }));
+    r.fulfill({ status: 404, json: { message: "Không tìm thấy phiên bản biểu mẫu." } }),
+  );
   await page.getByRole("button", { name: "Xem trước" }).nth(1).click();
   await expect(page.getByTestId("form-error")).toHaveText("Không tìm thấy phiên bản biểu mẫu.");
 });
@@ -165,10 +192,24 @@ test("UT-S90 UT-S91 UT-S92 kéo thêm trường, xem trước rồi lưu", async
   page.on("pageerror", (e) => loiTrang.push(e.message));
   await page.goto("/bieu-mau/TAM_TRU/thiet-ke?tu=3");
   await expect(page.getByTestId("trinh-thiet-ke").getByText("Họ tên")).toBeVisible();
-  const loai = await page.locator(".formio-scope .formcomponent[data-type]").evaluateAll(
-    (ds) => ds.map((d) => d.getAttribute("data-type")).sort());
-  expect(loai).toEqual(["checkbox", "columns", "datagrid", "datetime", "email", "htmlelement", "number", "panel",
-    "radio", "select", "selectboxes", "textarea", "textfield"]);
+  const loai = await page
+    .locator(".formio-scope .formcomponent[data-type]")
+    .evaluateAll((ds) => ds.map((d) => d.getAttribute("data-type")).sort());
+  expect(loai).toEqual([
+    "checkbox",
+    "columns",
+    "datagrid",
+    "datetime",
+    "email",
+    "htmlelement",
+    "number",
+    "panel",
+    "radio",
+    "select",
+    "selectboxes",
+    "textarea",
+    "textfield",
+  ]);
   await keoTruong(page, "textfield");
   const hop = page.locator(".formio-dialog");
   await expect(hop).toBeVisible();
@@ -202,7 +243,8 @@ test("UT-S90 UT-S91 UT-S92 kéo thêm trường, xem trước rồi lưu", async
 test("UT-S93 UT-S95 lưu lỗi thì giữ phần đang sửa; rời trang phải xác nhận", async ({ page }) => {
   await gia(page);
   await page.route("**/api/thu-tuc/TAM_TRU/phien-ban", (r) =>
-    r.fulfill({ status: 400, json: { message: "Biểu mẫu không hợp lệ: khóa a bị trùng." } }));
+    r.fulfill({ status: 400, json: { message: "Biểu mẫu không hợp lệ: khóa a bị trùng." } }),
+  );
   await page.goto("/bieu-mau/TAM_TRU/thiet-ke?tu=3");
   await expect(page.getByTestId("trinh-thiet-ke").getByText("Họ tên")).toBeVisible();
   await keoTruong(page, "textfield");
@@ -219,7 +261,10 @@ test("UT-S93 UT-S95 lưu lỗi thì giữ phần đang sửa; rời trang phải
   await expect(page.getByTestId("form-error")).toHaveText("Hệ thống đang bận, vui lòng thử lại sau.");
   await expect(luu).toBeEnabled();
   const hoi: string[] = [];
-  page.on("dialog", (d) => { hoi.push(d.message()); d.dismiss(); });
+  page.on("dialog", (d) => {
+    hoi.push(d.message());
+    d.dismiss();
+  });
   await page.getByRole("button", { name: "Quay lại danh sách" }).click();
   expect(hoi).toEqual(["Biểu mẫu có thay đổi chưa lưu. Bạn có chắc muốn rời trang?"]);
   await expect(page).toHaveURL(/thiet-ke/);
@@ -231,7 +276,10 @@ test("UT-S93 UT-S95 lưu lỗi thì giữ phần đang sửa; rời trang phải
 test("UT-S95 chưa sửa thì rời trang không hỏi", async ({ page }) => {
   await gia(page);
   const hoi: string[] = [];
-  page.on("dialog", (d) => { hoi.push(d.type()); d.accept(); });
+  page.on("dialog", (d) => {
+    hoi.push(d.type());
+    d.accept();
+  });
   await page.goto("/bieu-mau/TAM_TRU/thiet-ke?tu=3");
   await expect(page.getByTestId("trinh-thiet-ke").getByText("Họ tên")).toBeVisible();
   await page.reload();
@@ -245,7 +293,8 @@ test("UT-S94 không mở trình thiết kế khi sai quyền, sai mã hoặc sai
   await page.goto("/bieu-mau/KHONG_CO/thiet-ke");
   await expect(page.getByTestId("form-error")).toHaveText("Không tìm thấy thủ tục.");
   await page.route("**/api/thu-tuc/TAM_TRU/phien-ban/999", (r) =>
-    r.fulfill({ status: 404, json: { message: "Không tìm thấy phiên bản biểu mẫu." } }));
+    r.fulfill({ status: 404, json: { message: "Không tìm thấy phiên bản biểu mẫu." } }),
+  );
   await page.goto("/bieu-mau/TAM_TRU/thiet-ke?tu=999");
   await expect(page.getByTestId("form-error")).toHaveText("Không tìm thấy phiên bản biểu mẫu.");
   await expect(page.getByTestId("trinh-thiet-ke")).toHaveCount(0);
@@ -281,7 +330,10 @@ test("UT-S95 rời bằng liên kết ở đầu trang cũng hỏi; khung xem tr
   await keoTruong(page, "textfield");
   await page.locator(".formio-dialog").getByRole("button", { name: "Save" }).click();
   const hoi: string[] = [];
-  page.on("dialog", (d) => { hoi.push(d.message()); d.dismiss(); });
+  page.on("dialog", (d) => {
+    hoi.push(d.message());
+    d.dismiss();
+  });
   await page.getByRole("link", { name: "Thống kê" }).click();
   expect(hoi).toEqual(["Biểu mẫu có thay đổi chưa lưu. Bạn có chắc muốn rời trang?"]);
   await expect(page).toHaveURL(/thiet-ke/);
@@ -317,9 +369,13 @@ test("UT-S114 xóa bản không còn là nháp: hiện lỗi và tải lại", a
   await gia(page);
   page.on("dialog", (d) => d.accept());
   let soLanTai = 0;
-  await page.route("**/api/thu-tuc", (r) => { soLanTai++; return r.fulfill({ json: danhSach() }); });
+  await page.route("**/api/thu-tuc", (r) => {
+    soLanTai++;
+    return r.fulfill({ json: danhSach() });
+  });
   await page.route("**/api/thu-tuc/TAM_TRU/phien-ban/4", (r) =>
-    r.fulfill({ status: 409, json: { message: "Chỉ xóa được bản nháp." } }));
+    r.fulfill({ status: 409, json: { message: "Chỉ xóa được bản nháp." } }),
+  );
   await page.goto("/bieu-mau");
   await expect(page.getByTestId("thu-tuc")).toHaveCount(2);
   const truoc = soLanTai;

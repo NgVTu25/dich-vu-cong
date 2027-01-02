@@ -30,20 +30,22 @@ const limited = (label: string, max: number) => required(label).max(max, msg("MS
 const formatted = (label: string, pattern: RegExp) => required(label).regex(pattern, msg("MSG-E002", label));
 const chosen = (label: string) => z.string().min(1, msg("MSG-E008", label));
 
-const SCHEMA = z.object({
-  hoTen: limited(LABELS.hoTen, 150),
-  soCccd: formatted(LABELS.soCccd, /^[0-9]{12}$/),
-  soDienThoai: formatted(LABELS.soDienThoai, /^0[0-9]{9}$/),
-  email: limited(LABELS.email, 150).regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, msg("MSG-E002", LABELS.email)),
-  matKhau: required(LABELS.matKhau).regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])[ -~]{8,72}$/, msg("MSG-E003")),
-  xacNhanMatKhau: required(LABELS.xacNhanMatKhau),
-  maTinh: chosen(LABELS.maTinh),
-  maXa: chosen(LABELS.maXa),
-  diaChiChiTiet: limited(LABELS.diaChiChiTiet, 255),
-}).refine((v) => !v.xacNhanMatKhau || v.xacNhanMatKhau === v.matKhau, {
-  path: ["xacNhanMatKhau"],
-  error: msg("MSG-E004"),
-});
+const SCHEMA = z
+  .object({
+    hoTen: limited(LABELS.hoTen, 150),
+    soCccd: formatted(LABELS.soCccd, /^[0-9]{12}$/),
+    soDienThoai: formatted(LABELS.soDienThoai, /^0[0-9]{9}$/),
+    email: limited(LABELS.email, 150).regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, msg("MSG-E002", LABELS.email)),
+    matKhau: required(LABELS.matKhau).regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])[ -~]{8,72}$/, msg("MSG-E003")),
+    xacNhanMatKhau: required(LABELS.xacNhanMatKhau),
+    maTinh: chosen(LABELS.maTinh),
+    maXa: chosen(LABELS.maXa),
+    diaChiChiTiet: limited(LABELS.diaChiChiTiet, 255),
+  })
+  .refine((v) => !v.xacNhanMatKhau || v.xacNhanMatKhau === v.matKhau, {
+    path: ["xacNhanMatKhau"],
+    error: msg("MSG-E004"),
+  });
 
 function validate(v: Record<string, string>): Errors {
   const e: Errors = {};
@@ -67,26 +69,39 @@ export default function TrangDangKy() {
 
   const taiDanhSachTinh = useCallback(() => {
     layDanhSachTinh().then(
-      (list) => { setDanhSachTinh(list); setLoiTaiTinh(false); },
+      (list) => {
+        setDanhSachTinh(list);
+        setLoiTaiTinh(false);
+      },
       () => setLoiTaiTinh(true),
     );
   }, []);
-  useEffect(() => { taiDanhSachTinh(); }, [taiDanhSachTinh]);
+  useEffect(() => {
+    taiDanhSachTinh();
+  }, [taiDanhSachTinh]);
 
   const taiDanhSachXa = useCallback((maTinh: number) => {
     layDanhSachXa(maTinh).then(
       (list) => {
         if (tinhMoiNhat.current !== maTinh) return;
-        setDanhSachXa(list); setDaTaiXa(true); setLoiTaiXa(false);
+        setDanhSachXa(list);
+        setDaTaiXa(true);
+        setLoiTaiXa(false);
       },
-      () => { if (tinhMoiNhat.current === maTinh) setLoiTaiXa(true); },
+      () => {
+        if (tinhMoiNhat.current === maTinh) setLoiTaiXa(true);
+      },
     );
   }, []);
 
   function doiTinh(raw: string) {
     const next = danhSachTinh.find((p) => String(p.code) === raw) ?? null;
     tinhMoiNhat.current = next?.code ?? null;
-    setTinh(next); setXa(null); setDanhSachXa([]); setDaTaiXa(false); setLoiTaiXa(false);
+    setTinh(next);
+    setXa(null);
+    setDanhSachXa([]);
+    setDaTaiXa(false);
+    setLoiTaiXa(false);
     if (next) taiDanhSachXa(next.code);
   }
 
@@ -94,25 +109,37 @@ export default function TrangDangKy() {
     e.preventDefault();
     const form = e.currentTarget;
     const fd = new FormData(form);
-    const v = Object.fromEntries(FIELD_ORDER.map((k) => {
-      const s = String(fd.get(k) ?? "");
-      return [k, k === "matKhau" || k === "xacNhanMatKhau" ? s : s.trim()];
-    }));
+    const v = Object.fromEntries(
+      FIELD_ORDER.map((k) => {
+        const s = String(fd.get(k) ?? "");
+        return [k, k === "matKhau" || k === "xacNhanMatKhau" ? s : s.trim()];
+      }),
+    );
     const clientErrors = validate(v);
     if (Object.keys(clientErrors).length > 0) {
-      setErrors(clientErrors); setFormError(null);
+      setErrors(clientErrors);
+      setFormError(null);
       const first = FIELD_ORDER.find((k) => clientErrors[k]);
       if (first) (form.elements.namedItem(first) as HTMLElement | null)?.focus();
       return;
     }
-    setSubmitting(true); setErrors({}); setFormError(null);
+    setSubmitting(true);
+    setErrors({});
+    setFormError(null);
     try {
       await api("/api/xac-thuc/dang-ky", {
         method: "POST",
         body: JSON.stringify({
-          hoTen: v.hoTen, soCccd: v.soCccd, soDienThoai: v.soDienThoai, email: v.email.toLowerCase(),
-          matKhau: v.matKhau, maTinh: tinh!.code, tenTinh: tinh!.name,
-          maXa: xa!.code, tenXa: xa!.name, diaChiChiTiet: v.diaChiChiTiet,
+          hoTen: v.hoTen,
+          soCccd: v.soCccd,
+          soDienThoai: v.soDienThoai,
+          email: v.email.toLowerCase(),
+          matKhau: v.matKhau,
+          maTinh: tinh!.code,
+          tenTinh: tinh!.name,
+          maXa: xa!.code,
+          tenXa: xa!.name,
+          diaChiChiTiet: v.diaChiChiTiet,
         }),
       });
       router.push("/dang-nhap?daDangKy=1");
@@ -135,43 +162,99 @@ export default function TrangDangKy() {
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         {formError && <Alert>{formError}</Alert>}
         <div className="space-y-3 rounded border border-[#E2DCD0] bg-[#FAF7F2] p-4">
-          <h2 className="border-b border-[#E2DCD0] pb-1.5 text-xs font-bold uppercase tracking-wide text-[#7A1111]">1. Thông tin định danh & liên hệ</h2>
+          <h2 className="border-b border-[#E2DCD0] pb-1.5 text-xs font-bold uppercase tracking-wide text-[#7A1111]">
+            1. Thông tin định danh & liên hệ
+          </h2>
           <Field label={LABELS.hoTen} name="hoTen" autoComplete="name" error={errors.hoTen} />
           <Field label={LABELS.soCccd} name="soCccd" inputMode="numeric" error={errors.soCccd} />
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label={LABELS.soDienThoai} name="soDienThoai" type="tel" autoComplete="tel" error={errors.soDienThoai} />
+            <Field
+              label={LABELS.soDienThoai}
+              name="soDienThoai"
+              type="tel"
+              autoComplete="tel"
+              error={errors.soDienThoai}
+            />
             <Field label={LABELS.email} name="email" type="email" autoComplete="email" error={errors.email} />
           </div>
         </div>
         <div className="space-y-3 rounded border border-[#E2DCD0] bg-[#FAF7F2] p-4">
-          <h2 className="border-b border-[#E2DCD0] pb-1.5 text-xs font-bold uppercase tracking-wide text-[#7A1111]">2. Địa chỉ cư trú hiện tại</h2>
+          <h2 className="border-b border-[#E2DCD0] pb-1.5 text-xs font-bold uppercase tracking-wide text-[#7A1111]">
+            2. Địa chỉ cư trú hiện tại
+          </h2>
           <div className="grid gap-3 sm:grid-cols-2">
-            <SelectField label={LABELS.maTinh} name="maTinh" value={tinh?.code ?? ""}
-                         onChange={(e) => doiTinh(e.target.value)} error={errors.maTinh}>
+            <SelectField
+              label={LABELS.maTinh}
+              name="maTinh"
+              value={tinh?.code ?? ""}
+              onChange={(e) => doiTinh(e.target.value)}
+              error={errors.maTinh}
+            >
               <option value="">-- Chọn Tỉnh/Thành phố --</option>
-              {danhSachTinh.map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}
+              {danhSachTinh.map((p) => (
+                <option key={p.code} value={p.code}>
+                  {p.name}
+                </option>
+              ))}
             </SelectField>
-            <SelectField label={LABELS.maXa} name="maXa" value={xa?.code ?? ""} disabled={!daTaiXa}
-                         onChange={(e) => setXa(danhSachXa.find((w) => String(w.code) === e.target.value) ?? null)} error={errors.maXa}>
+            <SelectField
+              label={LABELS.maXa}
+              name="maXa"
+              value={xa?.code ?? ""}
+              disabled={!daTaiXa}
+              onChange={(e) => setXa(danhSachXa.find((w) => String(w.code) === e.target.value) ?? null)}
+              error={errors.maXa}
+            >
               <option value="">-- Chọn Phường/Xã --</option>
-              {danhSachXa.map((w) => <option key={w.code} value={w.code}>{w.name}</option>)}
+              {danhSachXa.map((w) => (
+                <option key={w.code} value={w.code}>
+                  {w.name}
+                </option>
+              ))}
             </SelectField>
           </div>
           {loiTaiTinh && <LoadError message={msg("MSG-E009", LABELS.maTinh)} onRetry={taiDanhSachTinh} />}
-          {loiTaiXa && tinh && <LoadError message={msg("MSG-E009", LABELS.maXa)} onRetry={() => taiDanhSachXa(tinh.code)} />}
-          <Field label={LABELS.diaChiChiTiet} name="diaChiChiTiet" placeholder="Số nhà, đường, thôn/tổ" autoComplete="street-address" error={errors.diaChiChiTiet} />
+          {loiTaiXa && tinh && (
+            <LoadError message={msg("MSG-E009", LABELS.maXa)} onRetry={() => taiDanhSachXa(tinh.code)} />
+          )}
+          <Field
+            label={LABELS.diaChiChiTiet}
+            name="diaChiChiTiet"
+            placeholder="Số nhà, đường, thôn/tổ"
+            autoComplete="street-address"
+            error={errors.diaChiChiTiet}
+          />
         </div>
         <div className="space-y-3 rounded border border-[#E2DCD0] bg-[#FAF7F2] p-4">
-          <h2 className="border-b border-[#E2DCD0] pb-1.5 text-xs font-bold uppercase tracking-wide text-[#7A1111]">3. Bảo mật tài khoản</h2>
+          <h2 className="border-b border-[#E2DCD0] pb-1.5 text-xs font-bold uppercase tracking-wide text-[#7A1111]">
+            3. Bảo mật tài khoản
+          </h2>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label={LABELS.matKhau} name="matKhau" type="password" autoComplete="new-password" error={errors.matKhau} />
-            <Field label={LABELS.xacNhanMatKhau} name="xacNhanMatKhau" type="password" autoComplete="new-password" error={errors.xacNhanMatKhau} />
+            <Field
+              label={LABELS.matKhau}
+              name="matKhau"
+              type="password"
+              autoComplete="new-password"
+              error={errors.matKhau}
+            />
+            <Field
+              label={LABELS.xacNhanMatKhau}
+              name="xacNhanMatKhau"
+              type="password"
+              autoComplete="new-password"
+              error={errors.xacNhanMatKhau}
+            />
           </div>
         </div>
-        <Button type="submit" disabled={submitting} className="w-full">{submitting ? "Đang xử lý..." : "Đăng ký"}</Button>
+        <Button type="submit" disabled={submitting} className="w-full">
+          {submitting ? "Đang xử lý..." : "Đăng ký"}
+        </Button>
       </form>
       <p className="mt-5 border-t border-[#EFECE6] pt-4 text-center text-sm text-[#57534E]">
-        Đã có tài khoản? <Link href="/dang-nhap" className="font-semibold text-[#A61C1C] hover:underline">Đăng nhập ngay</Link>
+        Đã có tài khoản?{" "}
+        <Link href="/dang-nhap" className="font-semibold text-[#A61C1C] hover:underline">
+          Đăng nhập ngay
+        </Link>
       </p>
     </div>
   );
@@ -180,7 +263,10 @@ export default function TrangDangKy() {
 function LoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
     <p className="flex items-center gap-2 text-xs text-red-600">
-      {message} <button type="button" onClick={onRetry} className="underline">Thử lại</button>
+      {message}{" "}
+      <button type="button" onClick={onRetry} className="underline">
+        Thử lại
+      </button>
     </p>
   );
 }

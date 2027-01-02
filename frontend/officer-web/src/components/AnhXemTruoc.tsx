@@ -27,7 +27,12 @@ export function AnhXemTruoc({ idHoSo, tep }: { idHoSo: string; tep: ThongTinTep 
   }, [idHoSo, tep.id]);
 
   if (loi) return <p className="text-xs text-[#B91C1C]">Không tải được ảnh xem trước</p>;
-  if (!url) return <p role="status" className="text-xs">Đang tải ảnh...</p>;
+  if (!url)
+    return (
+      <p role="status" className="text-xs">
+        Đang tải ảnh...
+      </p>
+    );
   return (
     <>
       <button type="button" aria-label={`Phóng to ảnh ${tep.tenTep}`} onClick={() => hopThoai.current?.showModal()}>

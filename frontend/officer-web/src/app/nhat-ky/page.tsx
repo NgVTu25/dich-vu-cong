@@ -14,7 +14,8 @@ import type { KetQuaTrang, NhatKy } from "@/lib/types";
 type LoiLoc = Partial<Record<"nguoi" | "tuNgay" | "denNgay", string>>;
 type DaTai = { boLoc: BoLocNhatKy; trang: number; duLieu: KetQuaTrang<NhatKy> | null; loi: string | null };
 
-const O_NHAP = "block w-full rounded border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-sm text-[#172030] outline-none focus:border-[#16325C] focus:ring-2 focus:ring-[#16325C]/20";
+const O_NHAP =
+  "block w-full rounded border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-sm text-[#172030] outline-none focus:border-[#16325C] focus:ring-2 focus:ring-[#16325C]/20";
 
 function boLocMacDinh(): BoLocNhatKy {
   const denNgay = layHomNay();
@@ -41,7 +42,12 @@ function thongBaoLoi(e: unknown): string {
 
 export default function TrangNhatKy() {
   const user = useRequireAuth();
-  if (!user) return <p role="status" className="text-sm text-[#475569]">Đang tải...</p>;
+  if (!user)
+    return (
+      <p role="status" className="text-sm text-[#475569]">
+        Đang tải...
+      </p>
+    );
   if (user.vaiTro !== "ADMIN") return <Alert>{msg("MSG-E027")}</Alert>;
   // Chỉ dựng khi đã đăng nhập: bộ lọc mặc định đọc ngày hiện tại, không được tính lúc dựng trang sẵn.
   return <NhatKyThaoTac key={user.id} />;
@@ -79,7 +85,11 @@ function NhatKyThaoTac() {
   }
 
   const loiO = (ten: keyof LoiLoc) =>
-    loiLoc[ten] && <span className="mt-1 block text-xs text-[#991B1B]" data-testid={`${ten}-error`}>{loiLoc[ten]}</span>;
+    loiLoc[ten] && (
+      <span className="mt-1 block text-xs text-[#991B1B]" data-testid={`${ten}-error`}>
+        {loiLoc[ten]}
+      </span>
+    );
 
   return (
     <section className="space-y-4">
@@ -92,7 +102,12 @@ function NhatKyThaoTac() {
         )}
       </div>
 
-      <form role="search" noValidate onSubmit={khiLoc} className="gov-sheet grid items-start gap-4 p-4 text-sm md:grid-cols-[2fr_2fr_1fr_1fr_auto]">
+      <form
+        role="search"
+        noValidate
+        onSubmit={khiLoc}
+        className="gov-sheet grid items-start gap-4 p-4 text-sm md:grid-cols-[2fr_2fr_1fr_1fr_auto]"
+      >
         <label className="font-semibold text-[#172030]">
           Người
           <input name="nguoi" type="search" placeholder="Họ tên hoặc tên đăng nhập cán bộ" className={O_NHAP} />
@@ -102,7 +117,11 @@ function NhatKyThaoTac() {
           Loại thao tác
           <select name="thaoTac" className={O_NHAP}>
             <option value="">Tất cả</option>
-            {Object.entries(NHAN_THAO_TAC).map(([ma, nhan]) => <option key={ma} value={ma}>{nhan}</option>)}
+            {Object.entries(NHAN_THAO_TAC).map(([ma, nhan]) => (
+              <option key={ma} value={ma}>
+                {nhan}
+              </option>
+            ))}
           </select>
         </label>
         <label className="font-semibold text-[#172030]">
@@ -115,19 +134,34 @@ function NhatKyThaoTac() {
           <input name="denNgay" type="date" defaultValue={boLoc.denNgay} className={O_NHAP} />
           {loiO("denNgay")}
         </label>
-        <div className="self-end"><Button type="submit">Lọc</Button></div>
+        <div className="self-end">
+          <Button type="submit">Lọc</Button>
+        </div>
       </form>
 
       {loi && <Alert>{loi}</Alert>}
-      {dangTai && <p role="status" className="gov-sheet p-5 text-sm text-[#475569]">Đang tải...</p>}
+      {dangTai && (
+        <p role="status" className="gov-sheet p-5 text-sm text-[#475569]">
+          Đang tải...
+        </p>
+      )}
       {duLieu && duLieu.danhSach.length === 0 && (
         <p className="gov-sheet p-5 text-sm text-[#475569]">Không có nhật ký nào trong khoảng đã chọn.</p>
       )}
       {duLieu && duLieu.danhSach.length > 0 && (
         <div className="gov-sheet overflow-x-auto">
-          <table className="w-full text-sm [&_td]:px-4 [&_td]:py-2.5 [&_th]:px-4 [&_th]:py-2.5" data-testid="audit-table">
+          <table
+            className="w-full text-sm [&_td]:px-4 [&_td]:py-2.5 [&_th]:px-4 [&_th]:py-2.5"
+            data-testid="audit-table"
+          >
             <thead className="border-b border-[#D8E0EA] bg-[#F1F5F9] text-left text-xs font-bold uppercase tracking-wide text-[#475569]">
-              <tr><th>Thời điểm</th><th>Người thực hiện</th><th>Thao tác</th><th>Đối tượng</th><th>Chi tiết</th></tr>
+              <tr>
+                <th>Thời điểm</th>
+                <th>Người thực hiện</th>
+                <th>Thao tác</th>
+                <th>Đối tượng</th>
+                <th>Chi tiết</th>
+              </tr>
             </thead>
             <tbody className="divide-y divide-[#D8E0EA]">
               {duLieu.danhSach.map((d) => (

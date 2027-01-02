@@ -38,7 +38,10 @@ const NHAN_CHI_TIET: Record<string, string> = {
 export function nhanChiTiet({ thaoTac, chiTiet }: NhatKy): string {
   if (!chiTiet) return "—";
   if (thaoTac === "DOCUMENT_DOWNLOAD") return `Tệp ${chiTiet}`;
-  return chiTiet.split(",").map((ma) => NHAN_CHI_TIET[ma] ?? ma).join(", ");
+  return chiTiet
+    .split(",")
+    .map((ma) => NHAN_CHI_TIET[ma] ?? ma)
+    .join(", ");
 }
 
 export function layNhatKy(boLoc: BoLocNhatKy, trang: number): Promise<KetQuaTrang<NhatKy>> {

@@ -10,7 +10,8 @@ import { msg } from "@/lib/messages";
 import { datLaiMatKhauCanBo, khoaCanBo, layDanhSachCanBo, moKhoaCanBo, taoCanBo } from "@/lib/tai-khoan-can-bo";
 import type { KetQuaTrang, TaiKhoanCanBo } from "@/lib/types";
 
-const NUT_PHU = "rounded border border-[#CBD5E1] bg-white px-3 py-1 text-sm font-medium text-[#172030] hover:bg-[#F1F5F9] disabled:opacity-50";
+const NUT_PHU =
+  "rounded border border-[#CBD5E1] bg-white px-3 py-1 text-sm font-medium text-[#172030] hover:bg-[#F1F5F9] disabled:opacity-50";
 
 function thongBaoLoi(e: unknown): string {
   if (!(e instanceof ApiError)) return msg("MSG-E999");
@@ -19,7 +20,11 @@ function thongBaoLoi(e: unknown): string {
 }
 
 export default function TrangTaiKhoanCanBo() {
-  return <ChiAdmin><QuanTriCanBo /></ChiAdmin>;
+  return (
+    <ChiAdmin>
+      <QuanTriCanBo />
+    </ChiAdmin>
+  );
 }
 
 type LoiTruong = Record<string, string>;
@@ -132,28 +137,71 @@ function QuanTriCanBo() {
         <Field label="Đơn vị" name="donVi" autoComplete="off" error={loiTao.donVi} />
         <span className="hidden sm:block" />
         <Field label="Mật khẩu" name="matKhau" type="password" autoComplete="new-password" error={loiTao.matKhau} />
-        <Field label="Xác nhận mật khẩu" name="xacNhan" type="password" autoComplete="new-password" error={loiTao.xacNhan} />
-        <div className="sm:col-span-2"><Button type="submit" disabled={dangGui}>Tạo tài khoản</Button></div>
+        <Field
+          label="Xác nhận mật khẩu"
+          name="xacNhan"
+          type="password"
+          autoComplete="new-password"
+          error={loiTao.xacNhan}
+        />
+        <div className="sm:col-span-2">
+          <Button type="submit" disabled={dangGui}>
+            Tạo tài khoản
+          </Button>
+        </div>
       </form>
 
       {datLai && (
-        <form key={datLai.id} onSubmit={(e) => luuMatKhau(e, datLai)} noValidate
-              className="gov-sheet grid gap-3 p-5 sm:grid-cols-2" data-testid="reset-form">
+        <form
+          key={datLai.id}
+          onSubmit={(e) => luuMatKhau(e, datLai)}
+          noValidate
+          className="gov-sheet grid gap-3 p-5 sm:grid-cols-2"
+          data-testid="reset-form"
+        >
           <h2 className="font-semibold text-[#172030] sm:col-span-2">Đặt lại mật khẩu: {datLai.tenDangNhap}</h2>
-          <Field label="Mật khẩu mới" name="matKhau" type="password" autoComplete="new-password" autoFocus
-                 error={loiDatLai.matKhau} />
-          <Field label="Xác nhận mật khẩu mới" name="xacNhan" type="password" autoComplete="new-password"
-                 error={loiDatLai.xacNhan} />
+          <Field
+            label="Mật khẩu mới"
+            name="matKhau"
+            type="password"
+            autoComplete="new-password"
+            autoFocus
+            error={loiDatLai.matKhau}
+          />
+          <Field
+            label="Xác nhận mật khẩu mới"
+            name="xacNhan"
+            type="password"
+            autoComplete="new-password"
+            error={loiDatLai.xacNhan}
+          />
           <div className="flex gap-3 sm:col-span-2">
-            <Button type="submit" disabled={dangGui}>Lưu mật khẩu</Button>
-            <button type="button" className={NUT_PHU} disabled={dangGui}
-                    onClick={() => { xoaThongBao(); setDatLai(null); }}>Hủy</button>
+            <Button type="submit" disabled={dangGui}>
+              Lưu mật khẩu
+            </Button>
+            <button
+              type="button"
+              className={NUT_PHU}
+              disabled={dangGui}
+              onClick={() => {
+                xoaThongBao();
+                setDatLai(null);
+              }}
+            >
+              Hủy
+            </button>
           </div>
         </form>
       )}
 
-      {!duLieu && !loiTai && <p role="status" className="gov-sheet p-5 text-sm text-[#475569]">Đang tải...</p>}
-      {duLieu && duLieu.danhSach.length === 0 && <p className="gov-sheet p-5 text-sm text-[#475569]">Không có tài khoản.</p>}
+      {!duLieu && !loiTai && (
+        <p role="status" className="gov-sheet p-5 text-sm text-[#475569]">
+          Đang tải...
+        </p>
+      )}
+      {duLieu && duLieu.danhSach.length === 0 && (
+        <p className="gov-sheet p-5 text-sm text-[#475569]">Không có tài khoản.</p>
+      )}
       {duLieu && duLieu.danhSach.length > 0 && (
         <div className="gov-sheet overflow-x-auto">
           <table className="w-full text-sm">
@@ -172,14 +220,23 @@ function QuanTriCanBo() {
                   <td className="px-4 py-2.5 font-mono">{t.tenDangNhap}</td>
                   <td className="px-4 py-2.5 font-medium">{t.hoTen}</td>
                   <td className="px-4 py-2.5">{t.donVi || "—"}</td>
-                  <td className="px-4 py-2.5 whitespace-nowrap">{t.trangThai === "LOCKED" ? "Đã khóa" : "Đang hoạt động"}</td>
+                  <td className="px-4 py-2.5 whitespace-nowrap">
+                    {t.trangThai === "LOCKED" ? "Đã khóa" : "Đang hoạt động"}
+                  </td>
                   <td className="px-4 py-2.5 whitespace-nowrap">
                     <div className="flex gap-2">
                       <button type="button" className={NUT_PHU} disabled={dangGui} onClick={() => doiKhoa(t)}>
                         {t.trangThai === "LOCKED" ? "Mở khóa" : "Khóa"}
                       </button>
-                      <button type="button" className={NUT_PHU} disabled={dangGui}
-                              onClick={() => { xoaThongBao(); setDatLai(t); }}>
+                      <button
+                        type="button"
+                        className={NUT_PHU}
+                        disabled={dangGui}
+                        onClick={() => {
+                          xoaThongBao();
+                          setDatLai(t);
+                        }}
+                      >
                         Đặt lại mật khẩu
                       </button>
                     </div>

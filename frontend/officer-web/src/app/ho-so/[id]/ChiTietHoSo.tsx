@@ -11,13 +11,25 @@ import { NhanTrangThai } from "@/components/NhanTrangThai";
 import { Alert, Button, Notice } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import { formatDate, formatDateTime, formatSize } from "@/lib/format";
-import { guiQuyetDinh, layDoiChieu, layHoSo, NHAN_THAO_TAC, NHAN_TRANG_THAI_HO_SO, taiTepVe, tiepNhanHoSo } from "@/lib/ho-so";
+import {
+  guiQuyetDinh,
+  layDoiChieu,
+  layHoSo,
+  NHAN_THAO_TAC,
+  NHAN_TRANG_THAI_HO_SO,
+  taiTepVe,
+  tiepNhanHoSo,
+} from "@/lib/ho-so";
 import { msg, type MessageId } from "@/lib/messages";
 import type { DoiChieuHoSo, GiayToYeuCau, HoSoChiTiet, QuyetDinh, ThongTinTep } from "@/lib/types";
 import { KhoiDoiChieu } from "./KhoiDoiChieu";
 import { KhoiQuyetDinh } from "./KhoiQuyetDinh";
 
-const THONG_BAO_QUYET_DINH: Record<QuyetDinh, MessageId> = { APPROVE: "MSG-I009", REJECT: "MSG-I010", REQUEST_SUPPLEMENT: "MSG-I011" };
+const THONG_BAO_QUYET_DINH: Record<QuyetDinh, MessageId> = {
+  APPROVE: "MSG-I009",
+  REJECT: "MSG-I010",
+  REQUEST_SUPPLEMENT: "MSG-I011",
+};
 
 const layThongBaoLoi = (e: unknown) => (e instanceof ApiError ? e.message : msg("MSG-E999"));
 
@@ -77,11 +89,14 @@ export function ChiTietHoSo({ params }: { params: Promise<{ id: string }> }) {
   }, [user, id, lanDoiChieu]);
 
   // Xóa kết quả khi rời trang (trang được giữ ẩn), không xóa khi chỉ bấm [Kiểm tra lại].
-  useEffect(() => () => {
-    setDoiChieu(null);
-    setLoiDoiChieu(null);
-    setLanDaTraLoi(-1);
-  }, [id]);
+  useEffect(
+    () => () => {
+      setDoiChieu(null);
+      setLoiDoiChieu(null);
+      setLanDaTraLoi(-1);
+    },
+    [id],
+  );
 
   const doiChieuLai = () => setLanDoiChieu((n) => n + 1);
 
@@ -111,7 +126,10 @@ export function ChiTietHoSo({ params }: { params: Promise<{ id: string }> }) {
       // Dữ liệu dân cư đã đổi sau lần đối chiếu trên màn hình.
       if (e instanceof ApiError && e.code === "MSG-E021") doiChieuLai();
       // 409: cán bộ khác đã xử lý trước; tải lại không được thì giữ nguyên thông báo lỗi.
-      if (e instanceof ApiError && e.status === 409) await layHoSo(id).then(setHoSo).catch(() => {});
+      if (e instanceof ApiError && e.status === 409)
+        await layHoSo(id)
+          .then(setHoSo)
+          .catch(() => {});
     } finally {
       setDangGui(false);
     }
@@ -122,7 +140,12 @@ export function ChiTietHoSo({ params }: { params: Promise<{ id: string }> }) {
   hoSo?.giayToYeuCau.forEach((g) => maGiayToCu.delete(g.maGiayTo));
   const danhSachGiayTo: GiayToYeuCau[] = [
     ...(hoSo?.giayToYeuCau ?? []),
-    ...[...maGiayToCu].map((ma) => ({ maGiayTo: ma, tenGiayTo: ma, batBuoc: false, ghiChu: "không còn trong danh mục" })),
+    ...[...maGiayToCu].map((ma) => ({
+      maGiayTo: ma,
+      tenGiayTo: ma,
+      batBuoc: false,
+      ghiChu: "không còn trong danh mục",
+    })),
   ];
 
   const lanNopDau = hoSo?.lichSu.find((s) => s.thaoTac === "SUBMIT")?.ngayTao;
@@ -131,10 +154,16 @@ export function ChiTietHoSo({ params }: { params: Promise<{ id: string }> }) {
   const tieuDe = "mb-3 text-base font-bold text-[#16325C]";
   return (
     <article className="space-y-5">
-      <Link href="/ho-so" className="inline-block text-sm font-medium text-[#16325C] hover:underline">← Danh sách hồ sơ</Link>
+      <Link href="/ho-so" className="inline-block text-sm font-medium text-[#16325C] hover:underline">
+        ← Danh sách hồ sơ
+      </Link>
       {thongBao && <Notice>{thongBao}</Notice>}
       {loi && <Alert>{loi}</Alert>}
-      {!hoSo && !loi && <p role="status" className="text-sm text-[#475569]">Đang tải...</p>}
+      {!hoSo && !loi && (
+        <p role="status" className="text-sm text-[#475569]">
+          Đang tải...
+        </p>
+      )}
       {hoSo && (
         <>
           <div className="gov-sheet border-t-[3px] border-t-[#16325C] p-5">
@@ -143,16 +172,42 @@ export function ChiTietHoSo({ params }: { params: Promise<{ id: string }> }) {
               data-testid="application-info"
               className="mt-4 grid gap-x-6 gap-y-2 border-t border-[#D8E0EA] pt-4 text-sm md:grid-cols-[180px_1fr] [&_dt]:font-semibold [&_dt]:text-[#475569]"
             >
-              <dt>Mã hồ sơ</dt><dd className="font-mono font-semibold tabular-nums">{hoSo.maHoSo}</dd>
-              <dt>Người nộp</dt><dd className="tabular-nums">{hoSo.hoTenNguoiNop} – CCCD {hoSo.soCccdNguoiNop}</dd>
-              <dt>Trạng thái</dt><dd><NhanTrangThai trangThai={hoSo.trangThai} /></dd>
-              <dt>Ngày nộp</dt><dd className="tabular-nums">{formatDateTime(hoSo.ngayNop)}</dd>
-              <dt>Hạn giải quyết</dt><dd className="tabular-nums">{formatDate(hoSo.hanGiaiQuyet)}</dd>
-              {hoSo.tenCanBoXuLy && <><dt>Cán bộ phụ trách</dt><dd>{hoSo.tenCanBoXuLy}</dd></>}
-              {hoSo.ghiChuCanBo && <><dt>Ghi chú cán bộ</dt><dd className="whitespace-pre-wrap">{hoSo.ghiChuCanBo}</dd></>}
+              <dt>Mã hồ sơ</dt>
+              <dd className="font-mono font-semibold tabular-nums">{hoSo.maHoSo}</dd>
+              <dt>Người nộp</dt>
+              <dd className="tabular-nums">
+                {hoSo.hoTenNguoiNop} – CCCD {hoSo.soCccdNguoiNop}
+              </dd>
+              <dt>Trạng thái</dt>
+              <dd>
+                <NhanTrangThai trangThai={hoSo.trangThai} />
+              </dd>
+              <dt>Ngày nộp</dt>
+              <dd className="tabular-nums">{formatDateTime(hoSo.ngayNop)}</dd>
+              <dt>Hạn giải quyết</dt>
+              <dd className="tabular-nums">{formatDate(hoSo.hanGiaiQuyet)}</dd>
+              {hoSo.tenCanBoXuLy && (
+                <>
+                  <dt>Cán bộ phụ trách</dt>
+                  <dd>{hoSo.tenCanBoXuLy}</dd>
+                </>
+              )}
+              {hoSo.ghiChuCanBo && (
+                <>
+                  <dt>Ghi chú cán bộ</dt>
+                  <dd className="whitespace-pre-wrap">{hoSo.ghiChuCanBo}</dd>
+                </>
+              )}
             </dl>
             {hoSo.trangThai === "SUBMITTED" && (
-              <Button type="button" className="mt-4" disabled={dangGui} onClick={() => xuLy(tiepNhanHoSo(id), "MSG-I008")}>Tiếp nhận xử lý</Button>
+              <Button
+                type="button"
+                className="mt-4"
+                disabled={dangGui}
+                onClick={() => xuLy(tiepNhanHoSo(id), "MSG-I008")}
+              >
+                Tiếp nhận xử lý
+              </Button>
             )}
           </div>
 
@@ -163,17 +218,25 @@ export function ChiTietHoSo({ params }: { params: Promise<{ id: string }> }) {
 
           <section className="gov-sheet p-5 text-sm">
             <h2 className={tieuDe}>Thành phần hồ sơ</h2>
-            {danhSachGiayTo.length === 0 && <p className="text-[#475569]">Thủ tục này không yêu cầu giấy tờ đính kèm.</p>}
+            {danhSachGiayTo.length === 0 && (
+              <p className="text-[#475569]">Thủ tục này không yêu cầu giấy tờ đính kèm.</p>
+            )}
             <ul className="divide-y divide-[#D8E0EA]" data-testid="document-list">
               {danhSachGiayTo.map((g) => {
                 const danhSachTep = hoSo.tepDinhKem.filter((t) => t.maGiayTo === g.maGiayTo);
                 return (
                   <li key={g.maGiayTo} className="space-y-2 py-3">
-                    <p className="font-medium">{g.tenGiayTo} <NhanGiayTo giayTo={g} /></p>
+                    <p className="font-medium">
+                      {g.tenGiayTo} <NhanGiayTo giayTo={g} />
+                    </p>
                     {danhSachTep.length === 0 && <p className="text-xs text-[#475569]">Không có tệp</p>}
                     {danhSachTep.map((t) => (
                       <div key={t.id} className="space-y-2">
-                        <button type="button" className="font-medium text-[#16325C] hover:underline" onClick={() => khiTaiVe(t)}>
+                        <button
+                          type="button"
+                          className="font-medium text-[#16325C] hover:underline"
+                          onClick={() => khiTaiVe(t)}
+                        >
                           {t.tenTep}
                         </button>{" "}
                         <span className="text-xs tabular-nums text-[#475569]">({formatSize(t.dungLuong)})</span>
@@ -182,7 +245,11 @@ export function ChiTietHoSo({ params }: { params: Promise<{ id: string }> }) {
                             Bổ sung {formatDateTime(t.ngayTai)}
                           </span>
                         )}
-                        {t.loaiTep.startsWith("image/") && <div><AnhXemTruoc idHoSo={id} tep={t} /></div>}
+                        {t.loaiTep.startsWith("image/") && (
+                          <div>
+                            <AnhXemTruoc idHoSo={id} tep={t} />
+                          </div>
+                        )}
                       </div>
                     ))}
                   </li>
@@ -191,17 +258,35 @@ export function ChiTietHoSo({ params }: { params: Promise<{ id: string }> }) {
             </ul>
           </section>
 
-          <KhoiDoiChieu doiChieu={doiChieu} loi={loiDoiChieu} dangTai={lanDaTraLoi !== lanDoiChieu} onKiemTraLai={doiChieuLai} />
+          <KhoiDoiChieu
+            doiChieu={doiChieu}
+            loi={loiDoiChieu}
+            dangTai={lanDaTraLoi !== lanDoiChieu}
+            onKiemTraLai={doiChieuLai}
+          />
 
           {hoSo.trangThai === "IN_REVIEW" && (
-            <KhoiQuyetDinh dangGui={dangGui} truongLech={doiChieu?.truongLech ?? []} onGui={(quyetDinh, ghiChu) => xuLy(guiQuyetDinh(id, quyetDinh, ghiChu), THONG_BAO_QUYET_DINH[quyetDinh])} />
+            <KhoiQuyetDinh
+              dangGui={dangGui}
+              truongLech={doiChieu?.truongLech ?? []}
+              onGui={(quyetDinh, ghiChu) => xuLy(guiQuyetDinh(id, quyetDinh, ghiChu), THONG_BAO_QUYET_DINH[quyetDinh])}
+            />
           )}
 
           <section className="gov-sheet overflow-x-auto p-5">
             <h2 className={tieuDe}>Lịch sử xử lý</h2>
-            <table className="w-full text-sm [&_td]:py-2 [&_td]:pr-4 [&_th]:py-2 [&_th]:pr-4" data-testid="application-history">
+            <table
+              className="w-full text-sm [&_td]:py-2 [&_td]:pr-4 [&_th]:py-2 [&_th]:pr-4"
+              data-testid="application-history"
+            >
               <thead className="border-b border-[#D8E0EA] text-left text-xs font-bold uppercase text-[#475569]">
-                <tr><th>Thời gian</th><th>Thao tác</th><th>Người thực hiện</th><th>Trạng thái</th><th>Ghi chú</th></tr>
+                <tr>
+                  <th>Thời gian</th>
+                  <th>Thao tác</th>
+                  <th>Người thực hiện</th>
+                  <th>Trạng thái</th>
+                  <th>Ghi chú</th>
+                </tr>
               </thead>
               <tbody className="divide-y divide-[#D8E0EA]">
                 {hoSo.lichSu.map((s, i) => (

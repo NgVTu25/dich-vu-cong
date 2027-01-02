@@ -56,7 +56,9 @@ function NoiDung({ maThuTuc }: { maThuTuc: string }) {
     }
   }, [maThuTuc, tu]);
 
-  useEffect(() => { void Promise.resolve().then(tai); }, [tai]);
+  useEffect(() => {
+    void Promise.resolve().then(tai);
+  }, [tai]);
 
   useEffect(() => {
     if (!daDoi) return;
@@ -95,12 +97,19 @@ function NoiDung({ maThuTuc }: { maThuTuc: string }) {
           <p className="text-sm text-[#475569]">{tu ? `Chỉnh sửa từ phiên bản ${tu}` : "Biểu mẫu trắng"}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" onClick={quayLai}>Quay lại danh sách</Button>
-          <Button type="button" disabled={!nguon || !!xemTruoc}
-                  onClick={() => setXemTruoc(structuredClone(hienTai.current!))}>
+          <Button type="button" onClick={quayLai}>
+            Quay lại danh sách
+          </Button>
+          <Button
+            type="button"
+            disabled={!nguon || !!xemTruoc}
+            onClick={() => setXemTruoc(structuredClone(hienTai.current!))}
+          >
             Xem trước
           </Button>
-          <Button type="button" disabled={!daDoi || dangGui} onClick={luu}>Lưu phiên bản mới</Button>
+          <Button type="button" disabled={!daDoi || dangGui} onClick={luu}>
+            Lưu phiên bản mới
+          </Button>
         </div>
       </div>
 
@@ -108,19 +117,26 @@ function NoiDung({ maThuTuc }: { maThuTuc: string }) {
       {loiTai && (
         <div className="space-y-2">
           <Alert>{loiTai}</Alert>
-          <Button type="button" onClick={tai}>Thử lại</Button>
+          <Button type="button" onClick={tai}>
+            Thử lại
+          </Button>
         </div>
       )}
-      {!nguon && !loiTai && <p role="status" className="gov-sheet p-5 text-sm">Đang tải...</p>}
-      {xemTruoc && (
-        <XemTruocBieuMau bieuMau={xemTruoc} nhanDong="Quay lại thiết kế" onDong={() => setXemTruoc(null)} />
+      {!nguon && !loiTai && (
+        <p role="status" className="gov-sheet p-5 text-sm">
+          Đang tải...
+        </p>
       )}
+      {xemTruoc && <XemTruocBieuMau bieuMau={xemTruoc} nhanDong="Quay lại thiết kế" onDong={() => setXemTruoc(null)} />}
       {nguon && (
         // Chỉ ẩn khi xem trước: gỡ khỏi trang thì mất phần đang kéo thả.
         <div className={`gov-sheet p-4 ${xemTruoc ? "hidden" : ""}`}>
           <TrinhThietKeLazy
             bieuMauBanDau={nguon.bieuMau}
-            onDoi={(bieuMau, doi) => { hienTai.current = bieuMau; setDaDoi(doi); }}
+            onDoi={(bieuMau, doi) => {
+              hienTai.current = bieuMau;
+              setDaDoi(doi);
+            }}
           />
         </div>
       )}

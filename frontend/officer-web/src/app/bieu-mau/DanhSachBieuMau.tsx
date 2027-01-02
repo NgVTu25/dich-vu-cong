@@ -9,7 +9,12 @@ import { XemTruocBieuMau } from "@/components/XemTruocBieuMau";
 import { Alert, Button, Notice } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import {
-  kichHoatPhienBan, layDanhSachBieuMau, layPhienBan, NHAN_TRANG_THAI_PHIEN_BAN, thongBaoLoi, xoaBanNhap,
+  kichHoatPhienBan,
+  layDanhSachBieuMau,
+  layPhienBan,
+  NHAN_TRANG_THAI_PHIEN_BAN,
+  thongBaoLoi,
+  xoaBanNhap,
 } from "@/lib/bieu-mau";
 import { formatDateTime } from "@/lib/format";
 import { msg } from "@/lib/messages";
@@ -43,19 +48,32 @@ function NoiDung() {
   const tai = useCallback(
     () =>
       layDanhSachBieuMau().then(
-        (ds) => { setDanhSach(ds); setLoiTai(null); },
+        (ds) => {
+          setDanhSach(ds);
+          setLoiTai(null);
+        },
         (e) => setLoiTai(thongBaoLoi(e)),
       ),
     [],
   );
 
-  useEffect(() => { void tai(); }, [tai]);
+  useEffect(() => {
+    void tai();
+  }, [tai]);
 
   // Ẩn trang thì Form.io bị hủy mà state còn giữ, nên đóng khung xem trước.
-  useEffect(() => () => { setXemTruoc(null); setLoi(null); }, []);
+  useEffect(
+    () => () => {
+      setXemTruoc(null);
+      setLoi(null);
+    },
+    [],
+  );
 
   // Bỏ daLuu khỏi URL để tải lại trang không hiện lại thông báo.
-  useEffect(() => { if (daLuu) router.replace("/bieu-mau"); }, [daLuu, router]);
+  useEffect(() => {
+    if (daLuu) router.replace("/bieu-mau");
+  }, [daLuu, router]);
 
   async function xem(maThuTuc: string, phienBan: number) {
     setLoi(null);
@@ -101,72 +119,92 @@ function NoiDung() {
       {loiTai && (
         <div className="space-y-2">
           <Alert>{loiTai}</Alert>
-          <Button type="button" onClick={tai}>Thử lại</Button>
+          <Button type="button" onClick={tai}>
+            Thử lại
+          </Button>
         </div>
       )}
-      {!danhSach && !loiTai && <p role="status" className="gov-sheet p-5 text-sm">Đang tải...</p>}
+      {!danhSach && !loiTai && (
+        <p role="status" className="gov-sheet p-5 text-sm">
+          Đang tải...
+        </p>
+      )}
       {xemTruoc && <XemTruocBieuMau bieuMau={xemTruoc} onDong={() => setXemTruoc(null)} />}
 
-      {!xemTruoc && danhSach?.map((thuTuc) => (
-        <div key={thuTuc.maThuTuc} className="gov-sheet overflow-x-auto" data-testid="thu-tuc">
-          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-            <h2 className="font-bold text-[#172030]">{thuTuc.tenThuTuc} ({thuTuc.maThuTuc})</h2>
-            <Link
-              href={`/bieu-mau/${thuTuc.maThuTuc}/thiet-ke`}
-              className="text-sm font-semibold text-[#16325C] underline"
-            >
-              Tạo biểu mẫu trắng
-            </Link>
-          </div>
-          <table className="w-full text-sm">
-            <thead className="border-y border-[#D8E0EA] bg-[#F1F5F9] text-left text-xs font-bold uppercase text-[#475569]">
-              <tr>
-                <th className="px-4 py-2">Phiên bản</th>
-                <th className="px-4 py-2">Trạng thái</th>
-                <th className="px-4 py-2">Người tạo</th>
-                <th className="px-4 py-2">Thời điểm tạo</th>
-                <th className="px-4 py-2">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#D8E0EA]">
-              {thuTuc.danhSachPhienBan.map((p) => (
-                <tr key={p.phienBan} data-testid="phien-ban">
-                  <td className="px-4 py-2 tabular-nums">{p.phienBan}</td>
-                  <td className={`px-4 py-2 font-medium ${p.trangThai === "ACTIVE" ? "text-[#166534]" : ""}`}>
-                    {NHAN_TRANG_THAI_PHIEN_BAN[p.trangThai]}
-                  </td>
-                  <td className="px-4 py-2">{p.tenNguoiTao ?? "—"}</td>
-                  <td className="px-4 py-2 tabular-nums whitespace-nowrap">{formatDateTime(p.ngayTao)}</td>
-                  <td className="space-x-3 px-4 py-2 whitespace-nowrap">
-                    <button type="button" className="font-semibold text-[#16325C] underline"
-                            onClick={() => xem(thuTuc.maThuTuc, p.phienBan)}>
-                      Xem trước
-                    </button>
-                    <Link className="font-semibold text-[#16325C] underline"
-                          href={`/bieu-mau/${thuTuc.maThuTuc}/thiet-ke?tu=${p.phienBan}`}>
-                      Chỉnh sửa
-                    </Link>
-                    {p.trangThai !== "ACTIVE" && (
-                      <button type="button" disabled={dangGui}
-                              className="font-semibold text-[#166534] underline disabled:opacity-60"
-                              onClick={() => kichHoat(thuTuc.maThuTuc, p.phienBan)}>
-                        Kích hoạt
-                      </button>
-                    )}
-                    {p.trangThai === "DRAFT" && (
-                      <button type="button" disabled={dangGui}
-                              className="font-semibold text-[#991B1B] underline disabled:opacity-60"
-                              onClick={() => xoa(thuTuc.maThuTuc, p.phienBan)}>
-                        Xóa
-                      </button>
-                    )}
-                  </td>
+      {!xemTruoc &&
+        danhSach?.map((thuTuc) => (
+          <div key={thuTuc.maThuTuc} className="gov-sheet overflow-x-auto" data-testid="thu-tuc">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+              <h2 className="font-bold text-[#172030]">
+                {thuTuc.tenThuTuc} ({thuTuc.maThuTuc})
+              </h2>
+              <Link
+                href={`/bieu-mau/${thuTuc.maThuTuc}/thiet-ke`}
+                className="text-sm font-semibold text-[#16325C] underline"
+              >
+                Tạo biểu mẫu trắng
+              </Link>
+            </div>
+            <table className="w-full text-sm">
+              <thead className="border-y border-[#D8E0EA] bg-[#F1F5F9] text-left text-xs font-bold uppercase text-[#475569]">
+                <tr>
+                  <th className="px-4 py-2">Phiên bản</th>
+                  <th className="px-4 py-2">Trạng thái</th>
+                  <th className="px-4 py-2">Người tạo</th>
+                  <th className="px-4 py-2">Thời điểm tạo</th>
+                  <th className="px-4 py-2">Thao tác</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ))}
+              </thead>
+              <tbody className="divide-y divide-[#D8E0EA]">
+                {thuTuc.danhSachPhienBan.map((p) => (
+                  <tr key={p.phienBan} data-testid="phien-ban">
+                    <td className="px-4 py-2 tabular-nums">{p.phienBan}</td>
+                    <td className={`px-4 py-2 font-medium ${p.trangThai === "ACTIVE" ? "text-[#166534]" : ""}`}>
+                      {NHAN_TRANG_THAI_PHIEN_BAN[p.trangThai]}
+                    </td>
+                    <td className="px-4 py-2">{p.tenNguoiTao ?? "—"}</td>
+                    <td className="px-4 py-2 tabular-nums whitespace-nowrap">{formatDateTime(p.ngayTao)}</td>
+                    <td className="space-x-3 px-4 py-2 whitespace-nowrap">
+                      <button
+                        type="button"
+                        className="font-semibold text-[#16325C] underline"
+                        onClick={() => xem(thuTuc.maThuTuc, p.phienBan)}
+                      >
+                        Xem trước
+                      </button>
+                      <Link
+                        className="font-semibold text-[#16325C] underline"
+                        href={`/bieu-mau/${thuTuc.maThuTuc}/thiet-ke?tu=${p.phienBan}`}
+                      >
+                        Chỉnh sửa
+                      </Link>
+                      {p.trangThai !== "ACTIVE" && (
+                        <button
+                          type="button"
+                          disabled={dangGui}
+                          className="font-semibold text-[#166534] underline disabled:opacity-60"
+                          onClick={() => kichHoat(thuTuc.maThuTuc, p.phienBan)}
+                        >
+                          Kích hoạt
+                        </button>
+                      )}
+                      {p.trangThai === "DRAFT" && (
+                        <button
+                          type="button"
+                          disabled={dangGui}
+                          className="font-semibold text-[#991B1B] underline disabled:opacity-60"
+                          onClick={() => xoa(thuTuc.maThuTuc, p.phienBan)}
+                        >
+                          Xóa
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ))}
     </section>
   );
 }

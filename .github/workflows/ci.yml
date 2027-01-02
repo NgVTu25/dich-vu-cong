@@ -14,6 +14,35 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  secrets:
+    name: secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # Chạy thẳng binary (MIT), không cần license như gitleaks-action với repo của tổ chức.
+      - name: Cài Gitleaks
+        run: |
+          file="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL -o "$RUNNER_TEMP/$file" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$file"
+          echo "$GITLEAKS_SHA256  $RUNNER_TEMP/$file" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$file" -C "$RUNNER_TEMP" gitleaks
+      # Quét từng commit của PR: secret thêm rồi xóa trong cùng PR vẫn bị bắt.
+      - name: Quét các commit của PR
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: '"$RUNNER_TEMP/gitleaks" git --redact --verbose --no-banner --log-opts="$BASE_SHA..$HEAD_SHA" .'
+      - name: Quét mã nguồn hiện tại
+        if: '!cancelled()'
+        run: '"$RUNNER_TEMP/gitleaks" dir --redact --verbose --no-banner .'
+
   backend:
     name: ${{ matrix.project }}
     runs-on: ubuntu-latest
@@ -33,6 +62,30 @@ jobs:
           java-version: 21
           cache: gradle
       - run: ./gradlew build --console=plain
+      - name: Tóm tắt coverage
+        if: always()
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import os, xml.etree.ElementTree as ET
+          path = "build/reports/jacoco/test/jacocoTestReport.xml"
+          print("### Coverage ${{ matrix.project }}")
+          if not os.path.exists(path):
+              print("Không có báo cáo (build lỗi trước khi test xong).")
+              raise SystemExit
+          print("| Chỉ số | Đã phủ | Tổng | Tỷ lệ |")
+          print("|---|---:|---:|---:|")
+          for c in ET.parse(path).getroot().findall("counter"):
+              covered, missed = int(c.get("covered")), int(c.get("missed"))
+              total = covered + missed
+              print(f"| {c.get('type')} | {covered} | {total} | {covered / total:.2%} |")
+          PY
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ${{ matrix.project }}-coverage
+          path: backend/${{ matrix.project }}/build/reports/jacoco/test
+          if-no-files-found: ignore
+          retention-days: 14
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
@@ -59,7 +112,9 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/${{ matrix.project }}/package-lock.json
       - run: npm ci
+      - run: npm run format:check
       - run: npm run lint
+      - run: npm run typecheck
       # Playwright tự build và chạy web; API được giả lập, trình duyệt là Chrome có sẵn trên máy chạy CI.
       - run: npm run test:e2e
         env:

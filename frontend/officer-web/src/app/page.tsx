@@ -9,9 +9,7 @@ export default function TrangChu() {
 
   return (
     <div className="mx-auto max-w-2xl gov-sheet border-t-[3px] border-t-[#16325C] p-6 sm:p-8">
-      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#16325C]">
-        Hệ thống Giải quyết TTHC
-      </p>
+      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#16325C]">Hệ thống Giải quyết TTHC</p>
       <h1 className="font-official mt-1 text-2xl font-bold text-[#172030]">Phân hệ cán bộ</h1>
       {!loading && user ? (
         <div className="mt-4 rounded border border-[#86EFAC] bg-[#F0FDF4] p-4 text-sm text-[#166534]">

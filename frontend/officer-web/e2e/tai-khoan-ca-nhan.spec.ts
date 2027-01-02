@@ -1,20 +1,33 @@
 /* Test sửa thông tin liên hệ và đổi mật khẩu (SCR-OFF-007, UT-S44), API được giả lập. */
 import { expect, test } from "@playwright/test";
 
-const USER = { id: "3", tenDangNhap: "canbo1", hoTen: "Lê Văn Cường", vaiTro: "OFFICER", email: "canbo1@example.vn", soDienThoai: "0912345600", donVi: "Công an phường Ba Đình" };
+const USER = {
+  id: "3",
+  tenDangNhap: "canbo1",
+  hoTen: "Lê Văn Cường",
+  vaiTro: "OFFICER",
+  email: "canbo1@example.vn",
+  soDienThoai: "0912345600",
+  donVi: "Công an phường Ba Đình",
+};
 
 test.beforeEach(async ({ page }) => {
   await page.route("**/api/**", (r) => r.fulfill({ json: [] }));
   await page.route("**/api/xac-thuc/toi", async (r) => {
     if (r.request().method() === "GET") return r.fulfill({ json: USER });
     const body = r.request().postDataJSON();
-    if (body.email === "trung@example.vn") return r.fulfill({ status: 409, json: { message: "Email đã được sử dụng bởi tài khoản khác." } });
+    if (body.email === "trung@example.vn")
+      return r.fulfill({ status: 409, json: { message: "Email đã được sử dụng bởi tài khoản khác." } });
     return r.fulfill({ json: { ...USER, ...body } });
   });
   await page.route("**/api/xac-thuc/toi/mat-khau", (r) =>
     r.request().postDataJSON().matKhauHienTai === "sai"
-      ? r.fulfill({ status: 400, json: { message: "Dữ liệu không hợp lệ.", fields: { matKhauHienTai: "Mật khẩu hiện tại không đúng." } } })
-      : r.fulfill({ status: 204 }));
+      ? r.fulfill({
+          status: 400,
+          json: { message: "Dữ liệu không hợp lệ.", fields: { matKhauHienTai: "Mật khẩu hiện tại không đúng." } },
+        })
+      : r.fulfill({ status: 204 }),
+  );
   await page.route("**/api/xac-thuc/dang-xuat", (r) => r.fulfill({ status: 204 }));
   await page.goto("/thong-tin-ca-nhan");
 });
