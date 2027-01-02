@@ -19,6 +19,10 @@ public record DongNhatKy(UUID id, Instant thoiDiem, ThaoTac thaoTac, UUID idNguo
         return taoDong(thaoTac, idNguoiThucHien, "FORM", idPhienBan, chiTiet);
     }
 
+    public static DongNhatKy veDonVi(ThaoTac thaoTac, UUID idNguoiThucHien, UUID idDonVi) {
+        return taoDong(thaoTac, idNguoiThucHien, "UNIT", idDonVi, null);
+    }
+
     private static DongNhatKy taoDong(ThaoTac thaoTac, UUID idNguoiThucHien, String loai, UUID idDoiTuong, String chiTiet) {
         return new DongNhatKy(UUID.randomUUID(), Instant.now(), thaoTac, idNguoiThucHien,
                 idDoiTuong == null ? null : loai, idDoiTuong, chiTiet);

@@ -43,11 +43,12 @@ public class TraCuuNhatKyService {
         List<NhatKy> danhSach = jdbc.query("""
                 SELECT k.ID, k.THOI_DIEM, k.THAO_TAC, k.LOAI_DOI_TUONG, k.CHI_TIET,
                        th.HO_TEN AS TEN_NGUOI_THUC_HIEN, th.VAI_TRO AS VAI_TRO_NGUOI_THUC_HIEN,
-                       COALESCE(tk.HO_TEN, h.MA_HO_SO) AS TEN_DOI_TUONG
+                       COALESCE(tk.HO_TEN, h.MA_HO_SO, dv.TEN_DON_VI) AS TEN_DOI_TUONG
                   FROM NHAT_KY_THAO_TAC k
                   LEFT JOIN NGUOI_DUNG th ON th.ID = k.ID_NGUOI_THUC_HIEN
                   LEFT JOIN NGUOI_DUNG tk ON k.LOAI_DOI_TUONG = 'ACCOUNT' AND tk.ID = k.ID_DOI_TUONG
                   LEFT JOIN HO_SO h ON k.LOAI_DOI_TUONG = 'APPLICATION' AND h.ID = k.ID_DOI_TUONG
+                  LEFT JOIN DON_VI dv ON k.LOAI_DOI_TUONG = 'UNIT' AND dv.ID = k.ID_DOI_TUONG
                 %s
                  ORDER BY k.THOI_DIEM DESC, k.ID DESC
                  LIMIT :kichThuoc OFFSET :viTriBatDau""".formatted(dieuKien), thamSo, (rs, i) -> new NhatKy(
