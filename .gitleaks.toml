@@ -28,3 +28,19 @@ description = "Báo nhầm: tên đối tượng S3 giả trong test"
 condition = "AND"
 paths = ['''(^|/)backend/officer-api/src/test/java/vn/tthc/officer/tep/LuuTruS3ServiceIT\.java$''']
 regexes = ['''^applications/2026/off/to$''']
+
+# Rule mặc định bỏ qua mật khẩu đơn giản và giá trị chứa từ phổ biến, nên bắt thêm theo tên biến của dự án.
+# Tham chiếu biến (${...}, $VAR) và giá trị rỗng không khớp.
+[[rules]]
+id = "dich-vu-cong-env-secret"
+description = "Giá trị viết cứng cho biến bí mật của dự án"
+regex = '''\b(JWT_SECRET|INTERNAL_API_KEY|DB_PASSWORD|POSTGRES_PASSWORD|FLYWAY_PASSWORD|S3_SECRET_KEY|S3_ACCESS_KEY)\b["']?[ \t]*[:=][ \t]*["']?([A-Za-z0-9][^\s"'$(){}<>,;]{5,})'''
+secretGroup = 2
+keywords = ["jwt_secret", "internal_api_key", "_password", "s3_secret_key", "s3_access_key"]
+
+[[allowlists]]
+description = "Tài khoản SeaweedFS chỉ dùng local"
+targetRules = ["dich-vu-cong-env-secret"]
+condition = "AND"
+paths = ['''(^|/)backend/(citizen|officer)-api/src/main/resources/application\.yml$''']
+regexes = ['''^tthc-(access|secret-local-only)$''']
