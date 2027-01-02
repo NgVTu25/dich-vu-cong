@@ -55,6 +55,8 @@ public class KiemTraBieuMau {
     private static final Pattern DINH_DANG_KHOA = Pattern.compile("^[A-Za-z][A-Za-z0-9_]{0,49}$");
     private static final Pattern MAU_DU_LIEU = Pattern.compile("\\{\\{\\s*(data|item)(\\.[A-Za-z][A-Za-z0-9_]*)+\\s*}}");
     private static final String NGUON_URL = "https://provinces.open-api.vn/api/v2/";
+    // Danh mục tỉnh, xã qua máy chủ web (V31); biểu mẫu cũ còn gọi thẳng NGUON_URL.
+    private static final Pattern NGUON_TINH_THANH = Pattern.compile("^/tinh-thanh(/\\{\\{ data\\.[A-Za-z][A-Za-z0-9_]* }})?$");
 
     /** Trả danh sách lý do không hợp lệ theo thứ tự gặp; rỗng là hợp lệ. */
     public List<String> kiemTra(JsonNode bieuMau) {
@@ -149,8 +151,9 @@ public class KiemTraBieuMau {
 
     private static void kiemTraNguonDanhSach(JsonNode tp, String khoa, Set<String> lyDo) {
         String nguon = tp.path("dataSrc").asString("");
+        String url = tp.path("data").path("url").asString("");
         boolean hopLe = nguon.isEmpty() || nguon.equals("values")
-                || nguon.equals("url") && tp.path("data").path("url").asString("").startsWith(NGUON_URL);
+                || nguon.equals("url") && (url.startsWith(NGUON_URL) || NGUON_TINH_THANH.matcher(url).matches());
         if (!hopLe) lyDo.add(khoa + " lấy danh sách từ nguồn không cho phép");
     }
 

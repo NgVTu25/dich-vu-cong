@@ -2,7 +2,10 @@
 package vn.tthc.citizen.thutuc;
 
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -58,7 +61,7 @@ class ThuTucApiTest {
                 .andExpect(jsonPath("$[0].maQuocGia").value("1.115978"))
                 .andExpect(jsonPath("$[0].soNgayXuLy").value(1))
                 .andExpect(jsonPath("$[0].lePhi").value("115.000đ"))
-                .andExpect(jsonPath("$[0].giayToYeuCau", hasSize(4)))
+                .andExpect(jsonPath("$[0].giayToYeuCau", hasSize(6)))
                 .andExpect(jsonPath("$[1].tenThuTuc").value("Đăng ký tạm trú"))
                 .andExpect(jsonPath("$[1].maQuocGia").value("1.116789"))
                 .andExpect(jsonPath("$[1].linhVuc").value("Đăng ký, quản lý cư trú"))
@@ -75,7 +78,7 @@ class ThuTucApiTest {
                 .andExpect(jsonPath("$[3].coQuanGiaiQuyet").value("Công an cấp xã nơi đăng ký thường trú"))
                 .andExpect(jsonPath("$[3].soNgayXuLy").value(7))
                 .andExpect(jsonPath("$[3].lePhi").value("10.000đ"))
-                .andExpect(jsonPath("$[3].giayToYeuCau", hasSize(9)));
+                .andExpect(jsonPath("$[3].giayToYeuCau", hasSize(4)));
     }
 
     @Test
@@ -91,9 +94,10 @@ class ThuTucApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.maThuTuc").value("TAM_TRU"))
                 .andExpect(jsonPath("$.maQuocGia").value("1.116789"))
-                .andExpect(jsonPath("$.giayToYeuCau[0].maGiayTo").value("CT01"))
+                .andExpect(jsonPath("$.giayToYeuCau[*].maGiayTo", contains("CT01", "CHO_O_HOP_PHAP", "QUAN_HE_NHAN_THAN")))
+                .andExpect(jsonPath("$.giayToYeuCau[*].batBuoc", contains(true, false, false)))
                 .andExpect(jsonPath("$.bieuMau.components[0].key").value("panelCoQuanThucHien"))
-                .andExpect(jsonPath("$.canCuPhapLy", notNullValue()))
+                .andExpect(jsonPath("$.canCuPhapLy", containsString("Thông tư 116/2026/TT-BCA")))
                 .andExpect(jsonPath("$.moTa", notNullValue()))
                 .andExpect(jsonPath("$.id").doesNotExist())
                 .andExpect(jsonPath("$.phienBan").doesNotExist())
@@ -107,11 +111,13 @@ class ThuTucApiTest {
                 .andExpect(jsonPath("$.maQuocGia").value("1.115978"))
                 .andExpect(jsonPath("$.soNgayXuLy").value(1))
                 .andExpect(jsonPath("$.lePhi").value("115.000đ"))
-                .andExpect(jsonPath("$.giayToYeuCau[0].maGiayTo").value("ANH_CHAN_DUNG_3X4"))
-                .andExpect(jsonPath("$.giayToYeuCau[0].loaiTep", contains("jpg", "jpeg", "png")))
-                .andExpect(jsonPath("$.giayToYeuCau[0].dungLuongToiDaKb").value(700))
-                .andExpect(jsonPath("$.giayToYeuCau[1].maGiayTo").value("GIAY_PHEP_LAI_XE"))
-                .andExpect(jsonPath("$.giayToYeuCau[1].ghiChu").value("Bắt buộc khi chọn Cấp đổi GPLX"));
+                .andExpect(jsonPath("$.canCuPhapLy", containsString("Thông tư 108/2026/TT-BCA")))
+                .andExpect(jsonPath("$.giayToYeuCau[*].maGiayTo", contains("GKSK_CHUNG_THUC_DIEN_TU", "HO_CHIEU",
+                        "GIAY_TO_DOI_CHIEU", "ANH_CHAN_DUNG_3X4", "GIAY_PHEP_LAI_XE", "CAN_CUOC_CONG_DAN")))
+                .andExpect(jsonPath("$.giayToYeuCau[*].batBuoc", everyItem(is(false))))
+                .andExpect(jsonPath("$.giayToYeuCau[0].ghiChu").value("Bắt buộc nếu không tra cứu bằng mã GKSK điện tử"))
+                .andExpect(jsonPath("$.giayToYeuCau[3].loaiTep", contains("jpg", "jpeg", "png")))
+                .andExpect(jsonPath("$.giayToYeuCau[3].dungLuongToiDaKb").value(700));
         chiTiet("TAM_VANG")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.maQuocGia").value("1.003677"))
@@ -121,8 +127,9 @@ class ThuTucApiTest {
                 .andExpect(jsonPath("$.tenThuTuc").value("Đăng ký thường trú"))
                 .andExpect(jsonPath("$.maQuocGia").value("1.116788"))
                 .andExpect(jsonPath("$.soNgayXuLy").value(7))
-                .andExpect(jsonPath("$.giayToYeuCau", hasSize(9)))
-                .andExpect(jsonPath("$.giayToYeuCau[0].maGiayTo").value("CT01"))
+                .andExpect(jsonPath("$.giayToYeuCau", hasSize(4)))
+                .andExpect(jsonPath("$.giayToYeuCau[*].maGiayTo",
+                        contains("CT01", "CHO_O_HOP_PHAP", "QUAN_HE_NHAN_THAN", "XAC_NHAN_DIEN_TICH")))
                 .andExpect(jsonPath("$.giayToYeuCau[0].batBuoc").value(true))
                 .andExpect(jsonPath("$.bieuMau.components[0].key").value("panelCoQuanThucHien"));
     }

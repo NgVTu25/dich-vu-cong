@@ -1,4 +1,4 @@
-/** Kiểm thử lược đồ hồ sơ và 4 biểu mẫu do migration V5, V6, V9, V25 tạo (TBL-002, TBL-008) trên PostgreSQL thật. */
+/** Kiểm thử lược đồ hồ sơ và 4 biểu mẫu do migration V5, V6, V9, V25, V31 tạo (TBL-002, TBL-008) trên PostgreSQL thật. */
 package vn.tthc.citizen.hoso;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -333,6 +333,48 @@ class HoSoMigrationIT {
         } finally {
             jdbc.update("DELETE FROM KIEM_TRA_XAC_MINH WHERE ID_HO_SO = ?", idHoSo);
             jdbc.update("DELETE FROM HO_SO WHERE ID = ?", idHoSo);
+        }
+    }
+
+    /** Chạy riêng trong schema ut_v31: hồ sơ cũ giữ nguyên biểu mẫu; quản trị đang có bản nháp và bản đã xóa với số lớn hơn. */
+    @Test
+    void v31_themPhienBanMoiVaGiuBieuMauCuaHoSoCu() {
+        flyway("ut_v31", "30").migrate();
+        String sqlHoSo = """
+                SELECT t.MA_THU_TUC, h.TRANG_THAI, h.DU_LIEU_TO_KHAI::text AS TO_KHAI, b.PHIEN_BAN, b.BIEU_MAU_JSON::text AS BIEU_MAU
+                  FROM ut_v31.HO_SO h JOIN ut_v31.THU_TUC t ON t.ID = h.ID_THU_TUC
+                  JOIN ut_v31.BIEU_MAU_THU_TUC b ON b.ID_THU_TUC = h.ID_THU_TUC AND b.PHIEN_BAN = h.PHIEN_BAN_BIEU_MAU
+                 ORDER BY t.MA_THU_TUC""";
+        jdbc.update("""
+                INSERT INTO ut_v31.HO_SO (ID, ID_THU_TUC, ID_NGUOI_NOP, TRANG_THAI, DU_LIEU_TO_KHAI, PHIEN_BAN_BIEU_MAU, NGUOI_TAO, NGUOI_SUA)
+                SELECT gen_random_uuid(), t.ID, n.ID, 'DRAFT', '{"truongHop":"THEO_DANH_SACH"}', t.PHIEN_BAN, n.ID, n.ID
+                  FROM ut_v31.THU_TUC t, ut_v31.NGUOI_DUNG n WHERE n.SO_CCCD = '001090000001'""");
+        jdbc.update("""
+                INSERT INTO ut_v31.BIEU_MAU_THU_TUC (ID, ID_THU_TUC, PHIEN_BAN, TRANG_THAI, BIEU_MAU_JSON, NGUOI_TAO, NGUOI_SUA)
+                SELECT gen_random_uuid(), ID, 50, 'DRAFT', '{}', NGUOI_SUA, NGUOI_SUA FROM ut_v31.THU_TUC WHERE MA_THU_TUC = 'TAM_TRU'""");
+        jdbc.update("UPDATE ut_v31.THU_TUC SET PHIEN_BAN_DA_XOA = 60 WHERE MA_THU_TUC = 'GPLX'");
+        List<Map<String, Object>> hoSoTruoc = jdbc.queryForList(sqlHoSo);
+        assertThat(hoSoTruoc).hasSize(4);
+
+        flyway("ut_v31", "31").migrate();
+
+        assertThat(jdbc.queryForList(sqlHoSo)).isEqualTo(hoSoTruoc);
+        for (Map<String, Object> hoSo : hoSoTruoc) {
+            String maThuTuc = (String) hoSo.get("ma_thu_tuc");
+            int phienBanCu = (int) hoSo.get("phien_ban");
+            int phienBanMoi = switch (maThuTuc) {
+                case "TAM_TRU" -> 51;
+                case "GPLX" -> 61;
+                default -> phienBanCu + 1;
+            };
+            assertThat(jdbc.queryForObject("""
+                    SELECT b.TRANG_THAI FROM ut_v31.BIEU_MAU_THU_TUC b JOIN ut_v31.THU_TUC t ON t.ID = b.ID_THU_TUC
+                     WHERE t.MA_THU_TUC = ? AND b.PHIEN_BAN = ?""", String.class, maThuTuc, phienBanCu)).as(maThuTuc).isEqualTo("ARCHIVED");
+            assertThat(jdbc.queryForList("""
+                    SELECT b.PHIEN_BAN FROM ut_v31.BIEU_MAU_THU_TUC b JOIN ut_v31.THU_TUC t ON t.ID = b.ID_THU_TUC
+                     WHERE t.MA_THU_TUC = ? AND b.TRANG_THAI = 'ACTIVE' AND b.PHIEN_BAN = t.PHIEN_BAN
+                       AND b.BIEU_MAU_JSON = t.BIEU_MAU_JSON AND b.BIEU_MAU_JSON::text NOT LIKE '%open-api.vn%'
+                       AND b.BIEU_MAU_JSON::text LIKE '%"/tinh-thanh"%'""", Integer.class, maThuTuc)).as(maThuTuc).containsExactly(phienBanMoi);
         }
     }
 
