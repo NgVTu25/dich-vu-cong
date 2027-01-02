@@ -16,6 +16,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.springframework.context.MessageSource;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -181,7 +182,7 @@ public class DonViService {
                 jdbc.update("DELETE FROM DIA_BAN_DON_VI WHERE ID = :idDong", Map.of("idDong", dong.id()));
             }
         }
-        // Chèn theo một thứ tự cố định để hai lần lưu đồng thời không khóa chéo nhau.
+        // Thứ tự cố định giảm khóa chéo; hai đơn vị hoán đổi địa bàn vẫn có thể deadlock, khi đó trả 409.
         SqlParameterSource[] dongMoi = moi.stream()
                 .sorted(Comparator.comparing(DiaBan::maThuTuc).thenComparing(DiaBan::maTinh)
                         .thenComparing(d -> d.maXa() == null ? 0 : d.maXa()))
@@ -200,7 +201,7 @@ public class DonViService {
                                                     NGUOI_TAO, NGUOI_SUA)
                         VALUES (:id, :idDonVi, :maThuTuc, :maTinh, :maXa, :ngay, :maQuanTri, :maQuanTri)""", dongMoi);
             }
-        } catch (DuplicateKeyException e) {
+        } catch (DuplicateKeyException | PessimisticLockingFailureException e) {
             throw trung();
         }
         ghiNhatKy(ThaoTac.UNIT_AREA_UPDATE, id);

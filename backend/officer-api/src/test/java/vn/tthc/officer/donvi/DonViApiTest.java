@@ -275,6 +275,47 @@ class DonViApiTest {
         assertThat(diaBanTrongCsdl()).hasSize(1);
     }
 
+    @Test
+    void haiDonViHoanDoiDiaBanCungLucKhongTraVe500() throws Exception {
+        String a = tao("CAX-01", "CONG_AN_XA", 4);
+        String b = tao("CAX-02", "CONG_AN_XA", 5);
+        String token = token("admin");
+        for (int lan = 0; lan < 20; lan++) {
+            jdbc.update("DELETE FROM DIA_BAN_DON_VI");
+            luuDiaBan(a, List.of(dong("TAM_TRU", 4))).andExpect(status().isNoContent());
+            luuDiaBan(b, List.of(dong("TAM_VANG", 4))).andExpect(status().isNoContent());
+
+            var ketQua = List.of(Map.entry(a, "TAM_VANG"), Map.entry(b, "TAM_TRU")).stream()
+                    .map(yeuCau -> CompletableFuture.supplyAsync(() -> {
+                        try {
+                            return gui(false, GOC + "/" + yeuCau.getKey() + "/dia-ban",
+                                    Map.of("diaBan", List.of(dong(yeuCau.getValue(), 4))), token)
+                                    .andReturn().getResponse().getStatus();
+                        } catch (Exception e) {
+                            throw new IllegalStateException(e);
+                        }
+                    }))
+                    .toList();
+
+            assertThat(ketQua.stream().map(CompletableFuture::join).toList()).isSubsetOf(204, 409);
+        }
+    }
+
+    @Test
+    void ngungDonViVanGiuDiaBanVaPhanCong() throws Exception {
+        String id = tao("CAX-01", "CONG_AN_XA", 4);
+        luuDiaBan(id, List.of(dong("TAM_TRU", 4))).andExpect(status().isNoContent());
+        jdbc.update("INSERT INTO CAN_BO_LINH_VUC (ID_CAN_BO, ID_DON_VI, LINH_VUC, NGUOI_TAO, NGUOI_SUA) "
+                + "SELECT ID, ?::uuid, 'Đăng ký, quản lý cư trú', ID, ID FROM NGUOI_DUNG WHERE TEN_DANG_NHAP = 'canbo1'", id);
+        Map<String, Object> sua = donVi("CAX-01", "CONG_AN_XA", 4);
+        sua.put("dangHoatDong", false);
+
+        gui(false, GOC + "/" + id, sua, token("admin")).andExpect(status().isNoContent());
+
+        assertThat(diaBanTrongCsdl()).containsExactly("TAM_TRU:2027-01-02:-");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM CAN_BO_LINH_VUC", Long.class)).isEqualTo(1);
+    }
+
     @ParameterizedTest
     @CsvSource({
             "CONG_AN_XA, GPLX,    4, diaBan[0].maThuTuc",
