@@ -3,6 +3,9 @@ package vn.tthc.officer.taikhoan;
 
 import static vn.tthc.officer.common.DocCot.layThoiDiem;
 
+import java.sql.Array;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -48,19 +51,26 @@ public class TaiKhoanCanBoService {
     }
 
     public record TaiKhoanCanBo(UUID id, String tenDangNhap, String hoTen, String donVi, String trangThai,
-                                Instant ngayTao) {}
+                                Instant ngayTao, UUID idDonVi, String tenDonVi, List<String> linhVuc) {}
 
     @Transactional(readOnly = true, timeout = 5)
     public KetQuaTrang<TaiKhoanCanBo> layDanhSach(int trang, int kichThuoc) {
         Map<String, Object> thamSo = Map.of("kichThuoc", kichThuoc, "viTriBatDau", (long) trang * kichThuoc);
         List<TaiKhoanCanBo> danhSach = jdbc.query("""
-                SELECT ID, TEN_DANG_NHAP, HO_TEN, DON_VI, TRANG_THAI, NGAY_TAO
-                  FROM NGUOI_DUNG
-                 WHERE VAI_TRO = 'OFFICER'
-                 ORDER BY NGAY_TAO DESC, ID
+                SELECT n.ID, n.TEN_DANG_NHAP, n.HO_TEN, n.DON_VI, n.TRANG_THAI, n.NGAY_TAO,
+                       p.ID_DON_VI, p.TEN_DON_VI, p.LINH_VUC
+                  FROM NGUOI_DUNG n
+                  LEFT JOIN LATERAL (
+                       SELECT c.ID_DON_VI, d.TEN_DON_VI, array_agg(c.LINH_VUC ORDER BY c.LINH_VUC) AS LINH_VUC
+                         FROM CAN_BO_LINH_VUC c JOIN DON_VI d ON d.ID = c.ID_DON_VI
+                        WHERE c.ID_CAN_BO = n.ID
+                        GROUP BY c.ID_DON_VI, d.TEN_DON_VI) p ON TRUE
+                 WHERE n.VAI_TRO = 'OFFICER'
+                 ORDER BY n.NGAY_TAO DESC, n.ID
                  LIMIT :kichThuoc OFFSET :viTriBatDau""", thamSo, (rs, i) -> new TaiKhoanCanBo(
                 rs.getObject("id", UUID.class), rs.getString("ten_dang_nhap"), rs.getString("ho_ten"),
-                rs.getString("don_vi"), rs.getString("trang_thai"), layThoiDiem(rs, "ngay_tao")));
+                rs.getString("don_vi"), rs.getString("trang_thai"), layThoiDiem(rs, "ngay_tao"),
+                rs.getObject("id_don_vi", UUID.class), rs.getString("ten_don_vi"), layMang(rs, "linh_vuc")));
         Long tongSo = jdbc.queryForObject("SELECT count(*) FROM NGUOI_DUNG WHERE VAI_TRO = 'OFFICER'",
                 Map.of(), Long.class);
         return KetQuaTrang.tao(danhSach, trang, kichThuoc, tongSo == null ? 0 : tongSo);
@@ -179,6 +189,11 @@ public class TaiKhoanCanBoService {
 
     private void themLoi(Map<String, String> loiTruong, String truong, String ma, Object... thamSo) {
         loiTruong.put(truong, messages.getMessage(ma, thamSo, Params.VI));
+    }
+
+    private static List<String> layMang(ResultSet rs, String cot) throws SQLException {
+        Array mang = rs.getArray(cot);
+        return mang == null ? List.of() : List.of((String[]) mang.getArray());
     }
 
     private static ApiException khongTimThay() {
