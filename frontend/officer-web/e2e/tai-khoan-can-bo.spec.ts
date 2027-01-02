@@ -1,4 +1,4 @@
-/* Test màn quản trị tài khoản cán bộ (SCR-OFF-012), giả lập API. */
+/* Test màn quản trị tài khoản cán bộ (SCR-OFF-014), giả lập API. */
 import { expect, test, type Page } from "@playwright/test";
 
 const ADMIN = { id: "1", tenDangNhap: "admin", hoTen: "Quản trị hệ thống", vaiTro: "ADMIN", donVi: "Công an phường Ba Đình" };
