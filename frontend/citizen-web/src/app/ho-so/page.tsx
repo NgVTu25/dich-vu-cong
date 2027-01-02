@@ -14,7 +14,12 @@ import type { HoSoTomTat, KetQuaTrang, ThuTucTomTat } from "@/lib/types";
 
 export default function TrangHoSoCuaToi() {
   const user = useRequireAuth();
-  if (!user) return <p role="status" className="text-sm text-[#57534E]">Đang tải...</p>;
+  if (!user)
+    return (
+      <p role="status" className="text-sm text-[#57534E]">
+        Đang tải...
+      </p>
+    );
   // key: người khác đăng nhập thì bộ lọc trở về mặc định.
   return <DanhSachHoSo key={user.id} />;
 }
@@ -30,7 +35,9 @@ function DanhSachHoSo() {
 
   useEffect(() => {
     // Lỗi thì chỉ thiếu lựa chọn lọc theo thủ tục, danh sách hồ sơ vẫn dùng được.
-    api<ThuTucTomTat[]>("/api/thu-tuc").then(setThuTuc).catch(() => {});
+    api<ThuTucTomTat[]>("/api/thu-tuc")
+      .then(setThuTuc)
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -54,7 +61,12 @@ function DanhSachHoSo() {
   }
 
   async function xoaNhap(h: HoSoTomTat) {
-    if (!window.confirm(`Xóa hồ sơ nháp "${h.tenThuTuc}" (sửa lần cuối ${formatDateTime(h.ngaySua)})? Tờ khai và tệp đính kèm sẽ mất hẳn.`)) return;
+    if (
+      !window.confirm(
+        `Xóa hồ sơ nháp "${h.tenThuTuc}" (sửa lần cuối ${formatDateTime(h.ngaySua)})? Tờ khai và tệp đính kèm sẽ mất hẳn.`,
+      )
+    )
+      return;
     setDangXoa(true);
     try {
       await xoaHoSoNhap(h.id);
@@ -71,26 +83,56 @@ function DanhSachHoSo() {
   return (
     <section className="space-y-4">
       <h1 className="font-official text-2xl font-bold text-[#7A1111]">Hồ sơ của tôi</h1>
-      <form role="search" onSubmit={khiLoc} className="gov-sheet grid items-end gap-4 p-4 md:grid-cols-[1fr_1fr_1fr_auto]">
+      <form
+        role="search"
+        onSubmit={khiLoc}
+        className="gov-sheet grid items-end gap-4 p-4 md:grid-cols-[1fr_1fr_1fr_auto]"
+      >
         <SelectField label="Trạng thái" name="trangThai" onChange={(e) => e.target.form!.requestSubmit()}>
           <option value="">Tất cả</option>
-          {Object.entries(NHAN_TRANG_THAI_HO_SO).map(([ma, nhan]) => <option key={ma} value={ma}>{nhan}</option>)}
+          {Object.entries(NHAN_TRANG_THAI_HO_SO).map(([ma, nhan]) => (
+            <option key={ma} value={ma}>
+              {nhan}
+            </option>
+          ))}
         </SelectField>
         <SelectField label="Thủ tục" name="maThuTuc" onChange={(e) => e.target.form!.requestSubmit()}>
           <option value="">Tất cả</option>
-          {thuTuc.map((t) => <option key={t.maThuTuc} value={t.maThuTuc}>{t.tenThuTuc}</option>)}
+          {thuTuc.map((t) => (
+            <option key={t.maThuTuc} value={t.maThuTuc}>
+              {t.tenThuTuc}
+            </option>
+          ))}
         </SelectField>
         <Field label="Mã hồ sơ" name="maHoSo" type="search" placeholder="HS-20261223-000001" />
         <Button type="submit">Tìm</Button>
       </form>
       {loi && <Alert>{loi}</Alert>}
-      {!duLieu && !loi && <p role="status" className="text-sm text-[#57534E]">Đang tải...</p>}
-      {duLieu?.tongSo === 0 && <p className="gov-sheet p-5 text-sm text-[#57534E]">{loc ? "Không có hồ sơ phù hợp." : "Bạn chưa có hồ sơ nào."}</p>}
+      {!duLieu && !loi && (
+        <p role="status" className="text-sm text-[#57534E]">
+          Đang tải...
+        </p>
+      )}
+      {duLieu?.tongSo === 0 && (
+        <p className="gov-sheet p-5 text-sm text-[#57534E]">
+          {loc ? "Không có hồ sơ phù hợp." : "Bạn chưa có hồ sơ nào."}
+        </p>
+      )}
       {duLieu && duLieu.tongSo > 0 && (
         <div className="gov-sheet overflow-x-auto">
-          <table className="w-full text-sm [&_td]:px-4 [&_td]:py-2.5 [&_th]:px-4 [&_th]:py-2.5" data-testid="application-list">
+          <table
+            className="w-full text-sm [&_td]:px-4 [&_td]:py-2.5 [&_th]:px-4 [&_th]:py-2.5"
+            data-testid="application-list"
+          >
             <thead className="border-b border-[#E2DCD0] bg-[#F5EFE6] text-left text-xs font-bold uppercase text-[#57534E]">
-              <tr><th>Mã hồ sơ</th><th>Thủ tục</th><th>Ngày nộp</th><th>Hạn giải quyết</th><th>Trạng thái</th><th>Thao tác</th></tr>
+              <tr>
+                <th>Mã hồ sơ</th>
+                <th>Thủ tục</th>
+                <th>Ngày nộp</th>
+                <th>Hạn giải quyết</th>
+                <th>Trạng thái</th>
+                <th>Thao tác</th>
+              </tr>
             </thead>
             <tbody className="divide-y divide-[#E2DCD0]">
               {duLieu.danhSach.map((h) => (
@@ -99,19 +141,32 @@ function DanhSachHoSo() {
                   <td>
                     {h.tenThuTuc}
                     {/* Nháp chưa có mã và ngày nộp, nên cần mốc này để phân biệt các nháp cùng thủ tục. */}
-                    {h.trangThai === "DRAFT" && <span className="block text-xs text-[#57534E]">Sửa lần cuối {formatDateTime(h.ngaySua)}</span>}
+                    {h.trangThai === "DRAFT" && (
+                      <span className="block text-xs text-[#57534E]">Sửa lần cuối {formatDateTime(h.ngaySua)}</span>
+                    )}
                   </td>
                   <td className="tabular-nums whitespace-nowrap">{formatDateTime(h.ngayNop)}</td>
                   <td className="tabular-nums whitespace-nowrap">{formatDate(h.hanGiaiQuyet)}</td>
-                  <td><NhanTrangThai trangThai={h.trangThai} /></td>
+                  <td>
+                    <NhanTrangThai trangThai={h.trangThai} />
+                  </td>
                   <td className="space-x-3 whitespace-nowrap font-semibold text-[#8B1515] [&_a:hover]:underline">
-                    <Link href={`/ho-so/${h.id}`} aria-label={`Xem ${h.maHoSo ?? `nháp ${h.tenThuTuc}`}`}>Xem</Link>
+                    <Link href={`/ho-so/${h.id}`} aria-label={`Xem ${h.maHoSo ?? `nháp ${h.tenThuTuc}`}`}>
+                      Xem
+                    </Link>
                     {h.trangThai === "DRAFT" && (
                       <Link href={`/thu-tuc/${encodeURIComponent(h.maThuTuc)}/nop-ho-so`}>Tiếp tục kê khai</Link>
                     )}
                     {h.trangThai === "DRAFT" && (
-                      <button type="button" className="font-semibold hover:underline disabled:opacity-60" disabled={dangXoa}
-                        aria-label={`Xóa nháp ${h.tenThuTuc}`} onClick={() => xoaNhap(h)}>Xóa</button>
+                      <button
+                        type="button"
+                        className="font-semibold hover:underline disabled:opacity-60"
+                        disabled={dangXoa}
+                        aria-label={`Xóa nháp ${h.tenThuTuc}`}
+                        onClick={() => xoaNhap(h)}
+                      >
+                        Xóa
+                      </button>
                     )}
                     {h.trangThai === "NEED_SUPPLEMENT" && <Link href={`/ho-so/${h.id}/bo-sung`}>Bổ sung hồ sơ</Link>}
                   </td>
@@ -123,9 +178,13 @@ function DanhSachHoSo() {
       )}
       {duLieu && duLieu.tongSoTrang > 1 && (
         <div className="flex items-center gap-3 text-sm tabular-nums">
-          <Button type="button" disabled={trang === 0} onClick={() => setTrang(trang - 1)}>Trước</Button>
+          <Button type="button" disabled={trang === 0} onClick={() => setTrang(trang - 1)}>
+            Trước
+          </Button>
           Trang {trang + 1} / {duLieu.tongSoTrang}
-          <Button type="button" disabled={trang + 1 >= duLieu.tongSoTrang} onClick={() => setTrang(trang + 1)}>Sau</Button>
+          <Button type="button" disabled={trang + 1 >= duLieu.tongSoTrang} onClick={() => setTrang(trang + 1)}>
+            Sau
+          </Button>
         </div>
       )}
     </section>

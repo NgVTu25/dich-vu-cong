@@ -1,6 +1,8 @@
 /* Thành phần biểu mẫu chuẩn dùng lại trong cổng nghiệp vụ cán bộ. */
 export function Field({
-  label, error, ...props
+  label,
+  error,
+  ...props
 }: React.InputHTMLAttributes<HTMLInputElement> & { label: string; error?: string }) {
   return (
     <label className="block text-sm">
@@ -19,8 +21,11 @@ export function Field({
 
 export function Notice({ children }: { children: React.ReactNode }) {
   return (
-    <div role="status" data-testid="form-notice"
-         className="rounded border border-[#86EFAC] border-l-4 border-l-[#166534] bg-[#F0FDF4] px-3.5 py-2.5 text-sm text-[#166534]">
+    <div
+      role="status"
+      data-testid="form-notice"
+      className="rounded border border-[#86EFAC] border-l-4 border-l-[#166534] bg-[#F0FDF4] px-3.5 py-2.5 text-sm text-[#166534]"
+    >
       {children}
     </div>
   );
@@ -28,8 +33,11 @@ export function Notice({ children }: { children: React.ReactNode }) {
 
 export function Alert({ children }: { children: React.ReactNode }) {
   return (
-    <div role="alert" data-testid="form-error"
-         className="rounded border border-[#FCA5A5] border-l-4 border-l-[#B91C1C] bg-[#FEF2F2] px-3.5 py-2.5 text-sm text-[#991B1B]">
+    <div
+      role="alert"
+      data-testid="form-error"
+      className="rounded border border-[#FCA5A5] border-l-4 border-l-[#B91C1C] bg-[#FEF2F2] px-3.5 py-2.5 text-sm text-[#991B1B]"
+    >
       {children}
     </div>
   );

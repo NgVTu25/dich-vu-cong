@@ -7,7 +7,11 @@ export function formatDate(isoDate: string | null | undefined): string {
 
 export function formatDateTime(instant: string | null | undefined): string {
   if (!instant) return "";
-  return new Date(instant).toLocaleString("en-GB", { timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short" });
+  return new Date(instant).toLocaleString("en-GB", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    dateStyle: "short",
+    timeStyle: "short",
+  });
 }
 
 export function formatSize(bytes: number): string {

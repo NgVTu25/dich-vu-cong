@@ -36,11 +36,20 @@ export function KeKhai(props: Props) {
   // Next.js giữ trang đã rời ở dạng ẩn; đổi key để lần mở sau không còn tờ khai cũ hoặc của người khác.
   useEffect(() => () => setLanMo((n) => n + 1), []);
 
-  if (loading) return <p role="status" className="text-sm text-[#57534E]">Đang tải...</p>;
+  if (loading)
+    return (
+      <p role="status" className="text-sm text-[#57534E]">
+        Đang tải...
+      </p>
+    );
   if (!user) {
     return (
       <p className="gov-sheet p-5 text-sm">
-        Vui lòng <Link href="/dang-nhap" className="font-semibold text-[#A61C1C] underline">đăng nhập</Link> để nộp hồ sơ.
+        Vui lòng{" "}
+        <Link href="/dang-nhap" className="font-semibold text-[#A61C1C] underline">
+          đăng nhập
+        </Link>{" "}
+        để nộp hồ sơ.
       </p>
     );
   }
@@ -112,7 +121,9 @@ function NoiDungKeKhai({ maThuTuc, idBoSung }: Props) {
 
   async function luuToKhai() {
     const banGui = JSON.stringify(layDuLieu());
-    const hoSo = idHoSo ? await luuHoSoNhap(idHoSo, layDuLieu()) : await taoHoSoNhap(maThuTuc!, layDuLieu(), banDau!.thuTuc.phienBanBieuMau);
+    const hoSo = idHoSo
+      ? await luuHoSoNhap(idHoSo, layDuLieu())
+      : await taoHoSoNhap(maThuTuc!, layDuLieu(), banDau!.thuTuc.phienBanBieuMau);
     banDaLuu.current = banGui;
     setIdHoSo(hoSo.id);
     return hoSo.id;
@@ -126,59 +137,77 @@ function NoiDungKeKhai({ maThuTuc, idBoSung }: Props) {
     ganLoiGiayTo(maGiayTo, layThongBaoLoi(e));
   }
 
-  const khiLuuNhap = () => thucHien(async () => {
-    await luuToKhai();
-    setThongBao(msg("MSG-I003"));
-  });
+  const khiLuuNhap = () =>
+    thucHien(async () => {
+      await luuToKhai();
+      setThongBao(msg("MSG-I003"));
+    });
 
-  const khiTaiLen = (maGiayTo: string, tep: File) => thucHien(async () => {
-    ganLoiGiayTo(maGiayTo, "");
-    try {
-      const tepMoi = await taiTepLen(idHoSo ?? (await luuToKhai()), maGiayTo, tep);
-      setTepDinhKem((cu) => [...cu, tepMoi]);
-    } catch (e) {
-      baoLoiGiayTo(maGiayTo, e);
-    }
-  });
+  const khiTaiLen = (maGiayTo: string, tep: File) =>
+    thucHien(async () => {
+      ganLoiGiayTo(maGiayTo, "");
+      try {
+        const tepMoi = await taiTepLen(idHoSo ?? (await luuToKhai()), maGiayTo, tep);
+        setTepDinhKem((cu) => [...cu, tepMoi]);
+      } catch (e) {
+        baoLoiGiayTo(maGiayTo, e);
+      }
+    });
 
-  const khiXoa = (tep: ThongTinTep) => thucHien(async () => {
-    try {
-      await xoaTep(idHoSo!, tep.id);
-      setTepDinhKem((cu) => cu.filter((t) => t.id !== tep.id));
-    } catch (e) {
-      baoLoiGiayTo(tep.maGiayTo, e);
-    }
-  });
+  const khiXoa = (tep: ThongTinTep) =>
+    thucHien(async () => {
+      try {
+        await xoaTep(idHoSo!, tep.id);
+        setTepDinhKem((cu) => cu.filter((t) => t.id !== tep.id));
+      } catch (e) {
+        baoLoiGiayTo(tep.maGiayTo, e);
+      }
+    });
 
-  const khiNop = () => thucHien(async () => {
-    try {
-      await formio.current!.submit();
-    } catch {
-      return; // Form.io đã hiện lỗi dưới từng ô và danh sách lỗi ở đầu tờ khai.
-    }
-    formio.current!.setAlert(false);
-    let id = idHoSo;
-    try {
-      id = await luuToKhai();
-      setDaNop(idBoSung ? await nopBoSungHoSo(id, ghiChu) : await nopHoSo(id));
-    } catch (e) {
-      // Máy chủ có thể đã nhận hồ sơ nhưng phản hồi bị mất, nên đọc lại trước khi báo lỗi.
-      const hoSo = id && (await layHoSo(id).catch(() => null));
-      if (hoSo && hoSo.trangThai !== (idBoSung ? "NEED_SUPPLEMENT" : "DRAFT")) return setDaNop(hoSo);
-      if (e instanceof ApiError && e.code === "MSG-E015" && e.fields) setLoiGiayTo(e.fields);
-      throw e;
-    }
-  });
+  const khiNop = () =>
+    thucHien(async () => {
+      try {
+        await formio.current!.submit();
+      } catch {
+        return; // Form.io đã hiện lỗi dưới từng ô và danh sách lỗi ở đầu tờ khai.
+      }
+      formio.current!.setAlert(false);
+      let id = idHoSo;
+      try {
+        id = await luuToKhai();
+        setDaNop(idBoSung ? await nopBoSungHoSo(id, ghiChu) : await nopHoSo(id));
+      } catch (e) {
+        // Máy chủ có thể đã nhận hồ sơ nhưng phản hồi bị mất, nên đọc lại trước khi báo lỗi.
+        const hoSo = id && (await layHoSo(id).catch(() => null));
+        if (hoSo && hoSo.trangThai !== (idBoSung ? "NEED_SUPPLEMENT" : "DRAFT")) return setDaNop(hoSo);
+        if (e instanceof ApiError && e.code === "MSG-E015" && e.fields) setLoiGiayTo(e.fields);
+        throw e;
+      }
+    });
 
-  if (!banDau) return loi ? <Alert>{loi}</Alert> : <p role="status" className="text-sm text-[#57534E]">Đang tải...</p>;
+  if (!banDau)
+    return loi ? (
+      <Alert>{loi}</Alert>
+    ) : (
+      <p role="status" className="text-sm text-[#57534E]">
+        Đang tải...
+      </p>
+    );
 
   const { thuTuc, nhap } = banDau;
   if (daNop) {
     return (
       <div className="gov-sheet space-y-4 p-6" data-testid="submit-success">
         <Notice>{msg(idBoSung ? "MSG-I018" : "MSG-I002", daNop.maHoSo ?? "", formatDate(daNop.hanGiaiQuyet))}</Notice>
-        <Link href="/" className="inline-block text-sm font-medium text-[#8B1515] hover:underline">← Danh mục thủ tục</Link>
-        <Link href={`/ho-so/${daNop.id}`} className="ml-4 inline-block text-sm font-medium text-[#8B1515] hover:underline">Xem hồ sơ</Link>
+        <Link href="/" className="inline-block text-sm font-medium text-[#8B1515] hover:underline">
+          ← Danh mục thủ tục
+        </Link>
+        <Link
+          href={`/ho-so/${daNop.id}`}
+          className="ml-4 inline-block text-sm font-medium text-[#8B1515] hover:underline"
+        >
+          Xem hồ sơ
+        </Link>
       </div>
     );
   }
@@ -187,7 +216,9 @@ function NoiDungKeKhai({ maThuTuc, idBoSung }: Props) {
     return (
       <div className="space-y-4">
         <Alert>{msg("MSG-E030")}</Alert>
-        <Link href={`/ho-so/${idBoSung}`} className="inline-block text-sm font-medium text-[#8B1515] hover:underline">Xem hồ sơ</Link>
+        <Link href={`/ho-so/${idBoSung}`} className="inline-block text-sm font-medium text-[#8B1515] hover:underline">
+          Xem hồ sơ
+        </Link>
       </div>
     );
   }
@@ -203,7 +234,9 @@ function NoiDungKeKhai({ maThuTuc, idBoSung }: Props) {
         ← {idBoSung ? `Hồ sơ ${nhap?.maHoSo}` : thuTuc.tenThuTuc}
       </Link>
       <div className="gov-sheet border-t-[3px] border-t-[#A61C1C] px-5 py-4">
-        <h1 className="font-official text-2xl font-bold">{idBoSung ? "Bổ sung hồ sơ" : "Nộp hồ sơ"}: {thuTuc.tenThuTuc}</h1>
+        <h1 className="font-official text-2xl font-bold">
+          {idBoSung ? "Bổ sung hồ sơ" : "Nộp hồ sơ"}: {thuTuc.tenThuTuc}
+        </h1>
         {nhap && !idBoSung && <p className="mt-1 text-xs text-[#57534E]">Đang tiếp tục hồ sơ nháp đã lưu.</p>}
       </div>
 
@@ -241,7 +274,9 @@ function NoiDungKeKhai({ maThuTuc, idBoSung }: Props) {
 
       {idBoSung && (
         <label className="gov-sheet block p-5 text-sm">
-          <span className="mb-1 block font-semibold text-[#292524]">Ghi chú phản hồi (không bắt buộc, tối đa {GHI_CHU_TOI_DA} ký tự)</span>
+          <span className="mb-1 block font-semibold text-[#292524]">
+            Ghi chú phản hồi (không bắt buộc, tối đa {GHI_CHU_TOI_DA} ký tự)
+          </span>
           <textarea
             name="ghiChu"
             rows={3}
@@ -259,7 +294,12 @@ function NoiDungKeKhai({ maThuTuc, idBoSung }: Props) {
           {loi}
           {loi === msg("MSG-E025") && (
             // Mở thẻ mới để tờ khai chưa lưu ở thẻ này không bị mất.
-            <> <Link href="/dang-nhap" target="_blank" className="font-semibold underline">Đăng nhập ở thẻ mới</Link></>
+            <>
+              {" "}
+              <Link href="/dang-nhap" target="_blank" className="font-semibold underline">
+                Đăng nhập ở thẻ mới
+              </Link>
+            </>
           )}
         </Alert>
       )}
@@ -273,7 +313,9 @@ function NoiDungKeKhai({ maThuTuc, idBoSung }: Props) {
         >
           Lưu nháp
         </button>
-        <Button type="button" onClick={khiNop} disabled={khoa}>{idBoSung ? "Gửi bổ sung" : "Nộp hồ sơ"}</Button>
+        <Button type="button" onClick={khiNop} disabled={khoa}>
+          {idBoSung ? "Gửi bổ sung" : "Nộp hồ sơ"}
+        </Button>
       </div>
     </article>
   );

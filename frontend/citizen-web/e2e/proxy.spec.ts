@@ -15,11 +15,13 @@ test.describe("Chuyển tiếp API qua Next.js", () => {
     khoaNhan = [];
     server = createServer((req, res) => {
       let body = "";
-      req.on("data", (chunk) => (body += chunk)).on("end", () => {
-        khoaNhan.push(req.headers["x-internal-key"]);
-        seen.push({ method: req.method, url: req.url, authorization: req.headers.authorization, body });
-        res.writeHead(409, { "Content-Type": "application/json" }).end(JSON.stringify({ message: "từ backend" }));
-      });
+      req
+        .on("data", (chunk) => (body += chunk))
+        .on("end", () => {
+          khoaNhan.push(req.headers["x-internal-key"]);
+          seen.push({ method: req.method, url: req.url, authorization: req.headers.authorization, body });
+          res.writeHead(409, { "Content-Type": "application/json" }).end(JSON.stringify({ message: "từ backend" }));
+        });
     });
     await new Promise<void>((resolve, reject) => server.once("error", reject).listen(Number(BACKEND.port), resolve));
   });
@@ -29,10 +31,15 @@ test.describe("Chuyển tiếp API qua Next.js", () => {
   });
 
   test("Giữ nguyên method, đường dẫn, body và mã lỗi; không lộ địa chỉ backend", async ({ request }) => {
-    const res = await request.post("/api/ho-so?x=1", { headers: { Origin: process.env.E2E_BASE_URL! }, data: { tenDangNhap: "u" } });
+    const res = await request.post("/api/ho-so?x=1", {
+      headers: { Origin: process.env.E2E_BASE_URL! },
+      data: { tenDangNhap: "u" },
+    });
     expect(res.status()).toBe(409);
     expect(await res.json()).toEqual({ message: "từ backend" });
-    expect(seen).toEqual([{ method: "POST", url: "/api/ho-so?x=1", authorization: undefined, body: '{"tenDangNhap":"u"}' }]);
+    expect(seen).toEqual([
+      { method: "POST", url: "/api/ho-so?x=1", authorization: undefined, body: '{"tenDangNhap":"u"}' },
+    ]);
     expect(JSON.stringify(res.headers())).not.toContain(BACKEND.host);
   });
 
@@ -42,7 +49,9 @@ test.describe("Chuyển tiếp API qua Next.js", () => {
     expect(seen.map((r) => r.url)).toEqual(["/p/", "/p/1?depth=2"]);
   });
 
-  test("Request không có token thì gắn khóa nội bộ, có token thì không; bỏ khóa do trình duyệt gửi; không gửi khóa cho API tỉnh/xã", async ({ request }) => {
+  test("Request không có token thì gắn khóa nội bộ, có token thì không; bỏ khóa do trình duyệt gửi; không gửi khóa cho API tỉnh/xã", async ({
+    request,
+  }) => {
     await request.get("/api/thu-tuc", { headers: { "X-Internal-Key": "gia-mao" } });
     await request.get("/api/ho-so", { headers: { "X-Internal-Key": "gia-mao", Cookie: "tthc_citizen_token=t" } });
     await request.get("/tinh-thanh/1");
@@ -56,7 +65,9 @@ test("Backend không chạy thì trang đăng nhập hiện MSG-E999", async ({ 
   await page.getByLabel("Tên đăng nhập").fill("u");
   await page.getByLabel("Mật khẩu").fill("p");
   await page.getByRole("button", { name: "Đăng nhập" }).click();
-  await expect(page.getByTestId("form-error")).toHaveText(/^Hệ thống đang bận, vui lòng thử lại sau\. Mã tra cứu: [0-9a-f-]{36}$/);
+  await expect(page.getByTestId("form-error")).toHaveText(
+    /^Hệ thống đang bận, vui lòng thử lại sau\. Mã tra cứu: [0-9a-f-]{36}$/,
+  );
 });
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -71,7 +82,8 @@ test.describe("Mã tra cứu (DD_F-CM-003)", () => {
       maNhan.push(req.headers["x-trace-id"]);
       const traLoi = (status: number, body: unknown) =>
         res.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(body));
-      if (req.url === "/api/xac-thuc/toi") return traLoi(200, { id: "1", tenDangNhap: "u", hoTen: "Người Thử", vaiTro: "CITIZEN" });
+      if (req.url === "/api/xac-thuc/toi")
+        return traLoi(200, { id: "1", tenDangNhap: "u", hoTen: "Người Thử", vaiTro: "CITIZEN" });
       if (req.url?.startsWith("/api/ho-so?") || req.url === "/api/ho-so")
         return traLoi(500, { message: "Hệ thống đang bận, vui lòng thử lại sau.", traceId: "ma-loi-0001" });
       if (req.url?.startsWith("/api/ho-so/")) return traLoi(404, { message: "Không tìm thấy hồ sơ." });
@@ -92,7 +104,17 @@ test.describe("Mã tra cứu (DD_F-CM-003)", () => {
   });
 
   test("UT-S103 lỗi 5xx hiện mã tra cứu, lỗi 404 thì không", async ({ page, context }) => {
-    await context.addCookies([{ name: "tthc_citizen_token", value: "t", domain: "localhost", path: "/api", httpOnly: true, secure: true, sameSite: "Strict" }]);
+    await context.addCookies([
+      {
+        name: "tthc_citizen_token",
+        value: "t",
+        domain: "localhost",
+        path: "/api",
+        httpOnly: true,
+        secure: true,
+        sameSite: "Strict",
+      },
+    ]);
     await page.goto("/ho-so");
     await expect(page.getByText("Mã tra cứu: ma-loi-0001")).toBeVisible();
     await page.goto("/ho-so/00000000-0000-0000-0000-000000000001");
@@ -109,7 +131,10 @@ test.describe("Mã tra cứu (DD_F-CM-003)", () => {
   });
 
   test("UT-S104 BE trả đăng nhập sai cấu trúc thì có mã tra cứu", async ({ request }) => {
-    const res = await request.post("/api/xac-thuc/dang-nhap", { headers: { Origin: process.env.E2E_BASE_URL! }, data: {} });
+    const res = await request.post("/api/xac-thuc/dang-nhap", {
+      headers: { Origin: process.env.E2E_BASE_URL! },
+      data: {},
+    });
     expect(res.status()).toBe(502);
     expect((await res.json()).traceId).toBe(maNhan[0]);
   });

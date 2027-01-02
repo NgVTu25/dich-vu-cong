@@ -28,11 +28,17 @@ export function KhoiDoiChieu({ doiChieu, loi, dangTai, onKiemTraLai }: Props) {
           Kiểm tra lại
         </button>
       </div>
-      {dangTai && <p role="status" className="text-sm text-[#475569]">Đang đối chiếu...</p>}
+      {dangTai && (
+        <p role="status" className="text-sm text-[#475569]">
+          Đang đối chiếu...
+        </p>
+      )}
       {loi && <Alert>{loi}</Alert>}
       {doiChieu && (
         <>
-          <p className="text-xs tabular-nums text-[#475569]">Đối chiếu lúc {formatDateTime(doiChieu.thoiDiemDoiChieu)}</p>
+          <p className="text-xs tabular-nums text-[#475569]">
+            Đối chiếu lúc {formatDateTime(doiChieu.thoiDiemDoiChieu)}
+          </p>
           <DongTongHop tongHop={doiChieu.tongHop} />
           {doiChieu.danhSachDoiTuong.map((d) => (
             <div key={d.maDoiTuong} className="space-y-2">

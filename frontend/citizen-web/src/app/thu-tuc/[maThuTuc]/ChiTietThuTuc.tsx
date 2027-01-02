@@ -55,22 +55,30 @@ export function ChiTietThuTuc({ params }: { params: Promise<{ maThuTuc: string }
         <div className="space-y-3">
           <Alert>{loi.noiDung}</Alert>
           {loi.thuLai && (
-            <Button type="button" onClick={() => setLanTai(lanTai + 1)}>Thử lại</Button>
+            <Button type="button" onClick={() => setLanTai(lanTai + 1)}>
+              Thử lại
+            </Button>
           )}
         </div>
       )}
-      {!thuTuc && !loi && <p role="status" className="text-sm text-[#57534E]">Đang tải...</p>}
+      {!thuTuc && !loi && (
+        <p role="status" className="text-sm text-[#57534E]">
+          Đang tải...
+        </p>
+      )}
       {thuTuc && (
         <>
           <div className="gov-sheet border-t-[3px] border-t-[#A61C1C] p-5 sm:p-6">
             <h1 className="font-official text-2xl font-bold text-[#1C1917] sm:text-3xl">{thuTuc.tenThuTuc}</h1>
             <dl className="mt-4 grid gap-x-6 gap-y-2.5 border-t border-[#E2DCD0] pt-4 text-sm md:grid-cols-[190px_1fr]">
-              {thongTin.filter(([, giaTri]) => giaTri).map(([nhan, giaTri]) => (
-                <div key={nhan} className="contents">
-                  <dt className="font-semibold text-[#57534E]">{nhan}</dt>
-                  <dd>{giaTri}</dd>
-                </div>
-              ))}
+              {thongTin
+                .filter(([, giaTri]) => giaTri)
+                .map(([nhan, giaTri]) => (
+                  <div key={nhan} className="contents">
+                    <dt className="font-semibold text-[#57534E]">{nhan}</dt>
+                    <dd>{giaTri}</dd>
+                  </div>
+                ))}
             </dl>
           </div>
           <section className="gov-sheet p-5">
@@ -80,7 +88,9 @@ export function ChiTietThuTuc({ params }: { params: Promise<{ maThuTuc: string }
             ) : (
               <ul className="list-disc space-y-1.5 pl-5 text-sm" data-testid="required-docs">
                 {thuTuc.giayToYeuCau.map((g) => (
-                  <li key={g.maGiayTo}>{g.tenGiayTo} <NhanGiayTo giayTo={g} /></li>
+                  <li key={g.maGiayTo}>
+                    {g.tenGiayTo} <NhanGiayTo giayTo={g} />
+                  </li>
                 ))}
               </ul>
             )}
@@ -96,7 +106,9 @@ export function ChiTietThuTuc({ params }: { params: Promise<{ maThuTuc: string }
           ) : (
             <p className="gov-sheet p-5 text-sm">
               Vui lòng{" "}
-              <Link href="/dang-nhap" className="font-semibold text-[#A61C1C] underline">đăng nhập</Link>{" "}
+              <Link href="/dang-nhap" className="font-semibold text-[#A61C1C] underline">
+                đăng nhập
+              </Link>{" "}
               để nộp hồ sơ trực tuyến.
             </p>
           )}

@@ -2,25 +2,52 @@
 import { expect, test, type Page } from "@playwright/test";
 
 const USER = { id: "1", tenDangNhap: "001090000001", hoTen: "Nguyễn Văn An", vaiTro: "CITIZEN" };
-const radio = (key: string, values: [string, string][]) =>
-  ({ type: "radio", key, label: key, input: true, values: values.map(([value, label]) => ({ value, label })) });
+const radio = (key: string, values: [string, string][]) => ({
+  type: "radio",
+  key,
+  label: key,
+  input: true,
+  values: values.map(([value, label]) => ({ value, label })),
+});
 const oChu = (key: string) => ({ type: "textfield", key, label: key, input: true });
 const thuTuc = {
-  maThuTuc: "TAM_TRU", maQuocGia: "1.004194", tenThuTuc: "Đăng ký tạm trú", linhVuc: "Cư trú", coQuanGiaiQuyet: "Công an xã",
-  soNgayXuLy: 3, lePhi: null, canCuPhapLy: null, moTa: null, giayToYeuCau: [],
+  maThuTuc: "TAM_TRU",
+  maQuocGia: "1.004194",
+  tenThuTuc: "Đăng ký tạm trú",
+  linhVuc: "Cư trú",
+  coQuanGiaiQuyet: "Công an xã",
+  soNgayXuLy: 3,
+  lePhi: null,
+  canCuPhapLy: null,
+  moTa: null,
+  giayToYeuCau: [],
   bieuMau: {
     display: "form",
     components: [
-      radio("doiTuongKhai", [["CHINH_CHU", "Chính chủ"], ["KHAI_HO", "Khai hộ"]]),
-      radio("loaiNoiCuTru", [["THUONG_TRU", "Thường trú"], ["TAM_TRU", "Tạm trú"], ["KHAC", "Khác"]]),
-      oChu("hoTen"), oChu("sdtLienHe"), oChu("diaChiCuTru"),
+      radio("doiTuongKhai", [
+        ["CHINH_CHU", "Chính chủ"],
+        ["KHAI_HO", "Khai hộ"],
+      ]),
+      radio("loaiNoiCuTru", [
+        ["THUONG_TRU", "Thường trú"],
+        ["TAM_TRU", "Tạm trú"],
+        ["KHAC", "Khác"],
+      ]),
+      oChu("hoTen"),
+      oChu("sdtLienHe"),
+      oChu("diaChiCuTru"),
       { type: "checkbox", key: "nguoiNuocNgoai", label: "Người nước ngoài", input: true },
       { ...oChu("soCccd"), conditional: { show: false, when: "nguoiNuocNgoai", eq: true } },
     ],
   },
 };
-const truong = (khoa: string, giaTri: string, khoaSua: boolean, dieuKien: object | null = null) =>
-  ({ khoa, giaTri, khoaSua, dienKhi: { khoa: "doiTuongKhai", bang: "CHINH_CHU" }, dieuKien });
+const truong = (khoa: string, giaTri: string, khoaSua: boolean, dieuKien: object | null = null) => ({
+  khoa,
+  giaTri,
+  khoaSua,
+  dienKhi: { khoa: "doiTuongKhai", bang: "CHINH_CHU" },
+  dieuKien,
+});
 const DIEN_SAN = {
   truong: [
     truong("hoTen", "Nguyễn Văn An", true),
@@ -72,7 +99,12 @@ test("UT-S19 địa chỉ đổi theo loại nơi cư trú", async ({ page }) =>
 
 test("UT-S20 mở lại nháp rồi khai hộ thì không còn liên hệ của chủ tài khoản", async ({ page }) => {
   await moTrang(page, {
-    id: "h1", maHoSo: null, trangThai: "DRAFT", ...thuTuc, hanGiaiQuyet: null, tepDinhKem: [],
+    id: "h1",
+    maHoSo: null,
+    trangThai: "DRAFT",
+    ...thuTuc,
+    hanGiaiQuyet: null,
+    tepDinhKem: [],
     duLieuToKhai: { doiTuongKhai: "CHINH_CHU", hoTen: "Nguyễn Văn An", sdtLienHe: "0912345678" },
   });
   await expect(o(page, "hoTen")).toBeDisabled();

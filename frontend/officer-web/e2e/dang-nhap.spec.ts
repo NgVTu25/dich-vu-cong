@@ -1,7 +1,13 @@
 /* Test đăng nhập và phiên làm việc của cán bộ. */
 import { expect, test, type Page, type Route } from "@playwright/test";
 
-const USER = { id: "1", tenDangNhap: "canbo1", hoTen: "Lê Văn Cường", vaiTro: "OFFICER", donVi: "Công an phường Ba Đình" };
+const USER = {
+  id: "1",
+  tenDangNhap: "canbo1",
+  hoTen: "Lê Văn Cường",
+  vaiTro: "OFFICER",
+  donVi: "Công an phường Ba Đình",
+};
 const ok = (r: Route) => r.fulfill({ json: { hetHanLuc: "2099-01-01T00:00:00Z", nguoiDung: USER } });
 const header = (page: Page) => page.getByRole("banner");
 

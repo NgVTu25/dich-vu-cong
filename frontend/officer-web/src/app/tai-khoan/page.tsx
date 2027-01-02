@@ -148,13 +148,7 @@ export default function TrangTaiKhoan() {
         </div>
       )}
 
-      {!loadingList && data && (
-        <Pager
-          page={trang}
-          totalPages={data.tongSoTrang}
-          onChange={setTrang}
-        />
-      )}
+      {!loadingList && data && <Pager page={trang} totalPages={data.tongSoTrang} onChange={setTrang} />}
     </section>
   );
 }

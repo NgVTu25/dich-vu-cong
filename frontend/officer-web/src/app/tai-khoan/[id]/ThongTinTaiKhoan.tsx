@@ -62,9 +62,7 @@ export function ThongTinTaiKhoan({ chiTiet }: { chiTiet: TaiKhoanChiTiet }) {
       </section>
 
       <section className="gov-sheet p-5" data-testid="registry-info">
-        <h2 className="mb-3 border-l-4 border-l-[#16325C] pl-2.5 text-base font-bold text-[#16325C]">
-          Dữ liệu dân cư
-        </h2>
+        <h2 className="mb-3 border-l-4 border-l-[#16325C] pl-2.5 text-base font-bold text-[#16325C]">Dữ liệu dân cư</h2>
         {r ? (
           <dl className="grid gap-x-6 gap-y-2 text-sm md:grid-cols-[180px_1fr]">
             <Row label="Họ tên">{r.hoTen}</Row>
@@ -74,10 +72,15 @@ export function ThongTinTaiKhoan({ chiTiet }: { chiTiet: TaiKhoanChiTiet }) {
             <Row label="Thường trú">{r.diaChiThuongTru}</Row>
             <Row label="Nơi ở hiện tại">{r.noiOHienTai}</Row>
             <Row label="Chủ hộ">{chuHo}</Row>
-            <Row label="Quan hệ với chủ hộ">{r.quanHeVoiChuHo ? (QUAN_HE[r.quanHeVoiChuHo] ?? r.quanHeVoiChuHo) : ""}</Row>
+            <Row label="Quan hệ với chủ hộ">
+              {r.quanHeVoiChuHo ? (QUAN_HE[r.quanHeVoiChuHo] ?? r.quanHeVoiChuHo) : ""}
+            </Row>
           </dl>
         ) : (
-          <p role="status" className="rounded border border-[#FDE68A] bg-[#FEFCE8] px-3.5 py-2.5 text-sm text-[#92400E]">
+          <p
+            role="status"
+            className="rounded border border-[#FDE68A] bg-[#FEFCE8] px-3.5 py-2.5 text-sm text-[#92400E]"
+          >
             {msg("MSG-I004", "số CCCD này")}
           </p>
         )}

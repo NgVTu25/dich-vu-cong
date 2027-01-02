@@ -2,13 +2,20 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 
 const DON_VI: Record<string, { code: number; name: string }[]> = {
-  "": [{ code: 1, name: "Thành phố Hà Nội" }, { code: 4, name: "Tỉnh Cao Bằng" }],
+  "": [
+    { code: 1, name: "Thành phố Hà Nội" },
+    { code: 4, name: "Tỉnh Cao Bằng" },
+  ],
   "1": [{ code: 4, name: "Phường Ba Đình" }],
   "4": [{ code: 1279, name: "Phường Thục Phán" }],
 };
 const VALID = {
-  hoTen: "Hoàng Thị E2E", soCccd: "001090000009", soDienThoai: "0912345678", email: "e2e@example.com",
-  matKhau: "Matkhau1", diaChiChiTiet: "Số 1 Hoàng Hoa Thám",
+  hoTen: "Hoàng Thị E2E",
+  soCccd: "001090000009",
+  soDienThoai: "0912345678",
+  email: "e2e@example.com",
+  matKhau: "Matkhau1",
+  diaChiChiTiet: "Số 1 Hoàng Hoa Thám",
 };
 const BUSY = "Hệ thống đang bận, vui lòng thử lại sau.";
 const MISMATCH = "Mật khẩu xác nhận không khớp.";
@@ -22,7 +29,11 @@ const submit = (page: Page) => page.getByRole("button", { name: "Đăng ký" }).
 async function setup(page: Page, mock: Mock = {}, respond = (r: Route) => r.fulfill({ status: 201, json: {} })) {
   const posted: unknown[] = [];
   await page.route(/\/tinh-thanh(\/\d*)?$/, async (r) => {
-    const maTinh = r.request().url().match(/\/tinh-thanh\/(\d+)/)?.[1] ?? "";
+    const maTinh =
+      r
+        .request()
+        .url()
+        .match(/\/tinh-thanh\/(\d+)/)?.[1] ?? "";
     if (mock.fail === (maTinh ? "xa" : "tinh")) return r.fulfill({ status: 500 });
     if (maTinh === "1") await mock.choXaCuaTinh1;
     return r.fulfill({ json: maTinh ? { wards: DON_VI[maTinh] } : DON_VI[""] });
@@ -75,7 +86,10 @@ test("UT-S02 đổi tỉnh thì xóa xã đã chọn; phản hồi muộn của 
   await expect(luaChonXa(page, "Phường Ba Đình")).toHaveCount(0);
 });
 
-for (const [id, fail, label] of [["UT-S03", "tinh", "Tỉnh/Thành phố"], ["UT-S04", "xa", "Phường/Xã"]] as const) {
+for (const [id, fail, label] of [
+  ["UT-S03", "tinh", "Tỉnh/Thành phố"],
+  ["UT-S04", "xa", "Phường/Xã"],
+] as const) {
   test(`${id} lỗi tải ${label} hiện MSG-E009, Thử lại thì chọn được`, async ({ page }) => {
     const mock: Mock = { fail };
     await setup(page, mock);
@@ -93,7 +107,15 @@ for (const [id, fail, label] of [["UT-S03", "tinh", "Tỉnh/Thành phố"], ["UT
 test("UT-S05 bỏ trống toàn bộ: lỗi từng ô, không gọi API, focus ô đầu", async ({ page }) => {
   const posted = await setup(page);
   await submit(page);
-  for (const f of ["Họ và tên", "Số CCCD", "Số điện thoại", "Email", "Mật khẩu", "Xác nhận mật khẩu", "Địa chỉ chi tiết"])
+  for (const f of [
+    "Họ và tên",
+    "Số CCCD",
+    "Số điện thoại",
+    "Email",
+    "Mật khẩu",
+    "Xác nhận mật khẩu",
+    "Địa chỉ chi tiết",
+  ])
     await expect(page.getByText(`Vui lòng nhập ${f}.`, { exact: true })).toBeVisible();
   for (const f of ["Tỉnh/Thành phố", "Phường/Xã"]) await expect(page.getByText(`Vui lòng chọn ${f}.`)).toBeVisible();
   await expect(input(page, "hoTen")).toBeFocused();
@@ -106,7 +128,11 @@ const invalid: [string, Record<string, string>, Record<string, string>][] = [
   ["CCCD 11 số", { soCccd: "1".repeat(11) }, { soCccd: "Số CCCD không đúng định dạng." }],
   ["CCCD 13 số", { soCccd: "1".repeat(13) }, { soCccd: "Số CCCD không đúng định dạng." }],
   ["CCCD có chữ", { soCccd: "00109000000a" }, { soCccd: "Số CCCD không đúng định dạng." }],
-  ["điện thoại không bắt đầu bằng 0", { soDienThoai: "9912345678" }, { soDienThoai: "Số điện thoại không đúng định dạng." }],
+  [
+    "điện thoại không bắt đầu bằng 0",
+    { soDienThoai: "9912345678" },
+    { soDienThoai: "Số điện thoại không đúng định dạng." },
+  ],
   ["điện thoại 9 số", { soDienThoai: "091234567" }, { soDienThoai: "Số điện thoại không đúng định dạng." }],
   ["email thiếu tên miền", { email: "e2e@" }, { email: "Email không đúng định dạng." }],
   ["email 151 ký tự", { email: `${"a".repeat(139)}@example.com` }, { email: "Email không được vượt quá 150 ký tự." }],
@@ -116,10 +142,17 @@ const invalid: [string, Record<string, string>, Record<string, string>][] = [
   ["mật khẩu thiếu chữ thường", { matKhau: "MATKHAU1" }, { matKhau: PASSWORD }],
   ["mật khẩu thiếu chữ số", { matKhau: "Matkhauu" }, { matKhau: PASSWORD }],
   ["mật khẩu có dấu", { matKhau: "Mậtkhẩu1" }, { matKhau: PASSWORD }],
-  ["địa chỉ 256 ký tự", { diaChiChiTiet: "a".repeat(256) }, { diaChiChiTiet: "Địa chỉ chi tiết không được vượt quá 255 ký tự." }],
+  [
+    "địa chỉ 256 ký tự",
+    { diaChiChiTiet: "a".repeat(256) },
+    { diaChiChiTiet: "Địa chỉ chi tiết không được vượt quá 255 ký tự." },
+  ],
   ["UT-S06 xác nhận mật khẩu khác", { xacNhanMatKhau: "Matkhau2" }, { xacNhanMatKhau: MISMATCH }],
-  ["thiếu họ tên và xác nhận mật khẩu khác", { hoTen: "", xacNhanMatKhau: "Matkhau2" },
-    { hoTen: "Vui lòng nhập Họ và tên.", xacNhanMatKhau: MISMATCH }],
+  [
+    "thiếu họ tên và xác nhận mật khẩu khác",
+    { hoTen: "", xacNhanMatKhau: "Matkhau2" },
+    { hoTen: "Vui lòng nhập Họ và tên.", xacNhanMatKhau: MISMATCH },
+  ],
 ];
 for (const [title, values, errors] of invalid) {
   test(`Bị từ chối, không gọi API: ${title}`, async ({ page }) => {

@@ -39,7 +39,9 @@ export function KhoiQuyetDinh({ dangGui, truongLech, onGui }: Props) {
       <h2 className="text-base font-bold text-[#172030]">Quyết định xử lý hồ sơ</h2>
       {truongLech.length > 0 && <Alert>{msg("MSG-E021", truongLech.join(", "))}</Alert>}
       <label className="block text-sm">
-        <span className="mb-1 block font-semibold text-[#172030]">Ghi chú / lý do xử lý (bắt buộc khi yêu cầu bổ sung hoặc từ chối, tối đa 1000 ký tự)</span>
+        <span className="mb-1 block font-semibold text-[#172030]">
+          Ghi chú / lý do xử lý (bắt buộc khi yêu cầu bổ sung hoặc từ chối, tối đa 1000 ký tự)
+        </span>
         <textarea
           name="ghiChu"
           rows={3}
@@ -51,14 +53,30 @@ export function KhoiQuyetDinh({ dangGui, truongLech, onGui }: Props) {
             loiGhiChu ? "border-[#B91C1C]" : "border-[#CBD5E1]"
           }`}
         />
-        {loiGhiChu && <span role="alert" className="mt-1 block text-xs font-medium text-[#B91C1C]" data-testid="note-error">{loiGhiChu}</span>}
+        {loiGhiChu && (
+          <span role="alert" className="mt-1 block text-xs font-medium text-[#B91C1C]" data-testid="note-error">
+            {loiGhiChu}
+          </span>
+        )}
       </label>
       <div className="flex flex-wrap gap-3">
-        <Button type="button" disabled={dangGui || truongLech.length > 0} onClick={() => khiBam("APPROVE")}>Phê duyệt</Button>
-        <button type="button" disabled={dangGui} onClick={() => khiBam("REQUEST_SUPPLEMENT")} className={`${nutPhu} border-[#9A3412] text-[#9A3412] hover:bg-[#FFF7ED]`}>
+        <Button type="button" disabled={dangGui || truongLech.length > 0} onClick={() => khiBam("APPROVE")}>
+          Phê duyệt
+        </Button>
+        <button
+          type="button"
+          disabled={dangGui}
+          onClick={() => khiBam("REQUEST_SUPPLEMENT")}
+          className={`${nutPhu} border-[#9A3412] text-[#9A3412] hover:bg-[#FFF7ED]`}
+        >
           Yêu cầu bổ sung
         </button>
-        <button type="button" disabled={dangGui} onClick={() => khiBam("REJECT")} className={`${nutPhu} border-[#B91C1C] text-[#B91C1C] hover:bg-[#FEF2F2]`}>
+        <button
+          type="button"
+          disabled={dangGui}
+          onClick={() => khiBam("REJECT")}
+          className={`${nutPhu} border-[#B91C1C] text-[#B91C1C] hover:bg-[#FEF2F2]`}
+        >
           Từ chối
         </button>
       </div>

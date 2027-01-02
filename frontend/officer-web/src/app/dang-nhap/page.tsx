@@ -36,9 +36,7 @@ export default function TrangDangNhap() {
   return (
     <div className="mx-auto max-w-md gov-sheet border-t-[3px] border-t-[#16325C] p-6 sm:p-7">
       <div className="mb-5 border-b border-[#D8E0EA] pb-4 text-center">
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-[#16325C]">
-          Hệ thống Giải quyết TTHC
-        </p>
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-[#16325C]">Hệ thống Giải quyết TTHC</p>
         <h1 className="font-official mt-1 text-2xl font-bold text-[#172030]">Đăng nhập cán bộ</h1>
         <p className="mt-1 text-xs text-[#475569]">Cổng tiếp nhận, đối chiếu và xử lý hồ sơ nghiệp vụ</p>
       </div>

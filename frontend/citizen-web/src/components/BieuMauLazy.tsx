@@ -5,7 +5,11 @@ import dynamic from "next/dynamic";
 
 export const BieuMauLazy = dynamic(() => import("./BieuMau"), {
   ssr: false,
-  loading: () => <p role="status" className="text-sm">Đang tải biểu mẫu...</p>,
+  loading: () => (
+    <p role="status" className="text-sm">
+      Đang tải biểu mẫu...
+    </p>
+  ),
 });
 
 export type { BieuMauFormio } from "./BieuMau";

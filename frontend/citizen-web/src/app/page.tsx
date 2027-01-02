@@ -37,10 +37,14 @@ export default function TrangChu() {
       {loi ? (
         <div className="space-y-3">
           <Alert>{msg("MSG-E009", "thủ tục")}</Alert>
-          <Button type="button" onClick={() => setLoi(false)}>Thử lại</Button>
+          <Button type="button" onClick={() => setLoi(false)}>
+            Thử lại
+          </Button>
         </div>
       ) : !danhSach ? (
-        <p role="status" className="text-sm text-[#57534E]">Đang tải danh mục thủ tục...</p>
+        <p role="status" className="text-sm text-[#57534E]">
+          Đang tải danh mục thủ tục...
+        </p>
       ) : danhSach.length === 0 ? (
         <p className="gov-sheet p-5 text-sm text-[#57534E]">Hiện chưa có thủ tục nào đang áp dụng.</p>
       ) : (
@@ -49,12 +53,32 @@ export default function TrangChu() {
             <li key={t.maThuTuc} className="gov-sheet flex flex-col border-t-[3px] border-t-[#A61C1C] p-5">
               <h2 className="text-lg font-bold leading-snug text-[#1C1917]">{t.tenThuTuc}</h2>
               <dl className="mb-5 mt-3 space-y-2 border-t border-[#E2DCD0] pt-3 text-sm [&_dt]:text-xs [&_dt]:text-[#57534E]">
-                <div><dt>Lĩnh vực</dt><dd>{t.linhVuc}</dd></div>
-                <div><dt>Mã quốc gia</dt><dd className="tabular-nums">{t.maQuocGia ?? "Chưa có"}</dd></div>
-                <div><dt>Cơ quan giải quyết</dt><dd>{t.coQuanGiaiQuyet}</dd></div>
-                <div><dt>Thời hạn giải quyết</dt><dd>{t.soNgayXuLy} ngày làm việc</dd></div>
-                {t.lePhi && <div><dt>Lệ phí</dt><dd>{t.lePhi}</dd></div>}
-                <div><dt>Thành phần hồ sơ</dt><dd>{moTaGiayTo(t)}</dd></div>
+                <div>
+                  <dt>Lĩnh vực</dt>
+                  <dd>{t.linhVuc}</dd>
+                </div>
+                <div>
+                  <dt>Mã quốc gia</dt>
+                  <dd className="tabular-nums">{t.maQuocGia ?? "Chưa có"}</dd>
+                </div>
+                <div>
+                  <dt>Cơ quan giải quyết</dt>
+                  <dd>{t.coQuanGiaiQuyet}</dd>
+                </div>
+                <div>
+                  <dt>Thời hạn giải quyết</dt>
+                  <dd>{t.soNgayXuLy} ngày làm việc</dd>
+                </div>
+                {t.lePhi && (
+                  <div>
+                    <dt>Lệ phí</dt>
+                    <dd>{t.lePhi}</dd>
+                  </div>
+                )}
+                <div>
+                  <dt>Thành phần hồ sơ</dt>
+                  <dd>{moTaGiayTo(t)}</dd>
+                </div>
               </dl>
               <Link
                 href={`/thu-tuc/${encodeURIComponent(t.maThuTuc)}`}

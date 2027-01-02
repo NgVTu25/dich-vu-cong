@@ -17,13 +17,20 @@ const BO_LOC: (TrangThaiHoSo | "ALL")[] = ["ALL", "SUBMITTED", "IN_REVIEW", "NEE
 const layThongBaoLoi = (e: unknown) => (e instanceof ApiError ? e.message : msg("MSG-E999"));
 const DA_KET_THUC: TrangThaiHoSo[] = ["APPROVED", "REJECTED"];
 
-const laQuaHan = (h: HoSoTomTat) => !!h.hanGiaiQuyet && h.hanGiaiQuyet < layHomNay() && !DA_KET_THUC.includes(h.trangThai);
+const laQuaHan = (h: HoSoTomTat) =>
+  !!h.hanGiaiQuyet && h.hanGiaiQuyet < layHomNay() && !DA_KET_THUC.includes(h.trangThai);
 
-const O_LOC = "rounded border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-sm outline-none focus:border-[#16325C] focus:ring-2 focus:ring-[#16325C]/20";
+const O_LOC =
+  "rounded border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-sm outline-none focus:border-[#16325C] focus:ring-2 focus:ring-[#16325C]/20";
 
 export default function TrangHoSo() {
   const user = useRequireAuth();
-  if (!user) return <p role="status" className="text-sm text-[#475569]">Đang tải...</p>;
+  if (!user)
+    return (
+      <p role="status" className="text-sm text-[#475569]">
+        Đang tải...
+      </p>
+    );
   // key: người khác đăng nhập thì bộ lọc trở về mặc định.
   return <DanhSachHoSo key={user.id} />;
 }
@@ -83,23 +90,51 @@ function DanhSachHoSo() {
       <div className="gov-sheet flex flex-wrap items-end justify-between gap-3 border-t-[3px] border-t-[#16325C] px-5 py-4">
         <div>
           <h1 className="font-official text-2xl font-bold text-[#172030]">Hồ sơ</h1>
-          {duLieu && <p className="mt-0.5 text-xs text-[#475569]">Tổng số: <b className="tabular-nums">{duLieu.tongSo}</b> hồ sơ</p>}
+          {duLieu && (
+            <p className="mt-0.5 text-xs text-[#475569]">
+              Tổng số: <b className="tabular-nums">{duLieu.tongSo}</b> hồ sơ
+            </p>
+          )}
         </div>
-        <form role="search" onSubmit={khiLoc} className="flex flex-wrap items-center gap-3 text-sm [&_span]:mr-2 [&_span]:font-semibold">
+        <form
+          role="search"
+          onSubmit={khiLoc}
+          className="flex flex-wrap items-center gap-3 text-sm [&_span]:mr-2 [&_span]:font-semibold"
+        >
           <label>
             <span>Trạng thái</span>
-            <select name="trangThai" data-testid="status-filter" className={O_LOC} defaultValue="SUBMITTED" onChange={(e) => e.target.form!.requestSubmit()}>
-              {BO_LOC.map((t) => <option key={t} value={t}>{t === "ALL" ? "Tất cả" : NHAN_TRANG_THAI_HO_SO[t]}</option>)}
+            <select
+              name="trangThai"
+              data-testid="status-filter"
+              className={O_LOC}
+              defaultValue="SUBMITTED"
+              onChange={(e) => e.target.form!.requestSubmit()}
+            >
+              {BO_LOC.map((t) => (
+                <option key={t} value={t}>
+                  {t === "ALL" ? "Tất cả" : NHAN_TRANG_THAI_HO_SO[t]}
+                </option>
+              ))}
             </select>
           </label>
           <label>
             <span>Thủ tục</span>
             <select name="maThuTuc" className={O_LOC} onChange={(e) => e.target.form!.requestSubmit()}>
               <option value="">Tất cả</option>
-              {Object.entries(TEN_THU_TUC).map(([ma, ten]) => <option key={ma} value={ma}>{ten}</option>)}
+              {Object.entries(TEN_THU_TUC).map(([ma, ten]) => (
+                <option key={ma} value={ma}>
+                  {ten}
+                </option>
+              ))}
             </select>
           </label>
-          <input name="tuKhoa" type="search" aria-label="Tìm hồ sơ" placeholder="Mã hồ sơ, CCCD, họ tên" className={O_LOC} />
+          <input
+            name="tuKhoa"
+            type="search"
+            aria-label="Tìm hồ sơ"
+            placeholder="Mã hồ sơ, CCCD, họ tên"
+            className={O_LOC}
+          />
           <Button type="submit">Tìm</Button>
         </form>
       </div>
@@ -107,22 +142,36 @@ function DanhSachHoSo() {
       {thaoTac.thongBao && <Notice>{thaoTac.thongBao}</Notice>}
       {thaoTac.loi && <Alert>{thaoTac.loi}</Alert>}
       {loi && <Alert>{loi}</Alert>}
-      {!duLieu && !loi && <p role="status" className="gov-sheet p-5 text-sm text-[#475569]">Đang tải...</p>}
+      {!duLieu && !loi && (
+        <p role="status" className="gov-sheet p-5 text-sm text-[#475569]">
+          Đang tải...
+        </p>
+      )}
       {duLieu?.danhSach.length === 0 && <p className="gov-sheet p-5 text-sm text-[#475569]">Không có hồ sơ.</p>}
       {duLieu && duLieu.danhSach.length > 0 && (
         <div className="gov-sheet overflow-x-auto">
-          <table className="w-full text-sm [&_td]:px-4 [&_td]:py-2.5 [&_th]:px-4 [&_th]:py-2.5" data-testid="application-table">
+          <table
+            className="w-full text-sm [&_td]:px-4 [&_td]:py-2.5 [&_th]:px-4 [&_th]:py-2.5"
+            data-testid="application-table"
+          >
             <thead className="border-b border-[#D8E0EA] bg-[#F1F5F9] text-left text-xs font-bold uppercase tracking-wide text-[#475569]">
               <tr>
-                <th>Mã hồ sơ</th><th>Thủ tục</th><th>Người nộp</th><th>Ngày nộp</th>
-                <th>Hạn giải quyết</th><th>Trạng thái</th><th>Tiếp nhận / Thao tác</th>
+                <th>Mã hồ sơ</th>
+                <th>Thủ tục</th>
+                <th>Người nộp</th>
+                <th>Ngày nộp</th>
+                <th>Hạn giải quyết</th>
+                <th>Trạng thái</th>
+                <th>Tiếp nhận / Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#D8E0EA]">
               {duLieu.danhSach.map((h) => (
                 <tr key={h.id} data-testid="application-row" className="hover:bg-[#F8FAFC]">
                   <td className="font-mono tabular-nums whitespace-nowrap">
-                    <Link href={`/ho-so/${h.id}`} className="font-semibold text-[#16325C] hover:underline">{h.maHoSo}</Link>
+                    <Link href={`/ho-so/${h.id}`} className="font-semibold text-[#16325C] hover:underline">
+                      {h.maHoSo}
+                    </Link>
                   </td>
                   <td>{h.tenThuTuc}</td>
                   <td>
@@ -131,15 +180,23 @@ function DanhSachHoSo() {
                   </td>
                   <td className="tabular-nums whitespace-nowrap">{formatDateTime(h.ngayNop)}</td>
                   <td className={`tabular-nums whitespace-nowrap ${laQuaHan(h) ? "font-semibold text-[#B91C1C]" : ""}`}>
-                    {formatDate(h.hanGiaiQuyet)}{laQuaHan(h) && " (quá hạn)"}
+                    {formatDate(h.hanGiaiQuyet)}
+                    {laQuaHan(h) && " (quá hạn)"}
                   </td>
-                  <td><NhanTrangThai trangThai={h.trangThai} /></td>
+                  <td>
+                    <NhanTrangThai trangThai={h.trangThai} />
+                  </td>
                   <td className="whitespace-nowrap">
                     <div>{h.trangThai === "SUBMITTED" ? "Chưa tiếp nhận" : "Đã tiếp nhận"}</div>
                     {h.tenCanBoXuLy && <div className="text-xs text-[#475569]">{h.tenCanBoXuLy}</div>}
                     <div className="mt-1.5 flex items-center gap-3">
                       {h.trangThai === "SUBMITTED" && (
-                        <Button type="button" className="px-2.5 py-1 text-xs" disabled={dangGui} onClick={() => khiTiepNhan(h.id)}>
+                        <Button
+                          type="button"
+                          className="px-2.5 py-1 text-xs"
+                          disabled={dangGui}
+                          onClick={() => khiTiepNhan(h.id)}
+                        >
                           Tiếp nhận
                         </Button>
                       )}

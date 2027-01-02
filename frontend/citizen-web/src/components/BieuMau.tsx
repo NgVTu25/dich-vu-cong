@@ -63,7 +63,11 @@ export default function BieuMau({ bieuMau, duLieuBanDau, onSanSang, onThayDoi, c
 
   return (
     <div className="formio-scope" data-testid="formio-form" data-ready={sanSang}>
-      {!sanSang && <p role="status" className="mb-3 text-sm">Đang tải biểu mẫu...</p>}
+      {!sanSang && (
+        <p role="status" className="mb-3 text-sm">
+          Đang tải biểu mẫu...
+        </p>
+      )}
       <div inert={!sanSang} className={sanSang ? "" : "opacity-50"}>
         <Form src={src} options={chiDoc ? CHI_DOC : undefined} onFormReady={khiDungXong} onChange={onThayDoi} />
       </div>

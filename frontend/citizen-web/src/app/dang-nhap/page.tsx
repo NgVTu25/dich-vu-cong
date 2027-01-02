@@ -56,7 +56,9 @@ export default function TrangDangNhap() {
       </form>
       <p className="mt-5 border-t border-[#EFECE6] pt-4 text-center text-sm text-[#57534E]">
         Chưa có tài khoản?{" "}
-        <Link href="/dang-ky" className="font-semibold text-[#A61C1C] hover:underline">Đăng ký tài khoản</Link>
+        <Link href="/dang-ky" className="font-semibold text-[#A61C1C] hover:underline">
+          Đăng ký tài khoản
+        </Link>
       </p>
       <p className="mt-3 rounded border border-[#E2DCD0] bg-[#FAF7F2] px-3 py-2 text-center text-xs text-[#57534E]">
         Tài khoản demo: <span className="font-semibold text-[#1C1917]">001090000001</span> / Congdan@123

@@ -5,5 +5,9 @@ import dynamic from "next/dynamic";
 
 export const TrinhThietKeLazy = dynamic(() => import("./TrinhThietKe"), {
   ssr: false,
-  loading: () => <p role="status" className="text-sm">Đang tải trình thiết kế...</p>,
+  loading: () => (
+    <p role="status" className="text-sm">
+      Đang tải trình thiết kế...
+    </p>
+  ),
 });

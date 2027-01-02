@@ -8,7 +8,11 @@ import type { BieuMauJson } from "@/lib/types";
 
 const TRONG = {};
 
-export function XemTruocBieuMau({ bieuMau, onDong, nhanDong = "Đóng" }: {
+export function XemTruocBieuMau({
+  bieuMau,
+  onDong,
+  nhanDong = "Đóng",
+}: {
   bieuMau: BieuMauJson;
   onDong: () => void;
   nhanDong?: string;
@@ -35,8 +39,12 @@ export function XemTruocBieuMau({ bieuMau, onDong, nhanDong = "Đóng" }: {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-official text-lg font-bold">Xem trước biểu mẫu</h2>
         <div className="flex gap-2">
-          <Button type="button" onClick={kiemTraThu}>Kiểm tra thử</Button>
-          <Button type="button" onClick={onDong}>{nhanDong}</Button>
+          <Button type="button" onClick={kiemTraThu}>
+            Kiểm tra thử
+          </Button>
+          <Button type="button" onClick={onDong}>
+            {nhanDong}
+          </Button>
         </div>
       </div>
       <BieuMauLazy bieuMau={bieuMau} duLieuToKhai={TRONG} nhapThu onSanSang={ganFormio} />

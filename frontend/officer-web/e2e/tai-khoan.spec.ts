@@ -1,12 +1,30 @@
 /* Test duyệt tài khoản người dân của cán bộ (F-OFF-014), giả lập API. */
 import { expect, test, type Page } from "@playwright/test";
 
-const USER = { id: "1", tenDangNhap: "canbo1", hoTen: "Lê Văn Cường", vaiTro: "OFFICER", donVi: "Công an phường Ba Đình" };
-const ROW = {
-  id: "a1", hoTen: "Nguyễn Thị Hòa", soCccd: "001090000009", soDienThoai: "0912345678", email: "hoa@example.com",
-  ngayTao: "2026-12-16T01:00:00Z", trangThai: "PENDING", coDuLieuDanCu: true,
+const USER = {
+  id: "1",
+  tenDangNhap: "canbo1",
+  hoTen: "Lê Văn Cường",
+  vaiTro: "OFFICER",
+  donVi: "Công an phường Ba Đình",
 };
-const listOf = (...danhSach: object[]) => ({ danhSach, trang: 0, kichThuoc: 20, tongSo: danhSach.length, tongSoTrang: 1 });
+const ROW = {
+  id: "a1",
+  hoTen: "Nguyễn Thị Hòa",
+  soCccd: "001090000009",
+  soDienThoai: "0912345678",
+  email: "hoa@example.com",
+  ngayTao: "2026-12-16T01:00:00Z",
+  trangThai: "PENDING",
+  coDuLieuDanCu: true,
+};
+const listOf = (...danhSach: object[]) => ({
+  danhSach,
+  trang: 0,
+  kichThuoc: 20,
+  tongSo: danhSach.length,
+  tongSoTrang: 1,
+});
 
 async function signIn(page: Page) {
   await page.route("**/api/xac-thuc/toi", (r) => r.fulfill({ json: USER }));
@@ -20,7 +38,8 @@ test("Chưa đăng nhập thì chuyển về trang đăng nhập", async ({ page
 test("Danh sách hiện tài khoản chờ duyệt và lọc theo trạng thái", async ({ page }) => {
   await signIn(page);
   await page.route("**/api/tai-khoan-cong-dan?*", (r) =>
-    r.fulfill({ json: r.request().url().includes("trangThai=PENDING") ? listOf(ROW) : listOf() }));
+    r.fulfill({ json: r.request().url().includes("trangThai=PENDING") ? listOf(ROW) : listOf() }),
+  );
   await page.goto("/");
   await page.getByRole("link", { name: "Duyệt tài khoản" }).click();
   await expect(page.getByTestId("account-row")).toContainText(["Nguyễn Thị Hòa"]);
@@ -38,12 +57,30 @@ test("Phiên hết hạn giữa chừng (401) thì về trang đăng nhập", as
 
 const detailOf = (over: object = {}, taiKhoan: object = {}) => ({
   taiKhoan: {
-    ...ROW, maTinh: 1, tenTinh: "Thành phố Hà Nội", maXa: 8, tenXa: "Phường Ngọc Hà",
-    diaChiChiTiet: "Số 7", tenNguoiDuyet: null, ngayDuyet: null, ghiChuDuyet: null, ...taiKhoan,
+    ...ROW,
+    maTinh: 1,
+    tenTinh: "Thành phố Hà Nội",
+    maXa: 8,
+    tenXa: "Phường Ngọc Hà",
+    diaChiChiTiet: "Số 7",
+    tenNguoiDuyet: null,
+    ngayDuyet: null,
+    ghiChuDuyet: null,
+    ...taiKhoan,
   },
   duLieuDanCu: null,
   tongHop: { khop: 1, lech: 0, rong: 0, khongCoDuLieu: 0 },
-  mucDoiChieu: [{ doiTuong: "TAI_KHOAN", khoa: "hoTen", nhan: "Họ và tên", kieu: "TEXT", giaTriKhai: "Nguyễn Thị Hòa", giaTriDanCu: "Nguyễn Thị Hoà", ketQua: "MATCH" }],
+  mucDoiChieu: [
+    {
+      doiTuong: "TAI_KHOAN",
+      khoa: "hoTen",
+      nhan: "Họ và tên",
+      kieu: "TEXT",
+      giaTriKhai: "Nguyễn Thị Hòa",
+      giaTriDanCu: "Nguyễn Thị Hoà",
+      ketQua: "MATCH",
+    },
+  ],
   khopThongTinCoBan: true,
   truongLech: [],
   ...over,
@@ -63,7 +100,8 @@ test("Mở chi tiết từ danh sách, hiện đối chiếu và báo không có
 test("UT-S42 thông tin cơ bản lệch thì khóa nút Duyệt và nêu trường lệch", async ({ page }) => {
   await signIn(page);
   await page.route("**/api/tai-khoan-cong-dan/a1", (r) =>
-    r.fulfill({ json: detailOf({ khopThongTinCoBan: false, truongLech: ["Số điện thoại"] }) }));
+    r.fulfill({ json: detailOf({ khopThongTinCoBan: false, truongLech: ["Số điện thoại"] }) }),
+  );
   await page.goto("/tai-khoan/a1");
   await expect(page.getByTestId("basic-info-mismatch-warning")).toContainText("Số điện thoại");
   await expect(page.getByTestId("btn-approve")).toBeDisabled();
@@ -103,7 +141,10 @@ test("Từ chối phải xác nhận; bấm Hủy thì không gửi, đồng ý 
   await page.getByLabel("Lý do từ chối").fill(" Sai CCCD ");
 
   const messages: string[] = [];
-  page.once("dialog", (d) => { messages.push(d.message()); return d.dismiss(); });
+  page.once("dialog", (d) => {
+    messages.push(d.message());
+    return d.dismiss();
+  });
   await page.getByTestId("btn-reject").click();
   await expect(page.getByTestId("note-error")).toBeHidden();
   expect(messages).toEqual(["Từ chối tài khoản này?"]);
@@ -120,7 +161,8 @@ test("Dữ liệu dân cư vừa đổi (400 MSG-E021) thì tải lại đối c
   await signIn(page);
   let changed = false;
   await page.route("**/api/tai-khoan-cong-dan/a1", (r) =>
-    r.fulfill({ json: detailOf(changed ? { khopThongTinCoBan: false, truongLech: ["Số điện thoại"] } : {}) }));
+    r.fulfill({ json: detailOf(changed ? { khopThongTinCoBan: false, truongLech: ["Số điện thoại"] } : {}) }),
+  );
   await page.route("**/api/tai-khoan-cong-dan/a1/xet-duyet", (r) => {
     changed = true;
     return r.fulfill({ status: 400, json: { code: "MSG-E021", message: "Không thể phê duyệt." } });
@@ -137,7 +179,8 @@ test("Cán bộ khác đã xử lý (409) thì báo lỗi và tải lại trạn
   await signIn(page);
   let processed = false;
   await page.route("**/api/tai-khoan-cong-dan/a1", (r) =>
-    r.fulfill({ json: detailOf({}, processed ? { trangThai: "REJECTED" } : {}) }));
+    r.fulfill({ json: detailOf({}, processed ? { trangThai: "REJECTED" } : {}) }),
+  );
   await page.route("**/api/tai-khoan-cong-dan/a1/xet-duyet", (r) => {
     processed = true;
     return r.fulfill({ status: 409, json: { message: "Tài khoản không ở trạng thái chờ duyệt." } });
