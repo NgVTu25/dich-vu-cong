@@ -113,3 +113,5 @@ services:
         fromService: { name: tthc-officer-api, type: web, envVarKey: RENDER_EXTERNAL_URL }
       - key: INTERNAL_API_KEY
         fromService: { name: tthc-officer-api, type: web, envVarKey: INTERNAL_API_KEY }
+      - key: PROVINCES_API_URL
+        value: https://provinces.open-api.vn/api/v2

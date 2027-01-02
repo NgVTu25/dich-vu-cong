@@ -429,3 +429,43 @@ test("API đối chiếu lỗi chỉ báo trong khối, hồ sơ vẫn xem đư�
   await expect(khoi.getByTestId("verification-table")).toBeVisible();
   await expect(khoi.getByTestId("form-error")).toHaveCount(0);
 });
+
+test("Quản trị không thấy menu và không mở được hồ sơ, tài khoản người dân", async ({ page }) => {
+  const daGoi: string[] = [];
+  page.on("request", (r) => { if (/\/api\/(ho-so|tai-khoan-cong-dan)/.test(r.url())) daGoi.push(r.url()); });
+  await page.route("**/api/xac-thuc/toi", (r) => r.fulfill({ json: { ...USER, vaiTro: "ADMIN" } }));
+  for (const duongDan of ["/ho-so", "/ho-so/h1", "/tai-khoan", "/tai-khoan/u1"]) {
+    await page.goto(duongDan);
+    await expect(page.getByTestId("form-error")).toHaveText("Bạn không có quyền sử dụng chức năng này.");
+  }
+  await expect(page.getByRole("link", { name: "Thống kê" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Hồ sơ", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Duyệt tài khoản" })).toHaveCount(0);
+  expect(daGoi).toEqual([]);
+});
+
+test("Ô Tỉnh, Xã của tờ khai hiện tên từ /tinh-thanh của trang", async ({ page }) => {
+  await dangNhap(page);
+  const oChon = (key: string, url: string, them: object = {}) => ({
+    type: "select", key, label: key, input: true, widget: "html5", dataSrc: "url", data: { url, headers: [] }, valueProperty: "code",
+    template: "<span>{{ item.name }}</span>", disableLimit: true, authenticate: false, ...them,
+  });
+  const components = [
+    oChon("tinh", "/tinh-thanh"),
+    oChon("xa", "/tinh-thanh/{{ data.tinh }}", { selectValues: "wards", refreshOn: "tinh", clearOnRefresh: true }),
+  ];
+  const noiKhac: string[] = [];
+  page.on("request", (r) => { if (r.url().includes("form.io")) noiKhac.push(r.url()); });
+  await page.route(/\/tinh-thanh(\/\d*)?$/, (r) => r.fulfill({
+    json: r.request().url().endsWith("/1") ? { wards: [{ code: 4, name: "Phường Ba Đình" }] } : [{ code: 1, name: "Thành phố Hà Nội" }],
+  }));
+  await page.route("**/api/ho-so/h1", (r) => r.fulfill({ json: { ...CHI_TIET, duLieuToKhai: { tinh: 1, xa: 4 }, bieuMau: { display: "form", components } } }));
+  await page.goto("/ho-so/h1");
+  await expect(page.getByTestId("formio-form")).toHaveAttribute("data-ready", "true");
+  await expect(page.getByTestId("formio-form")).toContainText("Thành phố Hà Nội");
+  await expect(page.getByTestId("formio-form")).toContainText("Phường Ba Đình");
+  // Chữ không bị cắt: ô không thấp hơn chiều cao tự nhiên của nó.
+  const duCao = (e: HTMLElement | SVGElement) => { const cao = e.clientHeight; e.style.height = "auto"; return cao >= e.clientHeight; };
+  expect(await page.locator('select[name="data[xa]"]').evaluate(duCao)).toBe(true);
+  expect(noiKhac).toEqual([]);
+});

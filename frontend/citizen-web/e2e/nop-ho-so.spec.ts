@@ -345,5 +345,8 @@ test("Ô Tỉnh, Xã của biểu mẫu lấy danh mục qua /tinh-thanh của t
   await moTrang(page, { bieuMau: { display: "form", components } });
   await page.locator('select[name="data[tinh]"]').selectOption({ label: "Thành phố Hà Nội" });
   await page.locator('select[name="data[xa]"]').selectOption({ label: "Phường Ba Đình" });
+  // Chữ không bị cắt: ô không thấp hơn chiều cao tự nhiên của nó.
+  const duCao = (e: HTMLElement | SVGElement) => { const cao = e.clientHeight; e.style.height = "auto"; return cao >= e.clientHeight; };
+  expect(await page.locator('select[name="data[xa]"]').evaluate(duCao)).toBe(true);
   expect(noiKhac).toEqual([]);
 });
