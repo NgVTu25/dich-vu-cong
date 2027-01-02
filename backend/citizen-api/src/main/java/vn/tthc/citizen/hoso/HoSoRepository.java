@@ -20,7 +20,7 @@ public interface HoSoRepository extends JpaRepository<HoSo, UUID> {
     /** Chỉ lấy cột cần hiển thị, vì biểu mẫu và tờ khai nặng hàng chục KB mỗi dòng. Tham số null là không lọc. */
     @Query("""
             select new vn.tthc.citizen.hoso.HoSoDtos$HoSoTomTat(h.id, h.maHoSo, t.maThuTuc, t.tenThuTuc, h.trangThai,
-                   h.ngayNop, h.hanGiaiQuyet, h.ngayTao, h.ngaySua)
+                   h.ngayNop, h.hanGiaiQuyet, h.ngayTao, h.ngaySua, t.choLuuNhap)
               from HoSo h join h.thuTuc t
              where h.idNguoiNop = :idNguoiNop
                and (:trangThai is null or h.trangThai = :trangThai)
