@@ -1,4 +1,4 @@
-/* Gọi backend của phân hệ; mọi request đều kèm khóa nội bộ (F-CM-004). Chỉ dùng trong Route Handler. */
+/* Gọi backend của phân hệ; chỉ request không có access token mới kèm khóa nội bộ (F-CM-004). Chỉ dùng trong Route Handler. */
 import { forward } from "@/lib/forward";
 
 const { API_URL, INTERNAL_API_KEY } = process.env;
@@ -6,7 +6,7 @@ if (!API_URL || !INTERNAL_API_KEY) throw new Error("Thiếu API_URL hoặc INTER
 const KHOA_NOI_BO = INTERNAL_API_KEY;
 
 export function goiBackend(req: Request, duongDan: string, token?: string): Promise<Response> {
-  const headers = { "X-Internal-Key": KHOA_NOI_BO, ...(token && { Authorization: `Bearer ${token}` }) };
+  const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : { "X-Internal-Key": KHOA_NOI_BO };
   return forward(req, `${API_URL}${duongDan}`, headers);
 }
 

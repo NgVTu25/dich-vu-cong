@@ -42,12 +42,12 @@ test.describe("Chuyển tiếp API qua Next.js", () => {
     expect(seen.map((r) => r.url)).toEqual(["/p/", "/p/1?depth=2"]);
   });
 
-  test("Luôn gắn khóa nội bộ, kể cả khi đã đăng nhập; bỏ khóa do trình duyệt gửi; không gửi khóa cho API tỉnh/xã", async ({ request }) => {
+  test("Request không có token thì gắn khóa nội bộ, có token thì không; bỏ khóa do trình duyệt gửi; không gửi khóa cho API tỉnh/xã", async ({ request }) => {
     await request.get("/api/thu-tuc", { headers: { "X-Internal-Key": "gia-mao" } });
     await request.get("/api/ho-so", { headers: { "X-Internal-Key": "gia-mao", Cookie: "tthc_citizen_token=t" } });
     await request.get("/tinh-thanh/1");
     expect(seen[1].authorization).toBe("Bearer t");
-    expect(khoaNhan).toEqual([process.env.INTERNAL_API_KEY, process.env.INTERNAL_API_KEY, undefined]);
+    expect(khoaNhan).toEqual([process.env.INTERNAL_API_KEY, undefined, undefined]);
   });
 });
 
