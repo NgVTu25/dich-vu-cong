@@ -5,11 +5,15 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { Formio } from "@formio/js";
 import { FormBuilder } from "@formio/react";
 import "@formio/js/dist/formio.form.min.css";
 import "@formio/js/dist/formio.builder.min.css";
 import "@/app/formio.css";
 import type { BieuMauJson } from "@/lib/types";
+
+// Form.io ghép địa chỉ bắt đầu bằng "/" (danh mục /tinh-thanh) vào https://api.form.io nếu không đặt lại.
+Formio.setBaseUrl(window.location.origin);
 
 // Đúng 13 loại mà API-OFF-018 cho phép (BM-03).
 const TRUONG_NHAP = ["textfield", "textarea", "number", "datetime", "select", "selectboxes", "radio", "checkbox", "email"];

@@ -272,7 +272,7 @@ test("UT-S95 rời bằng liên kết ở đầu trang cũng hỏi; khung xem tr
   await page.goto("/bieu-mau");
   await page.getByRole("button", { name: "Xem trước" }).first().click();
   await expect(page.getByTestId("xem-truoc")).toBeVisible();
-  await page.getByRole("link", { name: "Hồ sơ" }).click();
+  await page.getByRole("link", { name: "Thống kê" }).click();
   await page.getByRole("link", { name: "Biểu mẫu" }).click();
   await expect(page.getByTestId("thu-tuc")).toHaveCount(2);
   await expect(page.getByTestId("xem-truoc")).toHaveCount(0);
@@ -282,7 +282,7 @@ test("UT-S95 rời bằng liên kết ở đầu trang cũng hỏi; khung xem tr
   await page.locator(".formio-dialog").getByRole("button", { name: "Save" }).click();
   const hoi: string[] = [];
   page.on("dialog", (d) => { hoi.push(d.message()); d.dismiss(); });
-  await page.getByRole("link", { name: "Hồ sơ" }).click();
+  await page.getByRole("link", { name: "Thống kê" }).click();
   expect(hoi).toEqual(["Biểu mẫu có thay đổi chưa lưu. Bạn có chắc muốn rời trang?"]);
   await expect(page).toHaveURL(/thiet-ke/);
 });
