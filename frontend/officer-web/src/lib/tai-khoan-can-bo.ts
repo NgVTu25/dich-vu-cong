@@ -1,4 +1,4 @@
-/* Gọi API-OFF-023..027: quản trị tài khoản cán bộ. */
+/* Gọi API-OFF-036..040: quản trị tài khoản cán bộ. */
 import { api } from "./api";
 import type { KetQuaTrang, TaiKhoanCanBo } from "./types";
 

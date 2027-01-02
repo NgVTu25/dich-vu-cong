@@ -103,7 +103,7 @@ public class TaiKhoanCanBoService {
                             .addValue("donVi", donVi.isEmpty() ? null : donVi)
                             .addValue("maQuanTri", maQuanTri));
         } catch (DuplicateKeyException e) {
-            throw ApiException.tao(HttpStatus.CONFLICT, "MSG-E039");
+            throw ApiException.tao(HttpStatus.CONFLICT, "MSG-E048");
         }
         ghiNhatKy(ThaoTac.ACCOUNT_CREATE, id);
     }
@@ -111,7 +111,7 @@ public class TaiKhoanCanBoService {
     @Transactional(timeout = 5)
     public void khoa(UUID id) {
         if (id.equals(CurrentUser.layMaNguoiDung())) {
-            throw ApiException.tao(HttpStatus.CONFLICT, "MSG-E040");
+            throw ApiException.tao(HttpStatus.CONFLICT, "MSG-E049");
         }
         doiTrangThai(id, TrangThaiNguoiDung.ACTIVE, TrangThaiNguoiDung.LOCKED);
         xoaPhien(id);
@@ -158,7 +158,7 @@ public class TaiKhoanCanBoService {
         Boolean laCanBo = jdbc.queryForObject(
                 "SELECT EXISTS (SELECT 1 FROM NGUOI_DUNG WHERE ID = :id AND VAI_TRO = 'OFFICER')",
                 Map.of("id", id), Boolean.class);
-        throw Boolean.TRUE.equals(laCanBo) ? ApiException.tao(HttpStatus.CONFLICT, "MSG-E041") : khongTimThay();
+        throw Boolean.TRUE.equals(laCanBo) ? ApiException.tao(HttpStatus.CONFLICT, "MSG-E050") : khongTimThay();
     }
 
     private void xoaPhien(UUID id) {

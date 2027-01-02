@@ -1,4 +1,4 @@
-/** Kiểm thử tích hợp API-OFF-023..027 (F-OFF-008). */
+/** Kiểm thử tích hợp API-OFF-036..040 (F-OFF-008). */
 package vn.tthc.officer.taikhoan;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -189,7 +189,7 @@ class TaiKhoanCanBoApiTest {
     void UT_283_trungTenDangNhap() throws Exception {
         UUID id = taoCanBo("ut.trung");
         goi("", yeuCauTao("UT.TRUNG", MAT_KHAU_MOI)).andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("MSG-E039"));
+                .andExpect(jsonPath("$.code").value("MSG-E048"));
         assertThat(passwordEncoder.matches(MAT_KHAU, cot("MAT_KHAU_BAM", id))).isTrue();
         assertThat(nhatKy(id)).containsExactly("ACCOUNT_CREATE");
     }
@@ -200,7 +200,7 @@ class TaiKhoanCanBoApiTest {
         String phien = tokenLamMoi("ut.khoa");
 
         goi("/" + id + "/mo-khoa", Map.of()).andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("MSG-E041"));
+                .andExpect(jsonPath("$.code").value("MSG-E050"));
         goi("/" + id + "/khoa", Map.of()).andExpect(status().isNoContent());
 
         assertThat(cot("TRANG_THAI", id)).isEqualTo("LOCKED");
@@ -208,7 +208,7 @@ class TaiKhoanCanBoApiTest {
         gui("/api/xac-thuc/lam-moi", Map.of("tokenLamMoi", phien), null).andExpect(status().isUnauthorized());
         dangNhap("ut.khoa", MAT_KHAU).andExpect(status().isForbidden());
         goi("/" + id + "/khoa", Map.of()).andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("MSG-E041"));
+                .andExpect(jsonPath("$.code").value("MSG-E050"));
 
         goi("/" + id + "/mo-khoa", Map.of()).andExpect(status().isNoContent());
         assertThat(cot("TRANG_THAI", id)).isEqualTo("ACTIVE");
@@ -280,7 +280,7 @@ class TaiKhoanCanBoApiTest {
     void UT_289_khongTuKhoaMinh() throws Exception {
         UUID admin = idCua("admin");
         goi("/" + admin + "/khoa", Map.of()).andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("MSG-E040"));
+                .andExpect(jsonPath("$.code").value("MSG-E049"));
         assertThat(cot("TRANG_THAI", admin)).isEqualTo("ACTIVE");
     }
 

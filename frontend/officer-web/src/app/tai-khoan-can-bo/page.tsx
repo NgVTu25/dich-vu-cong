@@ -1,4 +1,4 @@
-/* Quản trị tài khoản cán bộ (SCR-OFF-012), chỉ ADMIN. */
+/* Quản trị tài khoản cán bộ (SCR-OFF-014), chỉ ADMIN. */
 "use client";
 
 import { useEffect, useState } from "react";
@@ -88,7 +88,7 @@ function QuanTriCanBo() {
     if (!xacNhanKhop(f)) return;
     const lay = (ten: string) => String(f.get(ten) ?? "");
     const than = { tenDangNhap: lay("tenDangNhap"), hoTen: lay("hoTen"), donVi: lay("donVi"), matKhau: lay("matKhau") };
-    if (await thucHien(() => taoCanBo(than), msg("MSG-I021", than.tenDangNhap.trim().toLowerCase()))) {
+    if (await thucHien(() => taoCanBo(than), msg("MSG-I025", than.tenDangNhap.trim().toLowerCase()))) {
       form.reset();
       setTrang(0);
     }
@@ -99,15 +99,15 @@ function QuanTriCanBo() {
     const f = new FormData(e.currentTarget);
     if (!xacNhanKhop(f)) return;
     const viec = () => datLaiMatKhauCanBo(taiKhoan.id, String(f.get("matKhau")));
-    if (await thucHien(viec, msg("MSG-I024", taiKhoan.tenDangNhap))) setDatLai(null);
+    if (await thucHien(viec, msg("MSG-I028", taiKhoan.tenDangNhap))) setDatLai(null);
   }
 
   function doiKhoa(t: TaiKhoanCanBo) {
     xoaThongBao();
     setDatLai(null);
-    if (t.trangThai === "LOCKED") return thucHien(() => moKhoaCanBo(t.id), msg("MSG-I023", t.tenDangNhap));
-    if (window.confirm(msg("MSG-W005", t.tenDangNhap))) {
-      return thucHien(() => khoaCanBo(t.id), msg("MSG-I022", t.tenDangNhap));
+    if (t.trangThai === "LOCKED") return thucHien(() => moKhoaCanBo(t.id), msg("MSG-I027", t.tenDangNhap));
+    if (window.confirm(msg("MSG-W007", t.tenDangNhap))) {
+      return thucHien(() => khoaCanBo(t.id), msg("MSG-I026", t.tenDangNhap));
     }
   }
 
