@@ -38,16 +38,21 @@ public class TokenLamMoiService {
     /** tokenMoi là null khi token vừa được một request khác đổi: chỉ cấp lại access token. */
     public record KetQuaDoi(UUID maNguoiDung, IssuedToken tokenMoi) {}
 
-    public IssuedToken phatHanh(UUID maNguoiDung) {
+    /** Rỗng khi tài khoản vừa bị khóa hoặc đổi mật khẩu sau lúc kiểm tra matKhauBam. */
+    public Optional<IssuedToken> phatHanh(UUID maNguoiDung, String matKhauBam) {
         jdbc.update("DELETE FROM PHIEN_DANG_NHAP WHERE ID_NGUOI_DUNG = :maNguoiDung AND HET_HAN_LUC <= now()",
                 Map.of("maNguoiDung", maNguoiDung));
         IssuedToken token = new IssuedToken(sinhToken(), Instant.now().plus(thoiHan));
-        jdbc.update("""
+        // FOR SHARE chờ giao dịch khóa hoặc đặt lại mật khẩu đang chạy rồi mới xét điều kiện.
+        int soDong = jdbc.update("""
                 INSERT INTO PHIEN_DANG_NHAP (ID, ID_NGUOI_DUNG, MA_BAM, HET_HAN_LUC, NGUOI_TAO, NGUOI_SUA)
-                VALUES (:id, :maNguoiDung, :maBam, :hetHanLuc, :maNguoiDung, :maNguoiDung)""",
+                SELECT :id, ID, :maBam, :hetHanLuc, ID, ID
+                  FROM NGUOI_DUNG
+                 WHERE ID = :maNguoiDung AND TRANG_THAI = 'ACTIVE' AND MAT_KHAU_BAM = :matKhauBam
+                   FOR SHARE""",
                 Map.of("id", UUID.randomUUID(), "maNguoiDung", maNguoiDung, "maBam", bam(token.value()),
-                        "hetHanLuc", Timestamp.from(token.expiresAt())));
-        return token;
+                        "hetHanLuc", Timestamp.from(token.expiresAt()), "matKhauBam", matKhauBam));
+        return soDong == 0 ? Optional.empty() : Optional.of(token);
     }
 
     /** Phiên hết hạn sau thời hạn tính từ lúc đăng nhập, đổi token không kéo dài phiên. Rỗng khi token không dùng được. */

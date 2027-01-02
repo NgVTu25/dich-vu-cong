@@ -64,6 +64,16 @@ class PhienDangNhapApiTest {
     int demPhien() { return jdbc.queryForObject("SELECT count(*) FROM PHIEN_DANG_NHAP", Integer.class); }
 
     @Test
+    void UT_293_canBoBiKhoa_dangNhapCongNguoiDan_403() throws Exception {
+        jdbc.update("UPDATE NGUOI_DUNG SET TRANG_THAI = 'LOCKED' WHERE TEN_DANG_NHAP = 'canbo1'");
+        try {
+            goi("dang-nhap", Map.of("tenDangNhap", "canbo1", "matKhau", "Canbo@123")).andExpect(status().isForbidden());
+        } finally {
+            jdbc.update("UPDATE NGUOI_DUNG SET TRANG_THAI = 'ACTIVE' WHERE TEN_DANG_NHAP = 'canbo1'");
+        }
+    }
+
+    @Test
     void login_returnsRefreshToken_andStoresOnlyItsHash() throws Exception {
         JsonNode phien = dangNhap();
         assertThat(Duration.between(Instant.now(), Instant.parse(phien.get("tokenLamMoiHetHanLuc").asString())))
