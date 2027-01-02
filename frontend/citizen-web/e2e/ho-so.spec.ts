@@ -30,6 +30,7 @@ const NHAP = {
   trangThai: "DRAFT",
   ngayNop: null,
   hanGiaiQuyet: null,
+  choLuuNhap: true,
 };
 const CHI_TIET = {
   ...DA_NOP,
@@ -95,6 +96,20 @@ test("UT-S16 danh sách: mã, giờ Việt Nam, trạng thái; nháp có liên k
     "href",
     "/thu-tuc/TAM_TRU/nop-ho-so",
   );
+});
+
+test("UT-291 nháp của thủ tục không cho lưu nháp chỉ còn Xem và Xóa", async ({ page }) => {
+  await giaLap(page);
+  await page.route(/\/api\/ho-so\?/, (r) =>
+    r.fulfill({
+      json: { danhSach: [{ ...NHAP, choLuuNhap: false }], trang: 0, kichThuoc: 20, tongSo: 1, tongSoTrang: 1 },
+    }),
+  );
+  await page.goto("/ho-so");
+  const dong = page.getByTestId("application-list").getByRole("row").nth(1);
+  await expect(dong.getByRole("link", { name: "Xem nháp Đăng ký tạm trú" })).toBeVisible();
+  await expect(dong.getByRole("button", { name: "Xóa nháp Đăng ký tạm trú" })).toBeVisible();
+  await expect(dong.getByRole("link", { name: "Tiếp tục kê khai" })).toHaveCount(0);
 });
 
 test("Phân trang; không có hồ sơ; API lỗi", async ({ page }) => {

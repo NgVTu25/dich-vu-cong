@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { layNoiDungTep } from "@/lib/ho-so";
 import type { ThongTinTep } from "@/lib/types";
 
-export function AnhXemTruoc({ idHoSo, tep }: { idHoSo: string; tep: ThongTinTep }) {
+export function AnhXemTruoc({ idHoSo, tep }: { idHoSo: string | null; tep: ThongTinTep }) {
   const [url, setUrl] = useState<string | null>(null);
   const [loi, setLoi] = useState(false);
   const hopThoai = useRef<HTMLDialogElement>(null);
@@ -13,7 +13,7 @@ export function AnhXemTruoc({ idHoSo, tep }: { idHoSo: string; tep: ThongTinTep 
   useEffect(() => {
     let daHuy = false;
     let urlDaTao: string | undefined;
-    layNoiDungTep(idHoSo, tep.id)
+    (tep.tep ? Promise.resolve<Blob>(tep.tep) : layNoiDungTep(idHoSo!, tep.id))
       .then((noiDung) => {
         if (daHuy) return;
         urlDaTao = URL.createObjectURL(noiDung);
@@ -24,7 +24,7 @@ export function AnhXemTruoc({ idHoSo, tep }: { idHoSo: string; tep: ThongTinTep 
       daHuy = true;
       if (urlDaTao) URL.revokeObjectURL(urlDaTao);
     };
-  }, [idHoSo, tep.id]);
+  }, [idHoSo, tep.id, tep.tep]);
 
   if (loi) return <p className="text-xs text-[#B91C1C]">Không tải được ảnh xem trước</p>;
   if (!url)

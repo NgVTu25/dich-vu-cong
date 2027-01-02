@@ -67,7 +67,7 @@ export function ChiTietHoSo({ params }: { params: Promise<{ id: string }> }) {
               <dt>Hạn giải quyết</dt>
               <dd className="tabular-nums">{formatDate(hoSo.hanGiaiQuyet)}</dd>
             </dl>
-            {hoSo.trangThai === "DRAFT" && (
+            {hoSo.trangThai === "DRAFT" && hoSo.choLuuNhap && (
               <Link
                 href={`/thu-tuc/${encodeURIComponent(hoSo.maThuTuc)}/nop-ho-so`}
                 className="mt-4 inline-block text-sm font-semibold text-[#8B1515] hover:underline"

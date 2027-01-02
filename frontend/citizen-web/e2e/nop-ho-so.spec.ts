@@ -50,19 +50,27 @@ async function moTrang(
     nhap = null as object | null,
     nop = (r: Route) => r.fulfill({ json: {} }),
     bieuMau = THU_TUC.bieuMau as object,
+    // Mặc định chạy luồng có nháp (như GPLX); false là thủ tục nộp một lần như cư trú.
+    choLuuNhap = true,
   } = {},
 ) {
   const daGoi: string[] = [];
   await page.route("**/api/xac-thuc/toi", (r) => r.fulfill({ json: USER }));
-  await page.route("**/api/thu-tuc/TAM_TRU", (r) => r.fulfill({ json: { ...THU_TUC, bieuMau } }));
+  await page.route("**/api/thu-tuc/TAM_TRU", (r) => r.fulfill({ json: { ...THU_TUC, bieuMau, choLuuNhap } }));
   await page.route(/\/api\/ho-so/, (r) => {
     const req = r.request();
     const { pathname, searchParams } = new URL(req.url());
     if (req.method() === "GET") {
       if (pathname.includes("/tep/")) return r.fulfill({ body: PNG, contentType: "image/png" });
       if (pathname === "/api/ho-so/h1") return r.fulfill({ json: nhap! });
+      // Đọc lại sau khi nộp một lần hỏng: ID mới chưa có trên máy chủ.
+      if (pathname !== "/api/ho-so") return r.fulfill({ status: 404, json: { code: "MSG-E010" } });
       expect(Object.fromEntries(searchParams)).toEqual({ trangThai: "DRAFT", maThuTuc: "TAM_TRU", kichThuoc: "1" });
       return r.fulfill({ json: { danhSach: nhap ? [nhap] : [], trang: 0, kichThuoc: 1, tongSo: 0, tongSoTrang: 0 } });
+    }
+    if (!choLuuNhap && pathname.endsWith("/nop")) {
+      daGoi.push(`${req.method()} ${pathname} ${req.postDataBuffer()!.toString("utf8")}`);
+      return nop(r);
     }
     const laTep = pathname.endsWith("/tep");
     daGoi.push([req.method(), pathname, laTep ? "" : (req.postData() ?? "")].join(" ").trim());
@@ -353,10 +361,14 @@ test("Phiên hết hạn khi đang kê khai: giữ tờ khai, đăng nhập ở 
 });
 
 test("UT-S96 lưu nháp gửi phiên bản đang xem; nháp cũ vẫn hiện biểu mẫu của phiên bản đã khai", async ({ page }) => {
-  await page.route("**/api/thu-tuc/TAM_TRU", (r) => r.fulfill({ json: { ...THU_TUC, phienBanBieuMau: 3 } }));
+  await page.route("**/api/thu-tuc/TAM_TRU", (r) =>
+    r.fulfill({ json: { ...THU_TUC, choLuuNhap: true, phienBanBieuMau: 3 } }),
+  );
   const daGoi = await moTrang(page);
   // moTrang đăng ký sau nên ghi đè: đặt lại thủ tục có phiên bản rồi tải lại trang.
-  await page.route("**/api/thu-tuc/TAM_TRU", (r) => r.fulfill({ json: { ...THU_TUC, phienBanBieuMau: 3 } }));
+  await page.route("**/api/thu-tuc/TAM_TRU", (r) =>
+    r.fulfill({ json: { ...THU_TUC, choLuuNhap: true, phienBanBieuMau: 3 } }),
+  );
   await page.reload();
   await expect(page.getByTestId("formio-form")).toHaveAttribute("data-ready", "true");
   await oHoTen(page).fill("An");
@@ -367,6 +379,7 @@ test("UT-S96 lưu nháp gửi phiên bản đang xem; nháp cũ vẫn hiện bi�
   // Thủ tục đã sang phiên bản 4 (thêm trường), nháp vẫn khai theo phiên bản 3.
   const phienBan4 = {
     ...THU_TUC,
+    choLuuNhap: true,
     phienBanBieuMau: 4,
     bieuMau: {
       display: "form",
@@ -464,4 +477,79 @@ test("Ô Tỉnh, Xã của biểu mẫu lấy danh mục qua /tinh-thanh của t
   };
   expect(await page.locator('select[name="data[xa]"]').evaluate(duCao)).toBe(true);
   expect(noiKhac).toEqual([]);
+});
+
+const moTrangMotLan = (page: Page, nop?: (r: Route) => Promise<void>) => moTrang(page, { choLuuNhap: false, nop });
+const DA_NOP = hoSo({ maHoSo: "HS-20261223-000001", trangThai: "SUBMITTED", hanGiaiQuyet: "2026-12-28" });
+
+test("UT-287 cư trú: chọn tệp không gọi API, nộp một request gồm tờ khai và tệp", async ({ page }) => {
+  const daGoi = await moTrangMotLan(page, (r) => r.fulfill({ json: DA_NOP }));
+  await expect(nut(page, "Lưu nháp")).toHaveCount(0);
+  await chonTep(page, "CT01", "anh.png", "image/png");
+  await page.getByRole("button", { name: "Phóng to ảnh anh.png" }).click();
+  await page.getByRole("button", { name: "Đóng" }).click();
+  await chonTep(page, "CT01", "bo.png", "image/png");
+  await page.getByRole("button", { name: "Xóa bo.png" }).click();
+  await expect(page.getByTestId("doc-row-CT01")).not.toContainText("bo.png");
+  expect(daGoi).toEqual([]);
+
+  await oHoTen(page).fill("An");
+  await nut(page, "Nộp hồ sơ").click();
+  await expect(page.getByTestId("submit-success")).toContainText("Mã hồ sơ: HS-20261223-000001.");
+  expect(daGoi).toHaveLength(1);
+  expect(daGoi[0]).toMatch(/^POST \/api\/ho-so\/[0-9a-f-]{36}\/nop /);
+  expect(daGoi[0]).toContain('"maThuTuc":"TAM_TRU"');
+  expect(daGoi[0]).toContain('name="CT01"; filename="anh.png"');
+  expect(daGoi[0]).not.toContain("bo.png");
+});
+
+test("UT-289 tệp sai đuôi, quá dung lượng, tổng quá 25 MB: báo dưới dòng, không thêm", async ({ page }) => {
+  const daGoi = await moTrangMotLan(page);
+  const chon = (maGiayTo: string, name: string, soByte: number) =>
+    page
+      .getByTestId(`file-input-${maGiayTo}`)
+      .setInputFiles({ name, mimeType: "application/pdf", buffer: Buffer.alloc(soByte) });
+  const loi = page.getByTestId("doc-error-CT01");
+
+  await chon("CT01", "sai.docx", 10);
+  await expect(loi).toHaveText("Chỉ chấp nhận tệp PDF, JPG, JPEG, PNG.");
+  await chon("CHO_O_HOP_PHAP", "to.pdf", 500 * 1024 + 1);
+  await expect(page.getByTestId("doc-error-CHO_O_HOP_PHAP")).toHaveText("Tệp không được vượt quá 500 KB.");
+  await chon("CT01", "a.pdf", 9 * 1024 * 1024);
+  await expect(loi).toHaveCount(0);
+  await chon("CT01", "b.pdf", 9 * 1024 * 1024);
+  await chon("CT01", "c.pdf", 9 * 1024 * 1024);
+  await expect(loi).toHaveText("Tổng dung lượng tệp mỗi lần gửi không được vượt quá 25 MB.");
+  await expect(page.getByTestId("doc-row-CT01")).not.toContainText("c.pdf");
+  expect(daGoi).toEqual([]);
+});
+
+test("UT-290 cư trú: máy chủ từ chối thì giữ tờ khai và tệp; nộp lại dùng đúng ID cũ", async ({ page }) => {
+  let lan = 0;
+  const daGoi = await moTrangMotLan(page, (r) =>
+    lan++ === 0 ? r.fulfill({ status: 400, json: LOI_THIEU_GIAY }) : r.fulfill({ json: DA_NOP }),
+  );
+  await chonTep(page, "CT01", "anh.png", "image/png");
+  await oHoTen(page).fill("An");
+  await nut(page, "Nộp hồ sơ").click();
+  await expect(page.getByTestId("form-error")).toHaveText(LOI_THIEU_GIAY.message);
+  await expect(page.getByTestId("doc-error-CHO_O_HOP_PHAP")).toHaveText(LOI_THIEU_GIAY.fields.CHO_O_HOP_PHAP);
+  await expect(oHoTen(page)).toHaveValue("An");
+  await expect(page.getByTestId("doc-row-CT01")).toContainText("anh.png");
+
+  await nut(page, "Nộp hồ sơ").click();
+  await expect(page.getByTestId("submit-success")).toBeVisible();
+  expect(daGoi.map((d) => d.split(" ")[1])).toEqual([daGoi[0].split(" ")[1], daGoi[0].split(" ")[1]]);
+});
+
+test("Cư trú: đã chọn tệp mà rời trang thì hỏi lại", async ({ page }) => {
+  await moTrangMotLan(page);
+  const daHoi: string[] = [];
+  page.on("dialog", (d) => {
+    daHoi.push(d.type());
+    return d.dismiss();
+  });
+  await chonTep(page, "CT01", "anh.png", "image/png");
+  await page.getByRole("link", { name: "← Đăng ký tạm trú" }).click();
+  await expect.poll(() => daHoi).toEqual(["confirm"]);
 });

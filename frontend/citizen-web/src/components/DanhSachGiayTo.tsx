@@ -2,10 +2,26 @@
 import { AnhXemTruoc } from "@/components/AnhXemTruoc";
 import { NhanGiayTo } from "@/components/NhanGiayTo";
 import { formatSize } from "@/lib/format";
+import { msg } from "@/lib/messages";
 import type { GiayToYeuCau, ThongTinTep } from "@/lib/types";
 
 const LOAI_TEP_MAC_DINH = ["pdf", "jpg", "jpeg", "png"];
-const SO_TEP_TOI_DA = 5; // bằng SO_TEP_TOI_DA của citizen-api, nơi kiểm tra thật
+// Các giới hạn dưới đây bằng của citizen-api, nơi kiểm tra thật.
+const SO_TEP_TOI_DA = 5;
+const DUNG_LUONG_TOI_DA_KB = 10 * 1024;
+const TONG_DUNG_LUONG_TOI_DA = 25 * 1024 * 1024;
+
+/** Kiểm tra tệp ngay khi chọn để không phải gửi cả hồ sơ mới biết tệp sai; trả câu báo lỗi hoặc null. */
+export function kiemTraTepChon(giayTo: GiayToYeuCau, tep: File, dangChon: ThongTinTep[]): string | null {
+  const loaiTep = giayTo.loaiTep ?? LOAI_TEP_MAC_DINH;
+  if (!loaiTep.includes(tep.name.split(".").pop()!.toLowerCase()))
+    return msg("MSG-E012", loaiTep.join(", ").toUpperCase());
+  const { dungLuongToiDaKb } = giayTo;
+  if (tep.size > (dungLuongToiDaKb ?? DUNG_LUONG_TOI_DA_KB) * 1024)
+    return msg("MSG-E013", dungLuongToiDaKb ? `${dungLuongToiDaKb} KB` : "10 MB");
+  const tong = dangChon.reduce((cong, t) => cong + t.dungLuong, tep.size);
+  return tong > TONG_DUNG_LUONG_TOI_DA ? msg("MSG-E052", "25 MB") : null;
+}
 
 type Props = {
   giayToYeuCau: GiayToYeuCau[];
@@ -106,7 +122,7 @@ export function DanhSachGiayTo({
                     </button>
                   )}
                 </div>
-                {idHoSo && t.loaiTep.startsWith("image/") && <AnhXemTruoc idHoSo={idHoSo} tep={t} />}
+                {(idHoSo || t.tep) && t.loaiTep.startsWith("image/") && <AnhXemTruoc idHoSo={idHoSo} tep={t} />}
               </div>
             ))}
             {loi[g.maGiayTo] && (

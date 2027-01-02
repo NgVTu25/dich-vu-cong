@@ -1,6 +1,6 @@
 /*
- * Kê khai tờ khai, đính kèm giấy tờ, rồi nộp hồ sơ mới (SCR-CIT-003) hoặc nộp bổ sung (SCR-CIT-009). Nộp mới thì tiếp
- * tục bản nháp cũ nếu có; bản nháp mới chỉ được tạo khi lưu, tải tệp hoặc nộp.
+ * Kê khai tờ khai, đính kèm giấy tờ, rồi nộp hồ sơ mới (SCR-CIT-003) hoặc nộp bổ sung (SCR-CIT-009). Thủ tục cho lưu
+ * nháp thì tiếp tục bản nháp cũ; thủ tục còn lại giữ tệp trong trình duyệt và nộp tất cả trong một request.
  */
 "use client";
 
@@ -8,14 +8,24 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { BieuMauLazy, type BieuMauFormio } from "@/components/BieuMauLazy";
-import { DanhSachGiayTo } from "@/components/DanhSachGiayTo";
+import { DanhSachGiayTo, kiemTraTepChon } from "@/components/DanhSachGiayTo";
 import { Alert, Button, Notice } from "@/components/ui";
 import { YeuCauBoSung } from "@/components/YeuCauBoSung";
 import { ApiError } from "@/lib/api";
 import { useCanhBaoRoiTrang } from "@/lib/canh-bao-roi-trang";
 import { apDungDienSan, type TruongDienSan } from "@/lib/dien-san";
 import { formatDate } from "@/lib/format";
-import { layHoSo, luuHoSoNhap, nopBoSungHoSo, nopHoSo, taiTepLen, taiTepVe, taoHoSoNhap, xoaTep } from "@/lib/ho-so";
+import {
+  layHoSo,
+  luuHoSoNhap,
+  nopBoSungHoSo,
+  nopHoSo,
+  nopHoSoMotLan,
+  taiTepLen,
+  taiTepVe,
+  taoHoSoNhap,
+  xoaTep,
+} from "@/lib/ho-so";
 import { taiBanDau, type BanDau } from "@/lib/ke-khai";
 import { msg } from "@/lib/messages";
 import type { HoSoChiTiet, ThongTinTep } from "@/lib/types";
@@ -74,6 +84,8 @@ function NoiDungKeKhai({ maThuTuc, idBoSung }: Props) {
   const oDaKhoa = useRef(new Set<string>());
   const oDaDien = useRef(new Map<string, unknown>());
   const toKhaiMoi = useRef(false);
+  // Giữ nguyên qua các lần thử, để gửi lại không tạo hồ sơ thứ hai.
+  const idNopMotLan = useRef<string>(undefined);
   const dienSan = useCallback(() => {
     if (formio.current) {
       apDungDienSan(formio.current, truongDienSan.current, oDaKhoa.current, oDaDien.current, toKhaiMoi.current);
@@ -98,7 +110,10 @@ function NoiDungKeKhai({ maThuTuc, idBoSung }: Props) {
     };
   }, [maThuTuc, idBoSung]);
 
-  useCanhBaoRoiTrang(!daNop, ghiChu, formio, banDaLuu);
+  // Thủ tục không cho lưu nháp: tệp nằm trong trình duyệt tới khi nộp, cùng tờ khai trong một request.
+  const motLan = !idBoSung && banDau?.thuTuc.choLuuNhap === false;
+  const coTepChuaGui = tepDinhKem.some((t) => t.tep);
+  useCanhBaoRoiTrang(!daNop, !!ghiChu || coTepChuaGui, formio, banDaLuu);
 
   const layDuLieu = () => formio.current?.submission.data ?? {};
 
@@ -146,6 +161,21 @@ function NoiDungKeKhai({ maThuTuc, idBoSung }: Props) {
   const khiTaiLen = (maGiayTo: string, tep: File) =>
     thucHien(async () => {
       ganLoiGiayTo(maGiayTo, "");
+      if (motLan) {
+        const giayTo = banDau!.thuTuc.giayToYeuCau.find((g) => g.maGiayTo === maGiayTo)!;
+        const loiTep = kiemTraTepChon(giayTo, tep, tepDinhKem);
+        if (loiTep) return ganLoiGiayTo(maGiayTo, loiTep);
+        const tepChon = {
+          id: crypto.randomUUID(),
+          maGiayTo,
+          tenTep: tep.name,
+          loaiTep: tep.type,
+          dungLuong: tep.size,
+          ngayTai: "",
+          tep,
+        };
+        return setTepDinhKem((cu) => [...cu, tepChon]);
+      }
       try {
         const tepMoi = await taiTepLen(idHoSo ?? (await luuToKhai()), maGiayTo, tep);
         setTepDinhKem((cu) => [...cu, tepMoi]);
@@ -157,7 +187,7 @@ function NoiDungKeKhai({ maThuTuc, idBoSung }: Props) {
   const khiXoa = (tep: ThongTinTep) =>
     thucHien(async () => {
       try {
-        await xoaTep(idHoSo!, tep.id);
+        if (!tep.tep) await xoaTep(idHoSo!, tep.id);
         setTepDinhKem((cu) => cu.filter((t) => t.id !== tep.id));
       } catch (e) {
         baoLoiGiayTo(tep.maGiayTo, e);
@@ -172,8 +202,16 @@ function NoiDungKeKhai({ maThuTuc, idBoSung }: Props) {
         return; // Form.io đã hiện lỗi dưới từng ô và danh sách lỗi ở đầu tờ khai.
       }
       formio.current!.setAlert(false);
-      let id = idHoSo;
+      let id = motLan ? (idNopMotLan.current ??= crypto.randomUUID()) : idHoSo;
       try {
+        if (motLan) {
+          const toKhai = {
+            maThuTuc: maThuTuc!,
+            duLieuToKhai: layDuLieu(),
+            phienBanBieuMau: banDau!.thuTuc.phienBanBieuMau,
+          };
+          return setDaNop(await nopHoSoMotLan(id!, toKhai, tepDinhKem));
+        }
         id = await luuToKhai();
         setDaNop(idBoSung ? await nopBoSungHoSo(id, ghiChu) : await nopHoSo(id));
       } catch (e) {
@@ -305,14 +343,16 @@ function NoiDungKeKhai({ maThuTuc, idBoSung }: Props) {
       )}
       {thongBao && <Notice>{thongBao}</Notice>}
       <div className="gov-sheet flex flex-wrap items-center justify-end gap-3 px-5 py-4">
-        <button
-          type="button"
-          onClick={khiLuuNhap}
-          disabled={khoa}
-          className="rounded border border-[#A61C1C] bg-white px-4 py-2 text-sm font-semibold text-[#8B1515] hover:bg-[#FAF5EF] disabled:opacity-60"
-        >
-          Lưu nháp
-        </button>
+        {!motLan && (
+          <button
+            type="button"
+            onClick={khiLuuNhap}
+            disabled={khoa}
+            className="rounded border border-[#A61C1C] bg-white px-4 py-2 text-sm font-semibold text-[#8B1515] hover:bg-[#FAF5EF] disabled:opacity-60"
+          >
+            Lưu nháp
+          </button>
+        )}
         <Button type="button" onClick={khiNop} disabled={khoa}>
           {idBoSung ? "Gửi bổ sung" : "Nộp hồ sơ"}
         </Button>
