@@ -3,8 +3,14 @@ package vn.tthc.citizen.hoso;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.nullValue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -13,11 +19,16 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -34,6 +45,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.ObjectMapper;
+import vn.tthc.citizen.common.LuuTruS3Exception;
 import vn.tthc.citizen.taikhoan.NguoiDungRepository;
 import vn.tthc.citizen.xacthuc.JwtService;
 import vn.tthc.citizen.tep.LuuTruS3Service;
@@ -242,5 +254,134 @@ class NopBoSungApiTest {
                 .andExpect(jsonPath("$.fields['duLieuToKhai.lyDoTamVang']").exists())
                 .andExpect(jsonPath("$.fields['duLieuToKhai.hinhThucNhanKetQua']").exists());
         assertThat(docHoSo(id).get("TRANG_THAI")).isEqualTo("NEED_SUPPLEMENT");
+    }
+
+    ResultActions guiBoSung(String id, String toKhai, List<String> xoaTep, MockMultipartFile... cacTep) throws Exception {
+        String hoSo = json.writeValueAsString(Map.of("duLieuToKhai", json.readTree(toKhai), "xoaTep", xoaTep));
+        var yeuCau = multipart("/api/ho-so/{id}/nop-bo-sung", id);
+        yeuCau.file(new MockMultipartFile("hoSo", "", MediaType.APPLICATION_JSON_VALUE, hoSo.getBytes("UTF-8")));
+        for (MockMultipartFile tep : cacTep) yeuCau.file(tep);
+        return mvc.perform(yeuCau.header("Authorization", congDan1));
+    }
+
+    static MockMultipartFile tepPdf(String maGiayTo, int soByte) {
+        return new MockMultipartFile(maGiayTo, "moi.pdf", "application/pdf", Arrays.copyOf(HoSoApiTest.PDF, soByte));
+    }
+
+    int demTep(String id) {
+        return jdbc.queryForObject("SELECT count(*) FROM TEP_HO_SO WHERE ID_HO_SO = ?::uuid", Integer.class, id);
+    }
+
+    /** Hồ sơ TAM_TRU cần bổ sung, có một tệp CT01 của lượt trước. */
+    String taoHoSoCoTepCu() throws Exception {
+        String id = taoNhap("TAM_TRU");
+        taiLen(id, "CT01").andExpect(status().isCreated());
+        nop(id).andExpect(status().isOk());
+        yeuCauBoSung(id);
+        return id;
+    }
+
+    @Test
+    void UT_280_oneRequestSavesFormAddsAndRemovesFiles() throws Exception {
+        String id = taoHoSoCoTepCu();
+        String tepThua = layId(taiLen(id, "CHO_O_HOP_PHAP").andExpect(status().isCreated()));
+
+        guiBoSung(id, ToKhaiMau.cua("TAM_TRU"), List.of(tepThua), tepPdf("CHO_O_HOP_PHAP", 100))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.trangThai").value("SUBMITTED"))
+                .andExpect(jsonPath("$.tepDinhKem.length()").value(2))
+                .andExpect(jsonPath("$.tepDinhKem[?(@.id == '" + tepThua + "')]").isEmpty())
+                .andExpect(jsonPath("$.lichSu[2].thaoTac").value("RESUBMIT"));
+        verify(luuTru).xoa(anyString());
+    }
+
+    @Test
+    void UT_281_filesOfAnEarlierRoundOrUnknownCannotBeRemoved() throws Exception {
+        String id = taoHoSoCoTepCu();
+        String tepCu = jdbc.queryForObject("SELECT ID FROM TEP_HO_SO WHERE ID_HO_SO = ?::uuid", String.class, id);
+
+        guiBoSung(id, ToKhaiMau.cua("TAM_TRU"), List.of(tepCu))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("MSG-E011"));
+        guiBoSung(id, ToKhaiMau.cua("TAM_TRU"), List.of(UUID.randomUUID().toString()))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("MSG-E010"));
+
+        assertThat(demTep(id)).isEqualTo(1);
+        verify(luuTru, never()).xoa(anyString());
+    }
+
+    @Test
+    void UT_282_rejectedResubmitKeepsStatusAndFiles() throws Exception {
+        String id = taoHoSoCoTepCu();
+        jdbc.update("DELETE FROM TEP_HO_SO WHERE ID_HO_SO = ?::uuid", id);
+        String tepBatBuoc = layId(taiLen(id, "CT01").andExpect(status().isCreated()));
+        clearInvocations(luuTru);
+        var chinMb = tepPdf("CHO_O_HOP_PHAP", 9 * 1024 * 1024);
+        String toKhai = ToKhaiMau.cua("TAM_TRU");
+
+        guiBoSung(id, toKhai, List.of(tepBatBuoc)).andExpect(jsonPath("$.code").value("MSG-E015"));
+        guiBoSung(id, "{}", List.of()).andExpect(jsonPath("$.code").value("MSG-E006"));
+        guiBoSung(id, toKhai, List.of(), chinMb, chinMb, chinMb).andExpect(jsonPath("$.code").value("MSG-E052"));
+
+        assertThat(docHoSo(id)).containsEntry("TRANG_THAI", "NEED_SUPPLEMENT");
+        assertThat(demTep(id)).isEqualTo(1);
+        verify(luuTru, never()).ghi(anyString(), any(), anyString());
+        verify(luuTru, never()).xoa(anyString());
+    }
+
+    @Test
+    void UT_283_concurrentResubmitsLeaveNoOrphanFile() throws Exception {
+        String id = taoHoSoCoTepCu();
+        CyclicBarrier cungGhi = new CyclicBarrier(2);
+        doAnswer(goi -> cungGhi.await(10, TimeUnit.SECONDS)).when(luuTru).ghi(anyString(), any(), anyString());
+        clearInvocations(luuTru);
+        try (var luong = Executors.newFixedThreadPool(2)) {
+            Callable<Integer> gui = () -> guiBoSung(id, ToKhaiMau.cua("TAM_TRU"), List.of(), tepPdf("CT01", 100))
+                    .andReturn().getResponse().getStatus();
+            List<Integer> ketQua = new ArrayList<>();
+            for (var viec : luong.invokeAll(List.of(gui, gui))) ketQua.add(viec.get());
+            assertThat(ketQua).containsExactlyInAnyOrder(200, 409);
+        }
+
+        assertThat(demTep(id)).isEqualTo(2);
+        assertThat(demLichSu(id, "RESUBMIT")).isEqualTo(1);
+        verify(luuTru).xoa(anyString());
+    }
+
+    @Test
+    void UT_297_removedFilesFreeTheLimitOfThisRound() throws Exception {
+        String id = taoHoSoCoTepCu();
+        String tepLuotNay = "";
+        for (int i = 0; i < 5; i++) tepLuotNay = layId(taiLen(id, "CT01").andExpect(status().isCreated()));
+
+        guiBoSung(id, ToKhaiMau.cua("TAM_TRU"), List.of(), tepPdf("CT01", 100))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("MSG-E026"));
+        guiBoSung(id, ToKhaiMau.cua("TAM_TRU"), List.of(tepLuotNay), tepPdf("CT01", 100)).andExpect(status().isOk());
+
+        assertThat(demTep(id)).isEqualTo(6);
+    }
+
+    @Test
+    void UT_298_storageFailureKeepsStatusAndFilesToBeRemoved() throws Exception {
+        String id = taoHoSoCoTepCu();
+        String tepThua = layId(taiLen(id, "CHO_O_HOP_PHAP").andExpect(status().isCreated()));
+        clearInvocations(luuTru);
+        doNothing().doThrow(new LuuTruS3Exception("kho loi", null)).when(luuTru).ghi(anyString(), any(), anyString());
+
+        guiBoSung(id, ToKhaiMau.cua("TAM_TRU"), List.of(tepThua), tepPdf("CT01", 100), tepPdf("CHO_O_HOP_PHAP", 100))
+                .andExpect(status().isServiceUnavailable());
+
+        assertThat(docHoSo(id)).containsEntry("TRANG_THAI", "NEED_SUPPLEMENT");
+        assertThat(demTep(id)).isEqualTo(2);
+        // Chỉ hai tệp mới bị xóa; tệp định bỏ vẫn còn.
+        verify(luuTru, times(2)).xoa(anyString());
+    }
+
+    @Test
+    void UT_299_resubmitOfAnotherCitizenIsNotFound() throws Exception {
+        String id = taoHoSoCoTepCu();
+        congDan1 = congDan2;
+
+        guiBoSung(id, ToKhaiMau.cua("TAM_TRU"), List.of()).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("MSG-E010"));
     }
 }

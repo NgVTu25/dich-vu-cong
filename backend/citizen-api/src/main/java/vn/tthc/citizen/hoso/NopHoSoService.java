@@ -1,5 +1,5 @@
 /*
- * Nộp hồ sơ gửi một lần: tờ khai và tệp trong một request (F-CIT-006). Kiểm tra hết rồi mới ghi tệp lên kho,
+ * Nộp và nộp bổ sung gửi một lần: tờ khai và tệp trong một request (F-CIT-006, F-CIT-008). Kiểm tra hết rồi mới ghi tệp lên kho,
  * sau đó tạo hoặc chuyển hồ sơ sang SUBMITTED trong một transaction. Gửi lại cùng ID không tạo hồ sơ trùng.
  */
 package vn.tthc.citizen.hoso;
@@ -25,7 +25,9 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.multipart.MultipartFile;
 import vn.tthc.citizen.common.ApiException;
 import vn.tthc.citizen.common.LuuTruS3Exception;
+import tools.jackson.databind.JsonNode;
 import vn.tthc.citizen.hoso.HoSoDtos.HoSoChiTiet;
+import vn.tthc.citizen.hoso.HoSoDtos.YeuCauNopBoSung;
 import vn.tthc.citizen.hoso.HoSoDtos.YeuCauTaoHoSo;
 import vn.tthc.citizen.tep.KiemTraTep;
 import vn.tthc.citizen.tep.KiemTraTep.TepDaKiemTra;
@@ -77,8 +79,12 @@ public class NopHoSoService {
         this.clock = clock;
     }
 
-    /** Hồ sơ sẽ nộp: bản chưa lưu mang tờ khai đã khóa ô, và giấy tờ đã có sẵn ở nháp. */
-    private record ChuanBi(boolean laNhap, HoSo banTam, List<GiayToYeuCau> giayToYeuCau, List<String> maGiayToDaCo) {}
+    /**
+     * Hồ sơ sẽ nộp: bản chưa lưu mang tờ khai đã khóa ô, mã giấy tờ của các tệp đang tính vào giới hạn lượt này,
+     * và của mọi tệp sẽ còn trên hồ sơ.
+     */
+    private record ChuanBi(boolean laNhap, HoSo banTam, List<GiayToYeuCau> giayToYeuCau, List<String> maGiayToLuotNay,
+                           List<String> maGiayToDaCo) {}
 
     public HoSoChiTiet nop(UUID id, YeuCauTaoHoSo yeuCau, MultiValueMap<String, MultipartFile> cacTep) throws IOException {
         kiemTraYeuCau(yeuCau, cacTep);
@@ -90,39 +96,130 @@ public class NopHoSoService {
 
         List<TepHoSo> daGhi = new ArrayList<>();
         try {
-            Instant thoiDiem = clock.instant();
-            for (Map.Entry<String, List<MultipartFile>> muc : cacTep.entrySet()) {
-                GiayToYeuCau giayTo = timGiayTo(chuanBi, muc.getKey());
-                for (MultipartFile tepGui : muc.getValue()) {
-                    // Đọc lại từng tệp ở đây để không giữ cả 25 MB trong bộ nhớ.
-                    TepDaKiemTra daKiemTra = KiemTraTep.kiemTra(giayTo, tepGui);
-                    TepHoSo tep = TepHoSo.tao(id, giayTo.maGiayTo(), daKiemTra.tenTep(), daKiemTra.loaiTep(),
-                            daKiemTra.duoiTep(), daKiemTra.noiDung().length, idNguoiDung, thoiDiem);
-                    // Ghi nhận trước: kho có thể đã lưu rồi mới quá thời gian chờ, mà job dọn bỏ qua hồ sơ chưa tồn tại.
-                    daGhi.add(tep);
-                    luuTruS3Service.ghi(tep.getKhoaLuuTru(), daKiemTra.noiDung(), tep.getLoaiTep());
-                }
-            }
+            ghiLenKho(id, chuanBi, cacTep, idNguoiDung, daGhi);
             if (!giaoDich.execute(t -> ghiHoSo(id, chuanBi, daGhi, idNguoiDung))) {
                 daGhi.forEach(tepHoSoService::xoaTrenKho);
             }
         } catch (IOException | RuntimeException e) {
-            // Chỉ xóa khi chắc chắn chưa commit; lỗi CSDL lúc commit trên hồ sơ có thật thì để DonTepMoCoiJob dọn.
-            if (e instanceof ApiException || e instanceof LuuTruS3Exception || e instanceof IOException
-                    || !hoSoRepository.existsById(id)) {
-                daGhi.forEach(tepHoSoService::xoaTrenKho);
-            }
+            xoaTepVuaGhi(id, daGhi, e);
             throw e;
         }
         return hoSoService.layChiTiet(id);
     }
 
-    private void kiemTraYeuCau(YeuCauTaoHoSo yeuCau, MultiValueMap<String, MultipartFile> cacTep) {
-        if (yeuCau == null || yeuCau.maThuTuc() == null || yeuCau.duLieuToKhai() == null
-                || !yeuCau.duLieuToKhai().isObject()) {
-            throw ApiException.tao(HttpStatus.BAD_REQUEST, "MSG-E006");
+    /** Tờ khai và tệp mới trong một request; tệp người dân bỏ chỉ xóa trên kho sau khi commit. */
+    public HoSoChiTiet nopBoSung(UUID id, YeuCauNopBoSung yeuCau, MultiValueMap<String, MultipartFile> cacTep)
+            throws IOException {
+        if (yeuCau == null) throw ApiException.tao(HttpStatus.BAD_REQUEST, "MSG-E006");
+        String ghiChu = hoSoService.chuanHoaGhiChu(yeuCau.ghiChu());
+        kiemTraKhoiLuong(yeuCau.duLieuToKhai(), cacTep);
+        Set<UUID> xoaTep = yeuCau.xoaTep() == null ? Set.of() : new HashSet<>(yeuCau.xoaTep());
+        UUID idNguoiDung = CurrentUser.layMaNguoiDung();
+        ChuanBi chuanBi = giaoDich.execute(t -> chuanBiBoSung(id, yeuCau, xoaTep, idNguoiDung));
+        kiemTraCacTep(chuanBi, cacTep);
+        hoSoService.kiemTraToKhai(chuanBi.banTam());
+
+        List<TepHoSo> daGhi = new ArrayList<>();
+        List<TepHoSo> daBo;
+        try {
+            ghiLenKho(id, chuanBi, cacTep, idNguoiDung, daGhi);
+            daBo = giaoDich.execute(t -> ghiBoSung(id, chuanBi, daGhi, xoaTep, ghiChu, idNguoiDung));
+        } catch (IOException | RuntimeException e) {
+            xoaTepVuaGhi(id, daGhi, e);
+            throw e;
         }
-        hoSoService.chanToKhaiQuaLon(yeuCau.duLieuToKhai());
+        daBo.forEach(tepHoSoService::xoaTrenKho);
+        return hoSoService.layChiTiet(id);
+    }
+
+    private ChuanBi chuanBiBoSung(UUID id, YeuCauNopBoSung yeuCau, Set<UUID> xoaTep, UUID idNguoiDung) {
+        HoSo hoSo = hoSoService.timHoSoCuaToi(id);
+        kiemTraCanBoSung(hoSo);
+        List<TepHoSo> daCo = tepHoSoRepository.findByIdHoSoOrderByNgayTaiAscIdAsc(id);
+        timTepBo(hoSo, daCo, xoaTep);
+        List<TepHoSo> giuLai = daCo.stream().filter(tep -> !xoaTep.contains(tep.getId())).toList();
+        ThuTuc thuTuc = hoSo.getThuTuc();
+        String toKhai = hoSoService.khoaToKhai(thuTuc, hoSo.getPhienBanBieuMau(), yeuCau.duLieuToKhai().toString(),
+                idNguoiDung, false);
+        return new ChuanBi(false,
+                HoSo.taoNhap(id, thuTuc, hoSo.getPhienBanBieuMau(), idNguoiDung, toKhai, clock.instant()),
+                hoSoService.docGiayToYeuCau(thuTuc),
+                giuLai.stream().filter(tep -> !hoSo.daNopTep(tep)).map(TepHoSo::getMaGiayTo).toList(),
+                giuLai.stream().map(TepHoSo::getMaGiayTo).toList());
+    }
+
+    private List<TepHoSo> ghiBoSung(UUID id, ChuanBi chuanBi, List<TepHoSo> cacTep, Set<UUID> xoaTep, String ghiChu,
+                                    UUID idNguoiDung) {
+        HoSo hoSo = hoSoRepository.timVaKhoa(id, idNguoiDung).orElseThrow(hoSoService::khongThayHoSo);
+        kiemTraCanBoSung(hoSo);
+        Instant thoiDiem = clock.instant();
+        List<TepHoSo> daBo = timTepBo(hoSo, tepHoSoRepository.findByIdHoSoOrderByNgayTaiAscIdAsc(id), xoaTep);
+        tepHoSoRepository.deleteAll(daBo);
+        // Kiểm tra trước khi nộp: nopBoSung đổi NGAY_NOP, mốc dùng để đếm tệp của lượt này.
+        luuTep(id, cacTep);
+        hoSoService.kiemTraDuGiayTo(hoSo, tepHoSoRepository.layMaGiayToDaDinhKem(id));
+        hoSo.capNhatToKhai(chuanBi.banTam().getDuLieuToKhai(), idNguoiDung, thoiDiem);
+        hoSo.nopBoSung(hanGiaiQuyetCalculator.tinhHan(LocalDate.ofInstant(thoiDiem, MUI_GIO_VN),
+                hoSo.getThuTuc().getSoNgayXuLy()), idNguoiDung, thoiDiem);
+        lichSuHoSoRepository.save(LichSuHoSo.tao(id, idNguoiDung, LichSuHoSo.THAO_TAC_NOP_BO_SUNG,
+                TrangThaiHoSo.NEED_SUPPLEMENT, TrangThaiHoSo.SUBMITTED, ghiChu, thoiDiem));
+        log.info("application.resubmitted id={}", id);
+        return daBo;
+    }
+
+    private void kiemTraCanBoSung(HoSo hoSo) {
+        if (hoSo.getTrangThai() != TrangThaiHoSo.NEED_SUPPLEMENT) throw ApiException.tao(HttpStatus.CONFLICT, "MSG-E011");
+    }
+
+    /** Chỉ bỏ được tệp của hồ sơ này và của lượt này; tệp đã nộp cán bộ đã xem. */
+    private List<TepHoSo> timTepBo(HoSo hoSo, List<TepHoSo> daCo, Set<UUID> xoaTep) {
+        List<TepHoSo> daBo = daCo.stream().filter(tep -> xoaTep.contains(tep.getId())).toList();
+        if (daBo.size() != xoaTep.size()) throw ApiException.tao(HttpStatus.NOT_FOUND, "MSG-E010", "tệp đính kèm");
+        if (daBo.stream().anyMatch(hoSo::daNopTep)) throw ApiException.tao(HttpStatus.CONFLICT, "MSG-E011");
+        return daBo;
+    }
+
+    private void ghiLenKho(UUID id, ChuanBi chuanBi, MultiValueMap<String, MultipartFile> cacTep, UUID idNguoiDung,
+                           List<TepHoSo> daGhi) throws IOException {
+        Instant thoiDiem = clock.instant();
+        for (Map.Entry<String, List<MultipartFile>> muc : cacTep.entrySet()) {
+            GiayToYeuCau giayTo = timGiayTo(chuanBi, muc.getKey());
+            for (MultipartFile tepGui : muc.getValue()) {
+                // Đọc lại từng tệp ở đây để không giữ cả 25 MB trong bộ nhớ.
+                TepDaKiemTra daKiemTra = KiemTraTep.kiemTra(giayTo, tepGui);
+                TepHoSo tep = TepHoSo.tao(id, giayTo.maGiayTo(), daKiemTra.tenTep(), daKiemTra.loaiTep(),
+                        daKiemTra.duoiTep(), daKiemTra.noiDung().length, idNguoiDung, thoiDiem);
+                // Ghi nhận trước: kho có thể đã lưu rồi mới quá thời gian chờ, mà job dọn bỏ qua hồ sơ chưa tồn tại.
+                daGhi.add(tep);
+                luuTruS3Service.ghi(tep.getKhoaLuuTru(), daKiemTra.noiDung(), tep.getLoaiTep());
+            }
+        }
+    }
+
+    private void xoaTepVuaGhi(UUID id, List<TepHoSo> daGhi, Exception e) {
+        // Chỉ xóa khi chắc chắn chưa commit; lỗi CSDL lúc commit trên hồ sơ có thật thì để DonTepMoCoiJob dọn.
+        if (e instanceof ApiException || e instanceof LuuTruS3Exception || e instanceof IOException
+                || !hoSoRepository.existsById(id)) {
+            daGhi.forEach(tepHoSoService::xoaTrenKho);
+        }
+    }
+
+    private void luuTep(UUID id, List<TepHoSo> cacTep) {
+        tepHoSoRepository.saveAll(cacTep);
+        // Đếm lại sau khi khóa: tab khác có thể vừa thêm hoặc xóa tệp.
+        for (TepHoSo tep : cacTep) {
+            if (tepHoSoRepository.demTepLuotNay(id, tep.getMaGiayTo()) > TepHoSoService.SO_TEP_TOI_DA) throw quaSoTep();
+        }
+    }
+
+    private void kiemTraYeuCau(YeuCauTaoHoSo yeuCau, MultiValueMap<String, MultipartFile> cacTep) {
+        if (yeuCau == null || yeuCau.maThuTuc() == null) throw ApiException.tao(HttpStatus.BAD_REQUEST, "MSG-E006");
+        kiemTraKhoiLuong(yeuCau.duLieuToKhai(), cacTep);
+    }
+
+    private void kiemTraKhoiLuong(JsonNode duLieuToKhai, MultiValueMap<String, MultipartFile> cacTep) {
+        if (duLieuToKhai == null || !duLieuToKhai.isObject()) throw ApiException.tao(HttpStatus.BAD_REQUEST, "MSG-E006");
+        hoSoService.chanToKhaiQuaLon(duLieuToKhai);
         long tong = cacTep.values().stream().flatMap(List::stream).mapToLong(MultipartFile::getSize).sum();
         if (tong > TONG_DUNG_LUONG_TOI_DA) throw ApiException.tao(HttpStatus.BAD_REQUEST, "MSG-E052", "25 MB");
     }
@@ -158,13 +255,13 @@ public class NopHoSoService {
         List<String> maGiayToDaCo = tepHoSoRepository.findByIdHoSoOrderByNgayTaiAscIdAsc(id).stream()
                 .map(TepHoSo::getMaGiayTo).toList();
         return new ChuanBi(nhap != null, HoSo.taoNhap(id, thuTuc, phienBan, idNguoiDung, toKhai, clock.instant()),
-                hoSoService.docGiayToYeuCau(thuTuc), maGiayToDaCo);
+                hoSoService.docGiayToYeuCau(thuTuc), maGiayToDaCo, maGiayToDaCo);
     }
 
     private void kiemTraCacTep(ChuanBi chuanBi, MultiValueMap<String, MultipartFile> cacTep) throws IOException {
         for (Map.Entry<String, List<MultipartFile>> muc : cacTep.entrySet()) {
             GiayToYeuCau giayTo = timGiayTo(chuanBi, muc.getKey());
-            long daCo = chuanBi.maGiayToDaCo().stream().filter(muc.getKey()::equals).count();
+            long daCo = chuanBi.maGiayToLuotNay().stream().filter(muc.getKey()::equals).count();
             if (daCo + muc.getValue().size() > TepHoSoService.SO_TEP_TOI_DA) throw quaSoTep();
             for (MultipartFile tepGui : muc.getValue()) KiemTraTep.kiemTra(giayTo, tepGui);
         }
@@ -198,11 +295,7 @@ public class NopHoSoService {
         } else {
             hoSo.capNhatToKhai(chuanBi.banTam().getDuLieuToKhai(), idNguoiDung, thoiDiem);
         }
-        tepHoSoRepository.saveAll(cacTep);
-        // Đếm lại sau khi khóa: tab khác có thể vừa thêm hoặc xóa tệp của nháp.
-        for (TepHoSo tep : cacTep) {
-            if (tepHoSoRepository.demTepLuotNay(id, tep.getMaGiayTo()) > TepHoSoService.SO_TEP_TOI_DA) throw quaSoTep();
-        }
+        luuTep(id, cacTep);
         hoSoService.kiemTraDuGiayTo(hoSo, tepHoSoRepository.layMaGiayToDaDinhKem(id));
 
         LocalDate ngayNop = LocalDate.ofInstant(thoiDiem, MUI_GIO_VN);

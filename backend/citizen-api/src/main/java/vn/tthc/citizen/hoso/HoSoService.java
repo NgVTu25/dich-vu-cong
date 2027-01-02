@@ -143,11 +143,7 @@ public class HoSoService {
     /** Khác nop(): giữ mã hồ sơ, và vẫn nhận khi thủ tục đã ngừng áp dụng vì hồ sơ đã được tiếp nhận từ trước. */
     @Transactional(timeout = 5)
     public HoSoChiTiet nopBoSung(UUID id, String ghiChu) {
-        String ghiChuDaCat = ghiChu == null || ghiChu.isBlank() ? null : ghiChu.trim();
-        if (ghiChuDaCat != null && ghiChuDaCat.length() > DO_DAI_GHI_CHU_TOI_DA) {
-            throw ApiException.duLieuKhongHopLe(Map.of("ghiChu",
-                    layThongBao("MSG-E007", "Ghi chú phản hồi", String.valueOf(DO_DAI_GHI_CHU_TOI_DA))));
-        }
+        String ghiChuDaCat = chuanHoaGhiChu(ghiChu);
         HoSo hoSo = khoaHoSo(id);
         kiemTraTrangThai(hoSo.getTrangThai() == TrangThaiHoSo.NEED_SUPPLEMENT);
         kiemTraDuGiayTo(hoSo, tepHoSoRepository.layMaGiayToDaDinhKem(id));
@@ -162,6 +158,15 @@ public class HoSoService {
                 TrangThaiHoSo.NEED_SUPPLEMENT, TrangThaiHoSo.SUBMITTED, ghiChuDaCat, thoiDiem));
         log.info("application.resubmitted id={}", id);
         return taoChiTiet(hoSo);
+    }
+
+    String chuanHoaGhiChu(String ghiChu) {
+        String ghiChuDaCat = ghiChu == null || ghiChu.isBlank() ? null : ghiChu.trim();
+        if (ghiChuDaCat != null && ghiChuDaCat.length() > DO_DAI_GHI_CHU_TOI_DA) {
+            throw ApiException.duLieuKhongHopLe(Map.of("ghiChu",
+                    layThongBao("MSG-E007", "Ghi chú phản hồi", String.valueOf(DO_DAI_GHI_CHU_TOI_DA))));
+        }
+        return ghiChuDaCat;
     }
 
     /** Chỉ hồ sơ của người đang đăng nhập; tham số null là không lọc. */

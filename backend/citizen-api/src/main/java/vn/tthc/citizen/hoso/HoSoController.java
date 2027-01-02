@@ -86,6 +86,15 @@ public class HoSoController {
         return nopHoSoService.nop(docId(id, "hồ sơ"), hoSo, cacTep);
     }
 
+    @PostMapping(path = "/{id}/nop-bo-sung", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public HoSoChiTiet nopBoSungMotLan(@PathVariable String id,
+                                       @RequestPart(name = "hoSo", required = false) YeuCauNopBoSung hoSo,
+                                       MultipartHttpServletRequest yeuCau) throws IOException {
+        var cacTep = new LinkedMultiValueMap<>(yeuCau.getMultiFileMap());
+        cacTep.remove("hoSo");
+        return nopHoSoService.nopBoSung(docId(id, "hồ sơ"), hoSo, cacTep);
+    }
+
     @PostMapping(path = "/{id}/tep", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     public ThongTinTep taiTepLen(@PathVariable String id, @RequestParam(required = false) String maGiayTo,
