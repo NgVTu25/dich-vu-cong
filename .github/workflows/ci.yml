@@ -33,6 +33,30 @@ jobs:
           java-version: 21
           cache: gradle
       - run: ./gradlew build --console=plain
+      - name: Tóm tắt coverage
+        if: always()
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import os, xml.etree.ElementTree as ET
+          path = "build/reports/jacoco/test/jacocoTestReport.xml"
+          print("### Coverage ${{ matrix.project }}")
+          if not os.path.exists(path):
+              print("Không có báo cáo (build lỗi trước khi test xong).")
+              raise SystemExit
+          print("| Chỉ số | Đã phủ | Tổng | Tỷ lệ |")
+          print("|---|---:|---:|---:|")
+          for c in ET.parse(path).getroot().findall("counter"):
+              covered, missed = int(c.get("covered")), int(c.get("missed"))
+              total = covered + missed
+              print(f"| {c.get('type')} | {covered} | {total} | {covered / total:.2%} |")
+          PY
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ${{ matrix.project }}-coverage
+          path: backend/${{ matrix.project }}/build/reports/jacoco/test
+          if-no-files-found: ignore
+          retention-days: 14
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
