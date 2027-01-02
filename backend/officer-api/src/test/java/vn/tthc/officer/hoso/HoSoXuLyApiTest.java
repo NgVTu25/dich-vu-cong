@@ -18,6 +18,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -56,6 +57,19 @@ class HoSoXuLyApiTest {
     @BeforeEach
     void chuanBi() {
         jdbc.update("DELETE FROM HO_SO");
+    }
+
+    @AfterEach
+    void xoaCanBo2() {
+        jdbc.update("DELETE FROM HO_SO");
+        jdbc.update("DELETE FROM NGUOI_DUNG WHERE TEN_DANG_NHAP = 'canbo2'");
+    }
+
+    void themCanBo2() {
+        jdbc.update("""
+                INSERT INTO NGUOI_DUNG (ID, TEN_DANG_NHAP, MAT_KHAU_BAM, HO_TEN, VAI_TRO, TRANG_THAI, NGUOI_TAO, NGUOI_SUA)
+                SELECT gen_random_uuid(), 'canbo2', MAT_KHAU_BAM, 'Phạm Thị Dung', VAI_TRO, TRANG_THAI, ID, ID
+                  FROM NGUOI_DUNG WHERE TEN_DANG_NHAP = 'canbo1'""");
     }
 
     UUID themHoSo(String trangThai) {
@@ -115,10 +129,11 @@ class HoSoXuLyApiTest {
 
     @Test
     void UT_126_receive_wrongStatus_returns409_andKeepsFirstOfficer() throws Exception {
+        themCanBo2();
         UUID daTiepNhan = themHoSo("SUBMITTED");
         tiepNhan("canbo1", daTiepNhan).andExpect(status().isOk());
         for (UUID id : new UUID[] {daTiepNhan, themHoSo("APPROVED")}) {
-            tiepNhan("admin", id).andExpect(status().isConflict())
+            tiepNhan("canbo2", id).andExpect(status().isConflict())
                     .andExpect(jsonPath("$.code").value("MSG-E011"))
                     .andExpect(jsonPath("$.message").value("Hồ sơ không ở trạng thái cho phép thao tác này."));
         }
@@ -209,23 +224,15 @@ class HoSoXuLyApiTest {
     }
 
     @Test
-    void UT_134_135_decide_anyOfficerOrAdmin_butNotCitizen() throws Exception {
-        jdbc.update("""
-                INSERT INTO NGUOI_DUNG (ID, TEN_DANG_NHAP, MAT_KHAU_BAM, HO_TEN, VAI_TRO, TRANG_THAI, NGUOI_TAO, NGUOI_SUA)
-                SELECT gen_random_uuid(), 'canbo2', MAT_KHAU_BAM, 'Phạm Thị Dung', VAI_TRO, TRANG_THAI, ID, ID
-                  FROM NGUOI_DUNG WHERE TEN_DANG_NHAP = 'canbo1'""");
-        try {
-            UUID id = themHoSo("SUBMITTED");
-            tiepNhan("canbo1", id).andExpect(status().isOk());
-            quyetDinh("canbo2", id, "APPROVE", null).andExpect(status().isOk())
-                    .andExpect(jsonPath("$.tenCanBoXuLy").value("Lê Văn Cường"))
-                    .andExpect(jsonPath("$.lichSu[*].tenNguoiThucHien", containsInAnyOrder("Lê Văn Cường", "Phạm Thị Dung")));
-        } finally {
-            jdbc.update("DELETE FROM HO_SO");
-            jdbc.update("DELETE FROM NGUOI_DUNG WHERE TEN_DANG_NHAP = 'canbo2'");
-        }
-        quyetDinh("admin", themHoSo("IN_REVIEW"), "APPROVE", null).andExpect(status().isOk());
+    void UT_134_135_decide_anyOfficer_butNotAdminOrCitizen() throws Exception {
+        themCanBo2();
+        UUID daTiepNhan = themHoSo("SUBMITTED");
+        tiepNhan("canbo1", daTiepNhan).andExpect(status().isOk());
+        quyetDinh("canbo2", daTiepNhan, "APPROVE", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.tenCanBoXuLy").value("Lê Văn Cường"))
+                .andExpect(jsonPath("$.lichSu[*].tenNguoiThucHien", containsInAnyOrder("Lê Văn Cường", "Phạm Thị Dung")));
         UUID id = themHoSo("IN_REVIEW");
+        quyetDinh("admin", id, "APPROVE", null).andExpect(status().isForbidden());
         quyetDinh("001090000001", id, "APPROVE", null).andExpect(status().isForbidden());
         mvc.perform(post(QUYET_DINH, id)).andExpect(status().isUnauthorized());
         kiemTraChuaXuLy(id);

@@ -28,6 +28,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(publicPaths).permitAll()
                         .requestMatchers("/api/thu-tuc/**", "/api/thong-ke/**", "/api/nhat-ky/**").hasRole("ADMIN")
+                        // ADMIN quản trị thủ tục, không mở hay xử lý dữ liệu của người dân.
+                        .requestMatchers("/api/ho-so/**", "/api/tai-khoan-cong-dan/**").hasRole("OFFICER")
                         .anyRequest().hasAnyRole(allowedRoles))
                 .oauth2ResourceServer(rs -> rs.jwt(j -> j.jwtAuthenticationConverter(jwtConverter())))
                 // Đứng sau bước kiểm tra JWT và trước bước gán người dùng ẩn danh, nên biết request đã đăng nhập chưa.
