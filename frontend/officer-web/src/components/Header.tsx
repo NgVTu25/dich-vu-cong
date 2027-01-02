@@ -34,12 +34,15 @@ export function Header() {
           <div className="font-official text-lg font-bold tracking-wide">CỔNG CÁN BỘ · GIẢI QUYẾT TTHC</div>
           <div className="text-[11px] uppercase tracking-wider text-[#E2E8F0]">Phân hệ nghiệp vụ nội bộ</div>
         </Link>
-        <nav className="flex items-center gap-3 text-sm font-medium">
+        <nav className="flex flex-wrap items-center gap-3 text-sm font-medium">
           <Link href="/" className="rounded px-2.5 py-1.5 hover:bg-[#0F2342]">Trang chủ</Link>
           {!loading && (user ? (
             <>
               {user.vaiTro !== "ADMIN" && <Link href="/ho-so" className="rounded px-2.5 py-1.5 hover:bg-[#0F2342]">Hồ sơ</Link>}
               {user.vaiTro !== "ADMIN" && <Link href="/tai-khoan" className="rounded px-2.5 py-1.5 hover:bg-[#0F2342]">Duyệt tài khoản</Link>}
+              {user.vaiTro === "ADMIN" && (
+                <Link href="/tai-khoan-can-bo" className="rounded px-2.5 py-1.5 hover:bg-[#0F2342]">Cán bộ</Link>
+              )}
               {user.vaiTro === "ADMIN" && (
                 <Link href="/bieu-mau" className="rounded px-2.5 py-1.5 hover:bg-[#0F2342]">Biểu mẫu</Link>
               )}
