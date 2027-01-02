@@ -9,6 +9,7 @@ type DieuKien = { khoa: string; bang: string } | null;
 export type TruongDienSan = { khoa: string; giaTri: unknown; khoaSua: boolean; dienKhi: DieuKien; dieuKien: DieuKien };
 
 type OBieuMau = {
+  visible: boolean;
   disabled: boolean;
   component: { disabled?: boolean };
   dataValue: unknown;
@@ -48,7 +49,8 @@ export function apDungDienSan(
   const duLieu = bieuMau.submission.data;
   for (const khoa of new Set(danhSachTruong.map((t) => t.khoa))) {
     const o = bieuMau.getComponent(khoa);
-    if (!o) continue;
+    // Form.io xóa giá trị của ô đang ẩn; ghi lại thì sự kiện thay đổi sẽ lặp vô hạn.
+    if (!o?.visible) continue;
     const truong = danhSachTruong.find(
       (t) => t.khoa === khoa && thoaDieuKien(t.dienKhi, duLieu) && thoaDieuKien(t.dieuKien, duLieu),
     );

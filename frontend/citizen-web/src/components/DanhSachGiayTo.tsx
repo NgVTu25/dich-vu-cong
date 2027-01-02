@@ -22,12 +22,19 @@ type Props = {
 };
 
 export function DanhSachGiayTo({ giayToYeuCau, tepDinhKem, idHoSo, khoa, loi = {}, onTaiLen, onXoa, onTaiVe, daNop = () => false }: Props) {
-  if (giayToYeuCau.length === 0) {
+  // Danh mục đổi sau khi đính kèm thì tệp có mã cũ vẫn phải xem và xóa được.
+  const maDaBo = new Set(tepDinhKem.map((t) => t.maGiayTo));
+  giayToYeuCau.forEach((g) => maDaBo.delete(g.maGiayTo));
+  const danhSach: GiayToYeuCau[] = [
+    ...giayToYeuCau,
+    ...[...maDaBo].map((ma) => ({ maGiayTo: ma, tenGiayTo: ma, batBuoc: false, ghiChu: "không còn trong danh mục" })),
+  ];
+  if (danhSach.length === 0) {
     return <p className="gov-sheet px-4 py-3 text-sm text-[#57534E]">Thủ tục này không yêu cầu giấy tờ đính kèm.</p>;
   }
   return (
     <ul className="gov-sheet divide-y divide-[#E2DCD0]" data-testid="document-list">
-      {giayToYeuCau.map((g) => {
+      {danhSach.map((g) => {
         const loaiTep = g.loaiTep ?? LOAI_TEP_MAC_DINH;
         const tepCuaGiayTo = tepDinhKem.filter((t) => t.maGiayTo === g.maGiayTo);
         const daDu = tepCuaGiayTo.filter((t) => !daNop(t)).length >= SO_TEP_TOI_DA;
@@ -36,11 +43,11 @@ export function DanhSachGiayTo({ giayToYeuCau, tepDinhKem, idHoSo, khoa, loi = {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex-1">
                 <span className="font-semibold">{g.tenGiayTo}</span> <NhanGiayTo giayTo={g} />
-                <p className="mt-0.5 text-xs text-[#57534E]">
+                {!maDaBo.has(g.maGiayTo) && <p className="mt-0.5 text-xs text-[#57534E]">
                   Định dạng {loaiTep.join(", ").toUpperCase()}, tối đa {g.dungLuongToiDaKb ? `${g.dungLuongToiDaKb} KB` : "10 MB"} mỗi tệp, nhiều nhất {SO_TEP_TOI_DA} tệp
-                </p>
+                </p>}
               </div>
-              {onTaiLen && <label className="cursor-pointer rounded border border-[#A61C1C] px-3 py-1.5 text-xs font-semibold text-[#8B1515] focus-within:ring-2 focus-within:ring-[#A61C1C]/40 hover:bg-[#FAF5EF] has-disabled:pointer-events-none has-disabled:opacity-60">
+              {onTaiLen && !maDaBo.has(g.maGiayTo) && <label className="cursor-pointer rounded border border-[#A61C1C] px-3 py-1.5 text-xs font-semibold text-[#8B1515] focus-within:ring-2 focus-within:ring-[#A61C1C]/40 hover:bg-[#FAF5EF] has-disabled:pointer-events-none has-disabled:opacity-60">
                 {daDu ? `Đã đủ ${SO_TEP_TOI_DA} tệp` : "Chọn tệp"}
                 <input
                   type="file"
