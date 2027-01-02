@@ -58,7 +58,7 @@ public final class HoSoDtos {
     }
 
     public record HoSoTomTat(UUID id, String maHoSo, String maThuTuc, String tenThuTuc, TrangThaiHoSo trangThai,
-                             Instant ngayNop, LocalDate hanGiaiQuyet, Instant ngayTao, Instant ngaySua) {}
+                             Instant ngayNop, LocalDate hanGiaiQuyet, Instant ngayTao, Instant ngaySua, boolean choLuuNhap) {}
 
     public record ThongTinTep(UUID id, String maGiayTo, String tenTep, String loaiTep, long dungLuong, Instant ngayTai) {
 
@@ -75,14 +75,14 @@ public final class HoSoDtos {
                               int soNgayXuLy, int phienBanBieuMau, @JsonRawValue String bieuMau,
                               @JsonRawValue String giayToYeuCau, @JsonRawValue String duLieuToKhai,
                               Instant ngayNop, LocalDate hanGiaiQuyet, Instant ngayTao, Instant ngaySua,
-                              List<ThongTinTep> tepDinhKem, List<SuKienHoSo> lichSu) {
+                              List<ThongTinTep> tepDinhKem, List<SuKienHoSo> lichSu, boolean choLuuNhap) {
 
         public static HoSoChiTiet tao(HoSo hoSo, String bieuMau, List<ThongTinTep> tepDinhKem, List<SuKienHoSo> lichSu) {
             ThuTuc thuTuc = hoSo.getThuTuc();
             return new HoSoChiTiet(hoSo.getId(), hoSo.getMaHoSo(), hoSo.getTrangThai(), thuTuc.getMaThuTuc(),
                     thuTuc.getTenThuTuc(), thuTuc.getSoNgayXuLy(), hoSo.getPhienBanBieuMau(), bieuMau,
                     thuTuc.getGiayToYeuCau(), hoSo.getDuLieuToKhai(), hoSo.getNgayNop(), hoSo.getHanGiaiQuyet(),
-                    hoSo.getNgayTao(), hoSo.getNgaySua(), tepDinhKem, lichSu);
+                    hoSo.getNgayTao(), hoSo.getNgaySua(), tepDinhKem, lichSu, thuTuc.isChoLuuNhap());
         }
     }
 }

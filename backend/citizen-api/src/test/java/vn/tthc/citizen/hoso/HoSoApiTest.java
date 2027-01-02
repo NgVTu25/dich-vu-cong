@@ -50,6 +50,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -167,6 +168,16 @@ class HoSoApiTest {
 
     ResultActions lietKe(String token, String thamSo) throws Exception {
         return mvc.perform(get("/api/ho-so?" + thamSo).header("Authorization", token));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"GPLX, true", "TAM_TRU, false"})
+    void UT_294_dossierTellsWhetherProcedureAllowsDrafts(String maThuTuc, boolean choLuuNhap) throws Exception {
+        String id = taoNhap(congDan1, maThuTuc);
+
+        xem(congDan1, id).andExpect(jsonPath("$.choLuuNhap").value(choLuuNhap));
+        lietKe(congDan1, "trangThai=DRAFT&maThuTuc=" + maThuTuc)
+                .andExpect(jsonPath("$.danhSach[0].choLuuNhap").value(choLuuNhap));
     }
 
     static LocalDate homNay() { return LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")); }

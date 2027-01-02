@@ -62,6 +62,9 @@ public class ThuTuc {
     @Column(name = "PHIEN_BAN", nullable = false)
     private int phienBan;
 
+    @Column(name = "CHO_LUU_NHAP", nullable = false)
+    private boolean choLuuNhap;
+
     protected ThuTuc() {
     }
 
@@ -80,4 +83,5 @@ public class ThuTuc {
     public boolean isDangApDung() { return dangApDung; }
     public UUID getId() { return id; }
     public int getPhienBan() { return phienBan; }
+    public boolean isChoLuuNhap() { return choLuuNhap; }
 }
