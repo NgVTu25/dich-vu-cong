@@ -1,4 +1,4 @@
-/** Kiểm thử request không có access token phải có khóa nội bộ; request đã đăng nhập thì không cần. */
+/** Mọi request phải có khóa nội bộ của máy chủ web, kể cả khi đã đăng nhập, trừ kiểm tra sức khỏe. */
 package vn.tthc.officer.xacthuc;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -33,18 +33,22 @@ class KhoaNoiBoApiTest {
             mvc.perform(post("/api/xac-thuc/dang-nhap").header(KhoaNoiBoFilter.HEADER, khoa)
                             .contentType(MediaType.APPLICATION_JSON).content("{}"))
                     .andExpect(status().isForbidden())
-                    .andExpect(jsonPath("$.message").value("Cần đăng nhập hoặc gọi qua máy chủ web."));
+                    .andExpect(jsonPath("$.message").value("Cần gọi qua máy chủ web."));
         }
         mvc.perform(get("/actuator/health").header(KhoaNoiBoFilter.HEADER, "")).andExpect(status().isOk());
     }
 
     @Test
-    void withAccessToken_internalKeyIsNotNeeded() throws Exception {
+    void withAccessToken_internalKeyIsStillRequired() throws Exception {
         String token = jwtService.phatHanh(users.findByTenDangNhap("canbo1").orElseThrow()).value();
-        mvc.perform(get("/api/xac-thuc/toi").header(KhoaNoiBoFilter.HEADER, "").header("Authorization", "Bearer " + token))
-                .andExpect(status().isOk());
-        mvc.perform(get("/api/xac-thuc/toi").header(KhoaNoiBoFilter.HEADER, "").header("Authorization", "Bearer sai"))
-                .andExpect(status().isUnauthorized());
+        for (String khoa : new String[] {"", "sai-khoa"}) {
+            mvc.perform(get("/api/xac-thuc/toi").header(KhoaNoiBoFilter.HEADER, khoa).header("Authorization", "Bearer " + token))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.message").value("Cần gọi qua máy chủ web."));
+        }
+        mvc.perform(get("/api/xac-thuc/toi").header("Authorization", "Bearer " + token)).andExpect(status().isOk());
+        // Có khóa mà token hỏng thì vẫn 401, để máy chủ web làm mới phiên hoặc đăng xuất.
+        mvc.perform(get("/api/xac-thuc/toi").header("Authorization", "Bearer sai")).andExpect(status().isUnauthorized());
     }
 
     @Test

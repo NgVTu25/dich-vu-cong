@@ -11,8 +11,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import vn.tthc.officer.config.TthcProperties;
 
 @Configuration
@@ -28,10 +28,12 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(publicPaths).permitAll()
                         .requestMatchers("/api/thu-tuc/**", "/api/thong-ke/**", "/api/nhat-ky/**").hasRole("ADMIN")
+                        // ADMIN quản trị thủ tục, không mở hay xử lý dữ liệu của người dân.
+                        .requestMatchers("/api/ho-so/**", "/api/tai-khoan-cong-dan/**").hasRole("OFFICER")
                         .anyRequest().hasAnyRole(allowedRoles))
                 .oauth2ResourceServer(rs -> rs.jwt(j -> j.jwtAuthenticationConverter(jwtConverter())))
-                // Đứng sau bước kiểm tra JWT và trước bước gán người dùng ẩn danh, nên biết request đã đăng nhập chưa.
-                .addFilterBefore(new KhoaNoiBoFilter(props), AnonymousAuthenticationFilter.class)
+                // Đứng trước bước kiểm tra JWT: thiếu khóa thì chặn ngay, không báo token đúng hay sai.
+                .addFilterBefore(new KhoaNoiBoFilter(props), BearerTokenAuthenticationFilter.class)
                 .build();
     }
 
