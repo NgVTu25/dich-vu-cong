@@ -41,6 +41,7 @@ class DoiChieuHoSoApiTest {
     static final String TAM_TRU_KHOP = """
             {"soDinhDanh": "001090000001", "hoTen": "nguyễn  văn an", "ngaySinh": "1990-05-20T00:00:00+07:00",
              "gioiTinh": "NAM", "sdtLienHe": "0912345601"}""";
+    static final String NOI_THUONG_TRU = ", \"noiThuongTru\": \"số 12 ngõ 5 phố Đội Cấn Phường Ba Đình; Thành phố Hà Nội.\"}";
 
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
@@ -77,16 +78,17 @@ class DoiChieuHoSoApiTest {
 
     @Test
     void matchingDeclaration_ignoresCaseAndDateFormat_andReportsMissingRegistryValue() throws Exception {
-        UUID id = themHoSo("TAM_TRU", TAM_TRU_KHOP.replace("}", ", \"email\": \"an@example.vn\"}"));
+        UUID id = themHoSo("TAM_TRU", TAM_TRU_KHOP.replace("}", ", \"email\": \"an@example.vn\"" + NOI_THUONG_TRU));
         doiChieu(id).andExpect(status().isOk())
                 .andExpect(jsonPath("$.idHoSo").value(id.toString()))
                 .andExpect(jsonPath("$.coAnhXa").value(true))
                 .andExpect(jsonPath("$.danhSachDoiTuong[0].maDoiTuong").value("NGUOI_DE_NGHI"))
                 .andExpect(jsonPath("$.danhSachDoiTuong[0].soCccd").value("001090000001"))
                 .andExpect(jsonPath("$.danhSachDoiTuong[0].coDuLieu").value(true))
-                .andExpect(jsonPath("$.tongHop.khop").value(5))
+                .andExpect(jsonPath("$.tongHop.khop").value(6))
                 .andExpect(jsonPath("$.tongHop.lech").value(0))
                 .andExpect(jsonPath("$.tongHop.khongCoDuLieu").value(1))
+                .andExpect(jsonPath(muc("noiThuongTru", "ketQua"), contains("MATCH")))
                 .andExpect(jsonPath(muc("email", "ketQua"), contains("NOT_FOUND")))
                 .andExpect(jsonPath(muc("ngaySinh", "giaTriKhai"), contains("20/05/1990")))
                 .andExpect(jsonPath(muc("ngaySinh", "giaTriDanCu"), contains("20/05/1990")))
@@ -97,12 +99,14 @@ class DoiChieuHoSoApiTest {
     @Test
     void comparesWithLatestRegistryData_andReportsMismatchAndEmpty() throws Exception {
         UUID id = themHoSo("TAM_TRU", """
-                {"soDinhDanh": "001090000001", "hoTen": "Nguyễn Văn An", "ngaySinh": "31/02", "sdtLienHe": "0900000000"}""");
+                {"soDinhDanh": "001090000001", "hoTen": "Nguyễn Văn An", "ngaySinh": "31/02", "sdtLienHe": "0900000000",
+                 "noiThuongTru": "Số 1 Hoàng Hoa Thám"}""");
         jdbc.update("UPDATE CONG_DAN SET HO_TEN = 'Nguyễn Văn Ân' WHERE SO_CCCD = '001090000001'");
         doiChieu(id).andExpect(status().isOk())
                 .andExpect(jsonPath(muc("hoTen", "ketQua"), contains("MISMATCH")))
                 .andExpect(jsonPath(muc("hoTen", "giaTriDanCu"), contains("Nguyễn Văn Ân")))
                 .andExpect(jsonPath(muc("ngaySinh", "ketQua"), contains("MISMATCH")))
+                .andExpect(jsonPath(muc("noiThuongTru", "ketQua"), contains("MISMATCH")))
                 .andExpect(jsonPath(muc("gioiTinh", "ketQua"), contains("EMPTY")))
                 .andExpect(jsonPath(muc("gioiTinh", "giaTriKhai"), contains(nullValue())))
                 .andExpect(jsonPath("$.khopThongTinCoBan").value(false))

@@ -558,13 +558,13 @@ class HoSoApiTest {
     @Test
     void UT_047_submit_missingRequiredDocument_returnsFieldErrors() throws Exception {
         String id = taoNhap(congDan1, "TAM_TRU");
-        themTep(id, "CT01");
+        themTep(id, "CHO_O_HOP_PHAP");
         nop(congDan1, id).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("MSG-E015"))
                 .andExpect(jsonPath("$.message").value("Hồ sơ còn thiếu giấy tờ bắt buộc."))
-                .andExpect(jsonPath("$.fields.CHO_O_HOP_PHAP", containsString("Vui lòng đính kèm")))
-                .andExpect(jsonPath("$.fields.CT01").doesNotExist())
-                .andExpect(jsonPath("$.fields.Y_KIEN_GIAM_HO").doesNotExist());
+                .andExpect(jsonPath("$.fields.CT01", containsString("Vui lòng đính kèm")))
+                .andExpect(jsonPath("$.fields.CHO_O_HOP_PHAP").doesNotExist())
+                .andExpect(jsonPath("$.fields.QUAN_HE_NHAN_THAN").doesNotExist());
         xem(congDan1, id).andExpect(jsonPath("$.trangThai").value("DRAFT")).andExpect(jsonPath("$.maHoSo", nullValue()));
     }
 
@@ -612,7 +612,7 @@ class HoSoApiTest {
                 .andExpect(jsonPath("$.hanGiaiQuyet").value(hanSau(7)))).get("maHoSo").asString();
         xem(congDan1, id).andExpect(status().isOk())
                 .andExpect(jsonPath("$.maHoSo").value(maHoSo))
-                .andExpect(jsonPath("$.giayToYeuCau", hasSize(9)))
+                .andExpect(jsonPath("$.giayToYeuCau", hasSize(4)))
                 .andExpect(jsonPath("$.tepDinhKem[*].maGiayTo", contains("CT01")))
                 .andExpect(jsonPath("$.lichSu[*].thaoTac", contains("CREATE", "SUBMIT")));
     }

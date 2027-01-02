@@ -85,11 +85,16 @@ class KiemTraBieuMauTest {
     @Test
     void UT_201_listSource() {
         for (String them : new String[] {",'dataSrc':'values'",
-                ",'dataSrc':'url','data':{'url':'https://provinces.open-api.vn/api/v2/w/'}"}) {
+                ",'dataSrc':'url','data':{'url':'https://provinces.open-api.vn/api/v2/w/'}",
+                ",'dataSrc':'url','data':{'url':'/tinh-thanh'}",
+                ",'dataSrc':'url','data':{'url':'/tinh-thanh/{{ data.tinhTamTru }}'}"}) {
             assertThat(loiCua(o("a", them))).isEmpty();
         }
         for (String them : new String[] {",'dataSrc':'url','data':{'url':'https://example.com/'}",
                 ",'dataSrc':'url','data':{'url':'https://provinces.open-api.vn.x.vn/'}", ",'dataSrc':'custom'",
+                ",'dataSrc':'url','data':{'url':'/tinh-thanh-khac'}", ",'dataSrc':'url','data':{'url':'/tinh-thanh/../api/ho-so'}",
+                ",'dataSrc':'url','data':{'url':'//tinh-thanh'}", ",'dataSrc':'url','data':{'url':'https://x.vn/tinh-thanh'}",
+                ",'dataSrc':'url'",
                 ",'dataSrc':'resource'"}) {
             assertThat(loiCua(o("a", them))).containsExactly("a lấy danh sách từ nguồn không cho phép");
         }
