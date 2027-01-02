@@ -27,7 +27,8 @@ public class GioiHanTepInterceptor implements HandlerInterceptor, WebMvcConfigur
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        registry.addInterceptor(this).addPathPatterns("/api/ho-so/*/tep", "/api/ho-so/*/tep/*");
+        registry.addInterceptor(this).addPathPatterns("/api/ho-so/*/tep", "/api/ho-so/*/tep/*",
+                "/api/ho-so/*/nop");
     }
 
     /** Chờ một lát thay vì báo bận ngay, vì trang chi tiết hồ sơ tải mọi ảnh đính kèm cùng lúc. */

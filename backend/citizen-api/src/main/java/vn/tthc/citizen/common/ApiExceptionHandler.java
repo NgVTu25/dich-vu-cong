@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import org.apache.tomcat.util.http.fileupload.impl.SizeLimitExceededException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
@@ -53,7 +54,11 @@ public class ApiExceptionHandler {
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
-    ResponseEntity<Map<String, Object>> xuLyTepQuaLon() {
+    ResponseEntity<Map<String, Object>> xuLyTepQuaLon(MaxUploadSizeExceededException ex) {
+        // Spring gộp lỗi vượt tổng và vượt từng tệp; chỉ nguyên nhân gốc của Tomcat phân biệt được.
+        if (ex.getMostSpecificCause() instanceof SizeLimitExceededException) {
+            return xuLyLoiNghiepVu(ApiException.tao(HttpStatus.BAD_REQUEST, "MSG-E052", "25 MB"));
+        }
         return xuLyLoiNghiepVu(ApiException.tao(HttpStatus.BAD_REQUEST, "MSG-E013", "10 MB"));
     }
 
